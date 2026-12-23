@@ -28,7 +28,7 @@ class DemoSeeder extends Seeder
         }
         DB::transaction(function () {
             app(ShopSettings::class)->save([
-                'name' => 'Tiệm Nắng', 'slogan' => 'Trà sữa và bánh tráng', 'phone' => '0900000000',
+                'name' => 'Tiệm Nắng', 'slogan' => 'Trà sữa và bánh tráng', 'phone' => '0900000000', 'facebook' => null, 'instagram' => null, 'zalo' => null,
                 'address' => '18 Đường Nắng Mai, TP.HCM', 'mode' => 'always', 'opens_at' => '08:00', 'closes_at' => '22:00',
                 'bank_id' => '', 'account_no' => '', 'account_name' => '', 'shipping_fee' => 15000, 'free_shipping_from' => 150000,
             ]);
@@ -230,6 +230,7 @@ class DemoSeeder extends Seeder
                     'size' => $size?->code, 'sugar' => $size ? OrderItem::SUGAR_LEVELS[$random->getInt(0, 4)] : null,
                     'ice' => $size ? OrderItem::ICE_LEVELS[$random->getInt(0, 3)] : null,
                     'spice' => $size ? null : array_keys(OrderItem::SPICE_LEVELS)[$random->getInt(0, 3)],
+                    'note' => $line === 0 && $n % 5 === 2 ? ($size ? ['Không lấy ống hút', 'Để riêng topping', 'Ít ngọt hơn chút'] : ['Không hành', 'Để riêng sốt', 'Cắt nhỏ giúp mình'])[$n % 3] : null,
                     'unit_price' => $price, 'options_fee' => $fee, 'toppings' => json_encode($extras, JSON_THROW_ON_ERROR),
                     'line_total' => $price * $quantity, 'created_at' => $at, 'updated_at' => $at,
                 ];

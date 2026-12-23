@@ -71,6 +71,8 @@ DB_PASSWORD=mat-khau-manh
 
 Tài khoản VietQR, phí giao, giờ mở cửa và thông tin quán nhập trong trang **Cài đặt quán** sau khi đăng nhập.
 
+Muốn nhận tin nhắn Telegram khi có đơn mới, tạo bot với @BotFather rồi điền `TELEGRAM_BOT_TOKEN` và `TELEGRAM_CHAT_ID` trong `.env`. Bỏ trống thì tính năng này tắt.
+
 `SESSION_DRIVER` và `CACHE_STORE` giữ `database`. Bảng được tạo lúc migrate.
 
 ## 4. Deploy

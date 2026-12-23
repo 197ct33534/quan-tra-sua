@@ -16,7 +16,7 @@
                             <p class="flex flex-wrap items-center gap-x-3 text-sm font-medium"><span class="inline-flex items-center gap-1.5"><x-icon :name="$order->fulfillment === 'takeaway' ? 'store' : 'truck'" class="size-4 shrink-0" />{{ $order->fulfillment === 'takeaway' ? 'Nhận tại quán' : 'Giao hàng' }}</span><span>{{ $order->phone }}</span><time data-since="{{ $order->created_at->timestamp }}" datetime="{{ $order->created_at->toIso8601String() }}">{{ $order->created_at->format('H:i d/m') }}</time></p>
                             <ul class="mt-2 space-y-1.5 border-t border-line pt-2">
                                 @foreach($order->items as $item)
-                                    <li><b>{{ $item->quantity }} × {{ $item->product_name }}</b><span class="block text-sm">{{ \App\Models\OrderItem::variantLine($item) }}</span></li>
+                                    <li><b>{{ $item->quantity }} × {{ $item->product_name }}</b><span class="block text-sm">{{ \App\Models\OrderItem::variantLine($item) }}</span>@if($item->note)<p class="mt-1 rounded bg-yolk px-2 py-1 text-sm font-medium">{{ $item->note }}</p>@endif</li>
                                 @endforeach
                             </ul>
                             @if($order->note)<p class="mt-2 rounded bg-yolk px-2 py-1 text-sm font-medium">{{ $order->note }}</p>@endif

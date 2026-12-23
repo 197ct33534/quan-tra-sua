@@ -107,6 +107,17 @@ class CartController extends Controller
         return redirect()->route('cart.index')->with('success', 'Đã cập nhật giỏ hàng.');
     }
 
+    public function updateNote(CartRowRequest $request): RedirectResponse|JsonResponse
+    {
+        $data = $request->validated();
+        $this->cart->updateNote($data['row_id'], $data['note'] ?? null);
+        $message = 'Đã lưu ghi chú cho món.';
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $message])
+            : redirect()->route('cart.index')->with('success', $message);
+    }
+
     public function remove(CartRowRequest $request): RedirectResponse
     {
         $data = $request->validated();

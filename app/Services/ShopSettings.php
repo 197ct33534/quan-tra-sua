@@ -15,10 +15,11 @@ class ShopSettings
 
         return $attributes->get('shop_settings') + [
             'name' => config('app.name'), 'slogan' => 'Đặt món online, giao tận nơi hoặc nhận tại quán.',
-            'phone' => '', 'address' => '', 'opens_at' => '08:00', 'closes_at' => '22:00', 'mode' => 'always',
+            'phone' => config('shop.phone'), 'address' => config('shop.address'), 'opens_at' => '08:00', 'closes_at' => '22:00', 'mode' => 'always',
             'shipping_fee' => PricingService::SHIPPING_FEE, 'free_shipping_from' => PricingService::FREE_SHIPPING_FROM,
             'bank_id' => config('services.vietqr.bank_id'), 'account_no' => config('services.vietqr.account_no'),
-            'account_name' => config('services.vietqr.account_name'), 'facebook' => null, 'zalo' => null,
+            'account_name' => config('services.vietqr.account_name'), 'facebook' => config('shop.facebook'),
+            'instagram' => config('shop.instagram'), 'zalo' => config('shop.zalo'),
         ];
     }
 

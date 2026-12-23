@@ -17,7 +17,7 @@
             <ul class="mt-3">
                 @foreach($order->items as $item)
                     <li class="flex justify-between gap-4 border-t border-line py-3">
-                        <div><p class="font-semibold">{{ $item->quantity }} × {{ $item->product_name }}</p><p>{{ \App\Models\OrderItem::variantLine($item) }}</p></div>
+                        <div><p class="font-semibold">{{ $item->quantity }} × {{ $item->product_name }}</p><p>{{ \App\Models\OrderItem::variantLine($item) }}</p>@if($item->note)<p class="mt-1 rounded bg-yolk px-2 py-1 text-sm font-medium">{{ $item->note }}</p>@endif</div>
                         <div class="text-right"><b class="money">@vnd($item->line_total)</b>@if($item->quantity > 1)<p class="money text-sm text-ink-soft">@vnd($item->unit_price) một phần</p>@endif</div>
                     </li>
                 @endforeach

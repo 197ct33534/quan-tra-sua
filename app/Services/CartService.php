@@ -65,6 +65,7 @@ class CartService
 
         $cart = $this->items();
 
+        $replacedNote = $replace !== null ? ($cart[$replace]['note'] ?? null) : null;
         if ($replace !== null) {
             if (($cart[$replace]['product_id'] ?? null) !== $product->id) {
                 throw new InvalidArgumentException('Dòng giỏ hàng không còn tồn tại.');
@@ -72,6 +73,7 @@ class CartService
             unset($cart[$replace]);
         }
         $quantity += $cart[$rowId]['quantity'] ?? 0;
+        $note = collect([$cart[$rowId]['note'] ?? null, $replacedNote])->filter()->unique()->join('; ');
         if ($quantity < 1 || $quantity > 50) {
             throw new InvalidArgumentException('Mỗi dòng giỏ hàng chỉ được tối đa 50 phần.');
         }
@@ -92,6 +94,7 @@ class CartService
             'options_fee' => $optionsFee,
             'unit_price' => $unitPrice,
             'quantity' => $quantity,
+            'note' => $this->cleanNote($note),
         ];
 
         $cart[$rowId]['line_total'] = $cart[$rowId]['unit_price'] * $cart[$rowId]['quantity'];
@@ -115,6 +118,18 @@ class CartService
             $cart[$rowId]['quantity'] = $quantity;
             $cart[$rowId]['line_total'] = $cart[$rowId]['unit_price'] * $quantity;
         }
+
+        Session::put($this->key, $cart);
+    }
+
+    public function updateNote(string $rowId, ?string $note): void
+    {
+        $cart = $this->items();
+        if (! isset($cart[$rowId])) {
+            return;
+        }
+
+        $cart[$rowId]['note'] = $this->cleanNote($note);
 
         Session::put($this->key, $cart);
     }
@@ -168,6 +183,11 @@ class CartService
         }
 
         return null;
+    }
+
+    protected function cleanNote(?string $note): ?string
+    {
+        return mb_substr(trim((string) $note), 0, 200) ?: null;
     }
 
     protected function resolveSize(Product $product, ?string $size): ProductSize

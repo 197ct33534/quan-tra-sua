@@ -24,6 +24,7 @@
             <x-input name="phone" label="Số điện thoại" type="tel" :value="$shop['phone']" required />
             <x-input name="address" label="Địa chỉ" :value="$shop['address']" />
             <x-input name="facebook" label="Link Facebook" type="url" :value="$shop['facebook']" placeholder="https://" />
+            <x-input name="instagram" label="Link Instagram" type="url" :value="$shop['instagram']" placeholder="https://" />
             <x-input name="zalo" label="Link Zalo" type="url" :value="$shop['zalo']" placeholder="https://" />
         </div>
     </section>

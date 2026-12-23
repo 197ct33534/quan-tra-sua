@@ -28,6 +28,7 @@
             <header><span>{{ $order->order_code }}</span><span>{{ ++$number }}/{{ $total }}</span></header>
             <h1>{{ $item->product_name }}</h1>
             <p>{{ \App\Models\OrderItem::variantLine($item) }}</p>
+            @if($item->note)<p><b>{{ $item->note }}</b></p>@endif
             <footer><span>{{ $order->customer_name }}</span><span>{{ $order->payment_label }}</span></footer>
         </article>
     @endfor

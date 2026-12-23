@@ -22,6 +22,13 @@
                     <li>
                         <x-tem :name="$item['name']" heading="h2" :line="\App\Models\OrderItem::variantLine($item)" :tone="$tone" :top="$product?->category->name ?? 'Món đã ngừng bán'" :corner="'× '.$item['quantity']">
                             @if(! $product)<p class="field-error">Món này quán vừa ngừng bán, bạn xóa khỏi giỏ để đặt tiếp nhé.</p>@endif
+                            <form action="{{ route('cart.note') }}" method="POST" class="mt-3 flex gap-2" data-note>
+                                @csrf
+                                <input type="hidden" name="row_id" value="{{ $rowId }}">
+                                <label class="sr-only" for="note-{{ $rowId }}">Ghi chú cho {{ $item['name'] }}</label>
+                                <input type="text" name="note" id="note-{{ $rowId }}" value="{{ $item['note'] ?? '' }}" maxlength="200" autocomplete="off" placeholder="Ghi chú, ví dụ: không ống hút" class="field">
+                                <button class="btn btn-line shrink-0">Lưu</button>
+                            </form>
                             <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
                                 <form action="{{ route('cart.update') }}" method="POST" class="flex items-center gap-1">
                                     @csrf

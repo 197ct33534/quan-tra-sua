@@ -75,7 +75,12 @@ class Product extends Model
             return Storage::disk('public')->url($this->image);
         }
 
-        // Ảnh placeholder khi sản phẩm chưa có hình
+        // Chưa tải ảnh lên thì dùng ảnh có sẵn theo tên món.
+        $demo = 'images/products/'.$this->slug.'.jpg';
+        if (is_file(public_path($demo))) {
+            return asset($demo);
+        }
+
         return asset('images/product.svg');
     }
 

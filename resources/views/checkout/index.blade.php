@@ -53,7 +53,7 @@
             <ul class="mt-3 divide-y divide-line">
                 @foreach($items as $item)
                     <li class="flex justify-between gap-4 py-3">
-                        <div><p class="font-semibold">{{ $item['quantity'] }} × {{ $item['name'] }}</p><p class="text-sm text-ink-soft">{{ \App\Models\OrderItem::variantLine($item) }}</p></div>
+                        <div><p class="font-semibold">{{ $item['quantity'] }} × {{ $item['name'] }}</p><p class="text-sm text-ink-soft">{{ \App\Models\OrderItem::variantLine($item) }}</p>@if($item['note'] ?? null)<p class="text-sm font-medium">Ghi chú: {{ $item['note'] }}</p>@endif</div>
                         <span class="money">@vnd($item['line_total'])</span>
                     </li>
                 @endforeach

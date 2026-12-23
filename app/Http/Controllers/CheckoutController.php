@@ -8,6 +8,7 @@ use App\Models\OrderItem;
 use App\Services\CartService;
 use App\Services\PricingService;
 use App\Services\ShopSettings;
+use App\Services\TelegramNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
@@ -106,6 +107,7 @@ class CheckoutController extends Controller
                     'sugar' => $item['sugar'] ?? null,
                     'ice' => $item['ice'] ?? null,
                     'spice' => $item['spice'] ?? null,
+                    'note' => $item['note'] ?? null,
                     'toppings' => $item['toppings'],
                     'options_fee' => $item['options_fee'],
                     'line_total' => $item['line_total'],
@@ -120,6 +122,8 @@ class CheckoutController extends Controller
 
         $this->cart->clear();
         $this->pricing->forgetCoupon();
+        // Gửi sau khi đã trả trang cho khách, Telegram chậm thì khách không phải chờ.
+        defer(fn () => app(TelegramNotifier::class)->notifyNewOrder($order));
         session(['recent_order' => [
             'code' => $order->order_code,
             'phone' => $order->phone,

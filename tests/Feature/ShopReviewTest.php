@@ -4,10 +4,15 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\Order;
+use App\Models\Product;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -106,6 +111,69 @@ class ShopReviewTest extends TestCase
         }
         $this->assertSame(1, Order::count());
         $this->get(route('checkout.success'))->assertOk()->assertSee(Order::first()->order_code);
+    }
+
+    private function snack(array $extra = []): Product
+    {
+        $category = Category::firstOrCreate(['slug' => 'mon'], ['name' => 'Món']);
+
+        return $category->products()->create($extra + ['name' => 'Bánh tráng', 'slug' => 'banh', 'price' => 20000, 'has_options' => false]);
+    }
+
+    public function test_item_note_follows_the_line_from_cart_to_kitchen(): void
+    {
+        $product = $this->snack();
+        $this->post('/gio-hang/them', ['product_id' => $product->id, 'quantity' => 1, 'spice' => 'none']);
+        $row = array_key_first(session('cart'));
+        $this->post('/gio-hang/ghi-chu', ['row_id' => $row, 'note' => str_repeat('a', 201)])->assertSessionHasErrors('note');
+        $this->postJson('/gio-hang/ghi-chu', ['row_id' => $row, 'note' => ' Không hành <b> '])->assertOk()->assertJsonStructure(['message']);
+        // Đổi số lượng, thêm cùng món và sửa tùy chọn đều giữ ghi chú.
+        $this->post('/gio-hang/cap-nhat', ['row_id' => $row, 'quantity' => 2]);
+        $this->post('/gio-hang/them', ['product_id' => $product->id, 'quantity' => 1, 'spice' => 'none']);
+        $this->post('/gio-hang/them', ['product_id' => $product->id, 'quantity' => 3, 'spice' => 'hot', 'row_id' => $row]);
+        $this->assertSame(['Không hành <b>'], array_column(session('cart'), 'note'));
+        $this->get('/gio-hang')->assertSee('Không hành <b>');
+        $this->get('/thanh-toan')->assertSee('Không hành <b>');
+        $this->post('/thanh-toan', ['customer_name' => 'An', 'phone' => '0900123456', 'fulfillment' => 'takeaway', 'payment_method' => 'cod']);
+        $this->get(route('checkout.success'))->assertSee('Không hành <b>');
+        $order = Order::sole();
+        $this->actingAs(User::factory()->create(['role' => 'staff']));
+        foreach (['', "/$order->id", "/$order->id/print", "/$order->id/labels"] as $path) {
+            $this->get('/admin/orders'.$path)->assertOk()->assertSee('Không hành <b>');
+        }
+    }
+
+    public function test_telegram_reports_new_orders_without_breaking_checkout_or_leaking_the_token(): void
+    {
+        $order = function () {
+            $product = Product::first() ?? $this->snack();
+            $this->post('/gio-hang/them', ['product_id' => $product->id, 'quantity' => 1, 'spice' => 'none']);
+            $this->post('/thanh-toan', ['customer_name' => 'An', 'phone' => '0900123456', 'fulfillment' => 'takeaway', 'payment_method' => 'cod'])->assertRedirect(route('checkout.success'));
+        };
+        Http::fake();
+        $order();
+        Http::assertNothingSent();
+
+        config(['services.telegram' => ['bot_token' => 'SECRET', 'chat_id' => '1']]);
+        $order();
+        Http::assertSent(fn ($request) => str_contains($request['text'], 'Bánh tráng x1') && $request['chat_id'] === '1');
+
+        Http::swap(new HttpFactory);
+        Http::fake(fn ($request) => throw new ConnectionException('timeout for '.$request->url()));
+        Log::shouldReceive('warning')->once()->withArgs(fn ($message, $context) => ! str_contains($context['error'], 'SECRET'));
+        $order();
+        $this->assertSame(3, Order::count());
+    }
+
+    public function test_menu_sorts_and_filters_by_price(): void
+    {
+        foreach (['a' => 30000, 'b' => 10000, 'c' => 20000] as $slug => $price) {
+            $this->snack(['name' => "Món-$slug", 'slug' => $slug, 'price' => $price]);
+        }
+        $this->get('/menu?sort=price_asc')->assertSeeInOrder(['Món-b', 'Món-c', 'Món-a']);
+        $this->get('/menu?sort=price_desc')->assertSeeInOrder(['Món-a', 'Món-c', 'Món-b']);
+        $this->get('/menu?min_price=15&max_price=25')->assertSee('Món-c')->assertDontSee('Món-a')->assertDontSee('Món-b');
+        $this->get('/menu?sort=bogus')->assertOk();
     }
 
     public function test_demo_completed_orders_are_spread_with_variable_intervals(): void

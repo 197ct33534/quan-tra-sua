@@ -110,7 +110,7 @@
                 @if($shop['slogan'])<p class="mt-2 max-w-sm text-white/80">{{ $shop['slogan'] }}</p>@endif
             </div>
             <div class="space-y-3">
-                @if($shop['address'])<p class="flex gap-3"><x-icon name="pin" class="mt-0.5 size-5 shrink-0 text-taro" />{{ $shop['address'] }}</p>@endif
+                @if($shop['address'])<p class="flex gap-3"><x-icon name="pin" class="mt-0.5 size-5 shrink-0 text-taro" /><a class="hover:underline" href="https://www.google.com/maps/search/?api=1&amp;query={{ rawurlencode($shop['address']) }}" rel="noopener" target="_blank">{{ $shop['address'] }}</a></p>@endif
                 @if($shop['phone'])<p class="flex gap-3"><x-icon name="phone" class="mt-0.5 size-5 shrink-0 text-taro" /><a class="-my-2.5 inline-flex min-h-11 items-center hover:underline" href="tel:{{ $shop['phone'] }}">{{ $shop['phone'] }}</a></p>@endif
                 <p class="flex gap-3"><x-icon name="clock" class="mt-0.5 size-5 shrink-0 text-taro" />Mở cửa {{ $shop['opens_at'] }} – {{ $shop['closes_at'] }} mỗi ngày</p>
             </div>
@@ -118,6 +118,7 @@
                 <li><a class="inline-flex min-h-11 items-center hover:underline" href="{{ route('menu') }}">Thực đơn</a></li>
                 <li><a class="inline-flex min-h-11 items-center hover:underline" href="{{ route('track.form') }}">Tra cứu đơn</a></li>
                 @if($shop['facebook'])<li><a class="inline-flex min-h-11 items-center hover:underline" href="{{ $shop['facebook'] }}" rel="noopener" target="_blank">Facebook</a></li>@endif
+                @if($shop['instagram'])<li><a class="inline-flex min-h-11 items-center hover:underline" href="{{ $shop['instagram'] }}" rel="noopener" target="_blank">Instagram</a></li>@endif
                 @if($shop['zalo'])<li><a class="inline-flex min-h-11 items-center hover:underline" href="{{ $shop['zalo'] }}" rel="noopener" target="_blank">Zalo</a></li>@endif
             </ul>
         </div>

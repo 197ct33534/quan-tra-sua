@@ -14,7 +14,7 @@ document.addEventListener('keydown', (event) => {
 
 const toast = document.getElementById('toast');
 let toastTimer;
-function notify(message, ok) {
+function notify(message, ok, cartLink = ok) {
     toast.replaceChildren();
     const box = document.createElement('p');
     box.className = `notice border-[1.5px] border-ink ${ok ? 'notice-ok' : 'notice-bad'}`;
@@ -22,7 +22,7 @@ function notify(message, ok) {
     text.className = 'grow';
     text.textContent = message;
     box.append(text);
-    if (ok) {
+    if (cartLink) {
         const link = document.createElement('a');
         link.href = document.querySelector('a[href$="/gio-hang"]').href;
         link.className = 'link shrink-0';
@@ -65,6 +65,31 @@ document.addEventListener('submit', async (event) => {
         button.disabled = false;
     }
 });
+
+document.addEventListener('change', (event) => {
+    if ('autosubmit' in event.target.dataset) event.target.form.requestSubmit();
+});
+
+// Ghi chú món tự lưu khi rời ô. Lưu xong mới cho bấm tiếp, để ghi chú không bị bỏ lại khi sang trang đặt hàng.
+let savingNote = null;
+document.addEventListener('change', (event) => {
+    const form = event.target.closest('form[data-note]');
+    if (!form) return;
+    savingNote = fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } })
+        .then(async (response) => notify(response.status === 419 ? 'Trang mở đã lâu, bạn tải lại rồi ghi chú lại nhé.' : (await response.json()).message, response.ok, false))
+        .catch(() => notify('Mạng đang chập chờn, ghi chú chưa được lưu.', false))
+        .finally(() => { savingNote = null; });
+});
+document.addEventListener('submit', (event) => {
+    if ('note' in event.target.dataset) event.preventDefault();
+});
+document.addEventListener('click', (event) => {
+    const target = event.target.closest('a[href], button');
+    if (!savingNote || !target) return;
+    event.preventDefault();
+    event.stopPropagation();
+    savingNote.then(() => target.click());
+}, true);
 
 // Trang món: tem và giá đổi theo lựa chọn. Dòng chữ phải khớp OrderItem::variantLine().
 const product = document.querySelector('[data-product]');

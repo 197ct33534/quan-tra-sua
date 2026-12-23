@@ -12,6 +12,7 @@ class CartRowRequest extends FormRequest
         return [
             'row_id' => 'required|string',
             'quantity' => [Rule::requiredIf($this->routeIs('cart.update')), 'integer', 'min:0', 'max:50'],
+            'note' => 'nullable|string|max:200',
         ];
     }
 
@@ -20,6 +21,7 @@ class CartRowRequest extends FormRequest
         return [
             'row_id' => 'dòng giỏ hàng',
             'quantity' => 'số lượng',
+            'note' => 'ghi chú món',
         ];
     }
 }

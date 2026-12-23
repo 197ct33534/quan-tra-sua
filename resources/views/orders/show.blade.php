@@ -47,7 +47,7 @@
         <h2 class="text-2xl">{{ $total }} phần trong đơn</h2>
         <ul class="mt-4 grid gap-5 sm:grid-cols-2">
             @foreach($order->items as $item)
-                <li><x-tem heading="h3" class="h-full" :name="$item->product_name" :line="OrderItem::variantLine($item)" :tone="$item->product?->category?->tone ?? 'taro'" :top="$order->order_code" :corner="'× '.$item->quantity" :price="$item->line_total" /></li>
+                <li><x-tem heading="h3" class="h-full" :name="$item->product_name" :line="OrderItem::variantLine($item)" :tone="$item->product?->category?->tone ?? 'taro'" :top="$order->order_code" :corner="'× '.$item->quantity" :price="$item->line_total">@if($item->note)<p class="mt-1 text-sm font-medium">Ghi chú: {{ $item->note }}</p>@endif</x-tem></li>
             @endforeach
         </ul>
     </div>

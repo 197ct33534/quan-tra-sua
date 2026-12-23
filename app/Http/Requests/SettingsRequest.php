@@ -24,6 +24,7 @@ class SettingsRequest extends FormRequest
             'account_no' => 'nullable|alpha_num:ascii|max:50',
             'account_name' => 'nullable|string|max:255',
             'facebook' => 'nullable|url:http,https|max:500',
+            'instagram' => 'nullable|url:http,https|max:500',
             'zalo' => 'nullable|url:http,https|max:500',
         ];
     }
@@ -44,6 +45,7 @@ class SettingsRequest extends FormRequest
             'account_no' => 'số tài khoản',
             'account_name' => 'chủ tài khoản',
             'facebook' => 'Facebook',
+            'instagram' => 'Instagram',
             'zalo' => 'Zalo',
         ];
     }
