@@ -35,7 +35,7 @@
         <input type="hidden" name="row_id" value="{{ $rowId }}">
     @endif
     <div class="grid lg:grid-cols-2">
-        <div class="bg-tone lg:border-r-[1.5px] lg:border-ink">
+        <div class="bg-tone lg:border-r-(length:--stroke) lg:border-edge">
             <div class="mx-auto lg:sticky lg:top-16 lg:flex lg:h-[calc(100vh-4rem)] lg:flex-col lg:items-center lg:justify-center">
                 <nav class="px-4 pt-4 text-sm font-medium lg:absolute lg:left-8 lg:top-2 lg:px-0" aria-label="Đường dẫn">
                     <a href="{{ route('menu') }}" class="inline-flex min-h-11 items-center hover:underline">Thực đơn</a>
@@ -43,7 +43,7 @@
                     <a href="{{ route('menu', ['category' => $product->category->slug]) }}" class="inline-flex min-h-11 items-center hover:underline">{{ $product->category->name }}</a>
                 </nav>
                 <img src="{{ $product->image_url }}" alt="{{ $product->name }}" width="1024" height="1024" fetchpriority="high" class="mx-auto aspect-square w-full max-w-sm object-cover lg:max-w-[min(100%,calc(100vh-9rem))]">
-                <x-tem class="absolute bottom-8 left-8 hidden w-72 -rotate-2 lg:block" aria-hidden="true" :name="$product->name" :line="OrderItem::variantLine($chosen)" tone="yolk" :corner="'× '.$quantity" />
+                <x-tem class="absolute bottom-8 left-8 hidden w-72 -rotate-2 lg:block" aria-hidden="true" :name="$product->name" :line="OrderItem::variantLine($chosen)" :tone="$tone === 'yolk' ? 'taro' : 'yolk'" :corner="'× '.$quantity" />
             </div>
         </div>
 
@@ -120,7 +120,7 @@
                     </div>
                 </div>
 
-                <div class="fixed inset-x-0 bottom-0 z-30 border-t-[1.5px] border-ink bg-paper p-3 lg:static lg:border-0 lg:bg-transparent lg:p-0">
+                <div class="fixed inset-x-0 bottom-0 z-30 border-t-(length:--stroke) border-edge bg-paper p-3 lg:static lg:border-0 lg:bg-transparent lg:p-0">
                     <button class="btn btn-go w-full py-3 text-lg" @disabled(! $canBuy)>{{ $action }}, <span class="money" id="sticky-price" data-total>@vnd($unit * $quantity)</span></button>
                 </div>
             </div>
@@ -129,10 +129,10 @@
 </form>
 
 @if($related->isNotEmpty())
-    <section class="border-t-[1.5px] border-ink pb-24 lg:pb-0">
+    <section class="border-t-(length:--stroke) border-edge pb-24 lg:pb-0">
         <div class="mx-auto max-w-7xl px-4 py-12 lg:px-8 lg:py-16">
             <h2 class="text-3xl lg:text-4xl">Cùng nhóm {{ $product->category->name }}</h2>
-            <div class="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
+            <div class="menu-grid mt-6">
                 @foreach($related as $other)
                     @include('partials.product-card', ['product' => $other, 'tone' => $tone, 'badge' => null])
                 @endforeach

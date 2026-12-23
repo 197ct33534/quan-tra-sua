@@ -17,6 +17,7 @@
     --color-ink: #24161f;
     --color-ink-soft: #5e4f5a;
     --color-line: #e3dce9;
+    --color-edge: var(--color-ink);
     --color-paper: #ffffff;
     --color-mist: #f8f5fb;
     --color-taro: #cdb6ee;
@@ -29,17 +30,21 @@
     --color-sate-ink: #ab2710;
 }
 
+/* Phần mỗi giao diện được chỉnh thêm, xem resources/css/themes. */
+:root { --stroke: 1.5px; --radius-btn: .625rem; --radius-tem: .5rem; --display-weight: 800; --display-spacing: -.02em; --on-go: #fff; --field-line: #9b8d98; --placeholder: #7b6c77; }
+
 /* Màu của danh mục, chủ quán chọn trong trang quản trị. */
 .tone-taro { --tone: var(--color-taro); }
 .tone-matcha { --tone: var(--color-matcha); }
 .tone-ember { --tone: var(--color-ember); }
 .tone-yolk { --tone: var(--color-yolk); }
+.font-display { font-weight: var(--display-weight); }
 .bg-tone { background-color: var(--tone, var(--color-taro)); }
 
 @layer base {
     html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
     body { font-family: var(--font-sans); color: var(--color-ink); background: var(--color-mist); font-size: 1rem; line-height: 1.55; }
-    h1, h2, h3 { font-family: var(--font-display); font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+    h1, h2, h3 { font-family: var(--font-display); font-weight: var(--display-weight); line-height: 1.15; letter-spacing: var(--display-spacing); text-wrap: balance; }
     button, summary, label[for], select { cursor: pointer; }
     button:disabled { cursor: not-allowed; opacity: .55; }
     :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; }
@@ -50,17 +55,17 @@
 }
 
 @layer components {
-    .btn { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: .5rem; border-radius: .625rem; padding: .5rem 1.125rem; font-weight: 600; line-height: 1.25; text-align: center; border: 1.5px solid transparent; transition: background-color .12s, border-color .12s; }
-    .btn-go { background: var(--color-sate); color: #fff; }
+    .btn { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: .5rem; border-radius: var(--radius-btn); padding: .5rem 1.125rem; font-weight: 600; line-height: 1.25; text-align: center; border: var(--stroke) solid transparent; transition: background-color .12s, border-color .12s; }
+    .btn-go { background: var(--color-sate); color: var(--on-go); }
     .btn-go:hover { background: var(--color-sate-ink); }
-    .btn-ink { background: var(--color-ink); color: #fff; }
-    .btn-ink:hover { background: #43303b; }
+    .btn-ink { background: var(--color-ink); color: var(--color-paper); }
+    .btn-ink:hover { background: color-mix(in srgb, var(--color-ink) 85%, var(--color-paper)); }
     .btn-line { background: var(--color-paper); border-color: var(--color-ink); color: var(--color-ink); }
     .btn-line:hover { background: var(--color-mist); }
     .link { font-weight: 600; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
     .link:hover { text-decoration-thickness: 3px; }
-    .field { display: block; width: 100%; min-height: 2.75rem; border: 1.5px solid #9b8d98; border-radius: .625rem; background: var(--color-paper); padding: .5rem .75rem; color: var(--color-ink); }
-    .field::placeholder { color: #7b6c77; }
+    .field { display: block; width: 100%; min-height: 2.75rem; border: var(--stroke) solid var(--field-line); border-radius: var(--radius-field, .625rem); background: var(--color-paper); padding: .5rem .75rem; color: var(--color-ink); }
+    .field::placeholder { color: var(--placeholder); }
     .field:focus { border-color: var(--color-ink); outline: 3px solid var(--color-taro); outline-offset: 0; }
     .field[aria-invalid='true'] { border-color: var(--color-sate); }
     .label { display: block; margin-bottom: .375rem; font-weight: 600; }
@@ -71,13 +76,13 @@
     .notice-bad { background: #ffe1d9; color: #7c1c0a; }
 
     /* Tem dán ly: hai khuyết tròn ở đường xé. Mask cắt khuyết, ::after vẽ lại viền theo khuyết. */
-    .tem-paper { --cut: .4rem; --y: calc(2.25rem + .75px); position: relative; height: 100%; background: var(--color-paper); border: 1.5px solid var(--color-ink); border-radius: .5rem; padding: 0 1rem .875rem;
+    .tem-paper { --cut: .4rem; --y: calc(2.25rem + .75px); position: relative; height: 100%; background: var(--color-paper); border: 1.5px solid var(--color-edge); border-radius: var(--radius-tem); padding: 0 1rem .875rem;
         mask: radial-gradient(circle var(--cut) at 0 var(--y), #0000 96%, #000) border-box, radial-gradient(circle var(--cut) at 100% var(--y), #0000 96%, #000) border-box;
         mask-composite: intersect; }
     .tem-paper::after { content: ''; position: absolute; inset: -1.5px; pointer-events: none;
-        background: radial-gradient(circle calc(var(--cut) + 1.5px) at 0 var(--y), var(--color-ink) 96%, #0000), radial-gradient(circle calc(var(--cut) + 1.5px) at 100% var(--y), var(--color-ink) 96%, #0000); }
-    .tem-top { display: flex; height: 2.25rem; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 -1rem .75rem; padding: 0 1rem; background: var(--tone, var(--color-taro)); border-bottom: 1.5px dashed var(--color-ink); border-radius: .4rem .4rem 0 0; font-size: .8125rem; font-weight: 600; }
-    .tem-name { font-family: var(--font-display); font-size: 1.25rem; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; }
+        background: radial-gradient(circle calc(var(--cut) + 1.5px) at 0 var(--y), var(--color-edge) 96%, #0000), radial-gradient(circle calc(var(--cut) + 1.5px) at 100% var(--y), var(--color-edge) 96%, #0000); }
+    .tem-top { display: flex; height: 2.25rem; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 -1rem .75rem; padding: 0 1rem; background: var(--tone, var(--color-taro)); border-bottom: 1.5px dashed var(--color-edge); border-radius: calc(var(--radius-tem) - 1.5px) calc(var(--radius-tem) - 1.5px) 0 0; font-size: .8125rem; font-weight: 600; }
+    .tem-name { font-family: var(--font-display); font-size: 1.25rem; font-weight: var(--display-weight); line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; }
     .tem-line { margin-top: .25rem; font-size: .9375rem; line-height: 1.5; }
     .money { font-variant-numeric: tabular-nums; white-space: nowrap; }
 }

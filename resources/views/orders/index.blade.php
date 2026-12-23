@@ -11,7 +11,7 @@
             <a href="{{ route('menu') }}" class="btn btn-go mt-5">Chọn món</a>
         </div>
     @else
-        <ul class="mt-8 divide-y-[1.5px] divide-ink border-y-[1.5px] border-ink">
+        <ul class="mt-8 divide-y-(length:--stroke) divide-edge border-y-(length:--stroke) border-edge">
             @foreach($orders as $order)
                 <li class="grid items-center gap-x-6 gap-y-3 py-5 sm:grid-cols-[1fr_auto_auto]">
                     <div>

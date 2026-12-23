@@ -14,7 +14,7 @@ class ShopSettings
         }
 
         return $attributes->get('shop_settings') + [
-            'name' => config('app.name'), 'slogan' => 'Đặt món online, giao tận nơi hoặc nhận tại quán.',
+            'theme' => 'tem', 'name' => config('app.name'), 'slogan' => 'Đặt món online, giao tận nơi hoặc nhận tại quán.',
             'phone' => config('shop.phone'), 'address' => config('shop.address'), 'opens_at' => '08:00', 'closes_at' => '22:00', 'mode' => 'always',
             'shipping_fee' => PricingService::SHIPPING_FEE, 'free_shipping_from' => PricingService::FREE_SHIPPING_FROM,
             'bank_id' => config('services.vietqr.bank_id'), 'account_no' => config('services.vietqr.account_no'),
@@ -31,6 +31,22 @@ class ShopSettings
         }
         DB::table('settings')->upsert($rows, ['key'], ['value']);
         request()->attributes->remove('shop_settings');
+    }
+
+    public function theme(): string
+    {
+        $theme = $this->all()['theme'];
+        if ($this->canPreviewTheme()) {
+            $theme = session('theme', $theme);
+        }
+
+        return config()->has("themes.$theme") ? $theme : 'tem';
+    }
+
+    /** Bản demo cho ai cũng thử được giao diện. Quán thật chỉ chủ quán thử được. */
+    public function canPreviewTheme(): bool
+    {
+        return app()->environment('demo') || request()->user()?->role === 'admin';
     }
 
     public function isOpen(): bool

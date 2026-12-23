@@ -1,5 +1,5 @@
 @php($shop = $settings->all())
-<div class="rounded-xl border-[1.5px] border-ink bg-paper p-5 text-center">
+<div class="rounded-xl border-(length:--stroke) border-edge bg-paper p-5 text-center">
     <h2 class="text-2xl">Chuyển khoản</h2>
     @if($shop['bank_id'] && $shop['account_no'] && $shop['account_name'])
         <img src="https://img.vietqr.io/image/{{ $shop['bank_id'] }}-{{ $shop['account_no'] }}-compact2.png?amount={{ (int) $order->total }}&addInfo={{ urlencode($order->order_code) }}&accountName={{ urlencode($shop['account_name']) }}"

@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" data-theme="{{ $settings->theme() }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     @php
         $shop = $settings->all();
+        $themeKey = $settings->theme();
         $pageTitle = trim($__env->yieldContent('title', $shop['slogan'] ?: 'Đặt món online'));
         $fullTitle = $pageTitle.' — '.$shop['name'];
         $metaDescription = trim($__env->yieldContent('meta_description', $shop['name'].'. '.$shop['slogan']));
@@ -23,7 +24,7 @@
     @endphp
     <title>{{ $fullTitle }}</title>
     <meta name="description" content="{{ $metaDescription }}">
-    <meta name="theme-color" content="#24161f">
+    <meta name="theme-color" content="{{ config("themes.$themeKey.color") }}">
     <link rel="canonical" href="{{ url()->current() }}">
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <meta property="og:type" content="@yield('og_type', 'website')">
@@ -34,19 +35,19 @@
     <meta property="og:description" content="{{ $metaDescription }}">
     <meta property="og:image" content="{{ $ogImage }}">
     <meta property="og:image:alt" content="{{ $ogTitle }}">
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite(array_merge(['resources/css/app.css'], $themeKey === 'tem' ? [] : ["resources/css/themes/$themeKey.css"], ['resources/js/app.js']))
     @stack('head')
 </head>
-<body class="flex min-h-screen flex-col">
+<body class="flex min-h-screen flex-col{{ request()->routeIs('home') ? ' is-home' : '' }}">
     <a href="#noi-dung" class="btn btn-ink sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50">Tới nội dung chính</a>
-    <header class="sticky top-0 z-40 border-b-[1.5px] border-ink bg-paper">
+    <header class="site-header sticky top-0 z-40 border-b-(length:--stroke) border-edge bg-paper">
         <div class="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 lg:px-8">
             <a href="{{ route('home') }}" class="flex h-11 min-w-0 items-center gap-2 font-display text-xl font-extrabold tracking-tight">
                 <x-icon name="dots" class="size-6 shrink-0 fill-ink" />
                 <span class="truncate">{{ $shop['name'] }}</span>
             </a>
             <p class="ml-2 hidden items-center gap-2 text-sm lg:flex">
-                <span class="size-2.5 rounded-full {{ $settings->isOpen() ? 'bg-matcha ring-1 ring-ink' : 'bg-sate' }}" aria-hidden="true"></span>
+                <span class="size-2.5 rounded-full {{ $settings->isOpen() ? 'bg-[#6fae2e]' : 'bg-sate' }}" aria-hidden="true"></span>
                 {{ $settings->statusText() }}
             </p>
             <nav class="ml-auto hidden items-center gap-1 md:flex" aria-label="Chính">
@@ -65,7 +66,7 @@
                     <x-icon name="menu" class="size-6 {{ auth()->check() ? 'md:hidden' : '' }}" />
                     @auth<x-icon name="user" class="hidden size-6 md:block" />@endauth
                 </summary>
-                <div class="absolute right-0 top-13 w-64 rounded-lg border-[1.5px] border-ink bg-paper p-2">
+                <div class="absolute right-0 top-13 w-64 rounded-lg border-(length:--stroke) border-edge bg-paper p-2">
                     <div class="md:hidden">
                         @foreach($nav as [$route, $label, $active])
                             <a href="{{ route($route) }}" class="flex min-h-11 items-center rounded px-3 font-semibold hover:bg-mist">{{ $label }}</a>
@@ -103,16 +104,16 @@
         @yield('content')
     </main>
 
-    <footer class="on-ink bg-ink text-white">
+    <footer class="site-footer on-ink">
         <div class="mx-auto grid max-w-7xl gap-10 px-4 py-12 md:grid-cols-[1.4fr_1fr_1fr] lg:px-8">
             <div>
                 <p class="font-display text-3xl font-extrabold tracking-tight">{{ $shop['name'] }}</p>
-                @if($shop['slogan'])<p class="mt-2 max-w-sm text-white/80">{{ $shop['slogan'] }}</p>@endif
+                @if($shop['slogan'])<p class="mt-2 max-w-sm opacity-80">{{ $shop['slogan'] }}</p>@endif
             </div>
             <div class="space-y-3">
-                @if($shop['address'])<p class="flex gap-3"><x-icon name="pin" class="mt-0.5 size-5 shrink-0 text-taro" /><a class="hover:underline" href="https://www.google.com/maps/search/?api=1&amp;query={{ rawurlencode($shop['address']) }}" rel="noopener" target="_blank">{{ $shop['address'] }}</a></p>@endif
-                @if($shop['phone'])<p class="flex gap-3"><x-icon name="phone" class="mt-0.5 size-5 shrink-0 text-taro" /><a class="-my-2.5 inline-flex min-h-11 items-center hover:underline" href="tel:{{ $shop['phone'] }}">{{ $shop['phone'] }}</a></p>@endif
-                <p class="flex gap-3"><x-icon name="clock" class="mt-0.5 size-5 shrink-0 text-taro" />Mở cửa {{ $shop['opens_at'] }} – {{ $shop['closes_at'] }} mỗi ngày</p>
+                @if($shop['address'])<p class="flex gap-3"><x-icon name="pin" class="mt-0.5 size-5 shrink-0 opacity-70" /><a class="hover:underline" href="https://www.google.com/maps/search/?api=1&amp;query={{ rawurlencode($shop['address']) }}" rel="noopener" target="_blank">{{ $shop['address'] }}</a></p>@endif
+                @if($shop['phone'])<p class="flex gap-3"><x-icon name="phone" class="mt-0.5 size-5 shrink-0 opacity-70" /><a class="-my-2.5 inline-flex min-h-11 items-center hover:underline" href="tel:{{ $shop['phone'] }}">{{ $shop['phone'] }}</a></p>@endif
+                <p class="flex gap-3"><x-icon name="clock" class="mt-0.5 size-5 shrink-0 opacity-70" />Mở cửa {{ $shop['opens_at'] }} – {{ $shop['closes_at'] }} mỗi ngày</p>
             </div>
             <ul class="font-medium">
                 <li><a class="inline-flex min-h-11 items-center hover:underline" href="{{ route('menu') }}">Thực đơn</a></li>
@@ -123,6 +124,8 @@
             </ul>
         </div>
     </footer>
+    @includeWhen(request()->routeIs('home', 'menu') && view()->exists("themes.$themeKey.dock"), "themes.$themeKey.dock")
+    @include('themes.switcher')
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
     @stack('scripts')
 </body>

@@ -7,6 +7,11 @@
         "dev": "vite"
     },
     "devDependencies": {
+        "@fontsource/lexend": "^5.3.1",
+        "@fontsource/philosopher": "^5.3.1",
+        "@fontsource/plus-jakarta-sans": "^5.3.1",
+        "@fontsource/saira-condensed": "^5.3.1",
+        "@fontsource/yeseva-one": "^5.3.1",
         "@tailwindcss/vite": "^4.0.0",
         "concurrently": "^9.0.1",
         "laravel-vite-plugin": "^2.0.0",

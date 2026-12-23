@@ -16,12 +16,15 @@ use App\Http\Controllers\MenuController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ThemeController;
 use App\Http\Controllers\TrackOrderController;
 use Illuminate\Support\Facades\Route;
 
 // ---------------- Public / Storefront ----------------
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/menu', [MenuController::class, 'index'])->name('menu');
+Route::get('/giao-dien', [ThemeController::class, 'index'])->name('themes.index');
+Route::get('/giao-dien/{theme}', [ThemeController::class, 'preview'])->name('themes.preview');
 Route::get('/san-pham/{slug}', [ProductController::class, 'show'])->name('products.show');
 
 // Giỏ hàng

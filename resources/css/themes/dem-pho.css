@@ -1,0 +1,31 @@
+/* Đêm Phố: xanh đêm và đồng, thực đơn như tờ menu in. */
+@import '@fontsource/saira-condensed/latin-600.css';
+@import '@fontsource/saira-condensed/vietnamese-600.css';
+@import '@fontsource/saira-condensed/latin-700.css';
+@import '@fontsource/saira-condensed/vietnamese-700.css';
+
+html[data-theme] {
+    color-scheme: dark;
+    --font-display: 'Saira Condensed', 'Be Vietnam Pro', sans-serif;
+    --display-weight: 700; --display-spacing: .01em; --stroke: 1px; --radius-btn: .25rem; --radius-field: .25rem; --radius-tem: .25rem;
+    --radius-lg: .25rem; --radius-xl: .375rem;
+    --color-ink: #f6ecdf; --color-ink-soft: #b7c5c9; --color-line: #2a5060; --color-edge: #3a5f6d; --color-paper: #113646; --color-mist: #0b2a38;
+    --color-taro: #1c5062; --color-matcha: #24564f; --color-ember: #6a4128; --color-yolk: #5d4b24;
+    --color-sate: #d39a69; --color-sate-ink: #edbd93; --on-go: #1f1206; --field-line: #6f93a0; --placeholder: #9fb3b9;
+}
+h1, h2, .tem-name { text-transform: uppercase; }
+.site-header { background: #0b2a38 url('/images/themes/facets.svg') center / cover; border-color: #d39a6966; }
+.site-header .btn-ink { background: #d39a69; color: #1f1206; }
+.site-header .btn-ink:hover { background: #edbd93; }
+.site-footer { background: #071e29 url('/images/themes/facets.svg') center / cover; color: #f6ecdf; }
+.band { background: transparent; border-color: var(--color-edge); }
+.menu-grid, .band .menu-grid { margin-inline: 0; grid-template-columns: minmax(0, 1fr); gap: 1.75rem 3rem; }
+@media (min-width: 48rem) { .menu-grid, .band .menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 80rem) { .menu-grid, .band .menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.copper { color: #dfa879; }
+.leader { flex: 1; min-width: 1rem; border-bottom: 1.5px dotted #d39a6999; transform: translateY(-.35em); }
+.sheet { columns: 1; column-gap: 3.5rem; }
+.sheet > * { break-inside: avoid; }
+@media (min-width: 48rem) { .sheet { columns: 2; } }
+@media (min-width: 80rem) { .sheet { columns: 3; } }
+.nightshot { background: url('/images/themes/night.webp') 70% 50% / cover; }

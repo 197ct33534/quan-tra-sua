@@ -84,6 +84,23 @@ class Product extends Model
         return asset('images/product.svg');
     }
 
+    /** Ảnh đã tách nền thì giao diện cho ly nổi tự do, ảnh chụp thường thì đặt trong khung. */
+    public function hasCutout(): bool
+    {
+        $disk = Storage::disk('public');
+        if (! $this->image || ! $disk->exists($this->image) || ! ($file = fopen($disk->path($this->image), 'rb'))) {
+            return false;
+        }
+        $head = fread($file, 26);
+        fclose($file);
+
+        return match (true) {
+            str_starts_with($head, "\x89PNG") => in_array(ord($head[25] ?? "\0"), [4, 6], true),
+            substr($head, 8, 8) === 'WEBPVP8X' => (bool) (ord($head[20] ?? "\0") & 0x10),
+            default => false,
+        };
+    }
+
     public function scopeAvailable($query)
     {
         return $query->where('is_available', true)->whereHas('category', fn ($q) => $q->where('is_active', true));

@@ -18,6 +18,7 @@ class SettingController extends Controller
     public function update(SettingsRequest $request, ShopSettings $settings): RedirectResponse
     {
         $settings->save($request->validated());
+        session()->forget('theme');
 
         return back()->with('success', 'Đã lưu cài đặt quán.');
     }

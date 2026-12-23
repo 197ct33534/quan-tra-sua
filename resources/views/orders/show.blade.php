@@ -22,7 +22,7 @@
 @endphp
 
 @section('content')
-<section class="border-b-[1.5px] border-ink {{ $order->status === 'cancelled' ? 'bg-[#ffe1d9]' : 'bg-taro' }}" @if(! $done) data-order="{{ $order->order_code }}" data-status="{{ $order->status }}" data-paid="{{ (int) (bool) $order->paid_at }}" @endif>
+<section class="border-b-(length:--stroke) border-edge {{ $order->status === 'cancelled' ? 'bg-[#ffe1d9] text-[#3b1109]' : 'bg-taro' }}" @if(! $done) data-order="{{ $order->order_code }}" data-status="{{ $order->status }}" data-paid="{{ (int) (bool) $order->paid_at }}" @endif>
     <div class="mx-auto max-w-7xl px-4 py-8 lg:px-8 lg:py-12">
         <p class="font-semibold">Đơn {{ $order->order_code }}, đặt lúc {{ $order->created_at->format('H:i d/m/Y') }}</p>
         <h1 class="mt-2 text-4xl lg:text-6xl">{{ $headline }}</h1>
@@ -32,7 +32,7 @@
                 @foreach($steps as $i => $step)
                     @php($reached = $i <= $current)
                     <li class="flex items-center gap-3 border-ink sm:block sm:border-t-[6px] sm:pt-3 {{ $reached ? '' : 'sm:border-ink/25' }}" @if($i === $current) aria-current="step" @endif>
-                        <span class="flex size-8 shrink-0 items-center justify-center rounded-full border-[1.5px] border-ink sm:hidden {{ $reached ? 'bg-ink text-white' : '' }}">@if($reached)<x-icon name="check" />@endif</span>
+                        <span class="flex size-8 shrink-0 items-center justify-center rounded-full border-(length:--stroke) border-ink sm:hidden {{ $reached ? 'bg-ink text-paper' : '' }}">@if($reached)<x-icon name="check" />@endif</span>
                         <span><b class="{{ $i === $current ? 'font-bold' : 'font-medium' }}">{{ $order->labelFor($step) }}</b>
                             <span class="money block text-sm">{{ $reached ? $times->get($step)?->created_at->format('H:i') : '' }}</span></span>
                     </li>
@@ -55,7 +55,7 @@
         @if(! $done && $order->payment_method === 'vietqr' && ! $order->paid_at)
             @include('partials.vietqr')
         @endif
-        <div class="rounded-xl border-[1.5px] border-ink bg-paper p-5">
+        <div class="rounded-xl border-(length:--stroke) border-edge bg-paper p-5">
             <dl class="space-y-2">
                 <div class="flex justify-between"><dt>Tiền món</dt><dd class="money">@vnd($order->subtotal)</dd></div>
                 @if($order->discount > 0)<div class="flex justify-between"><dt>Mã {{ $order->coupon_code }}</dt><dd class="money">-@vnd($order->discount)</dd></div>@endif
@@ -64,7 +64,7 @@
             </dl>
             <p class="mt-3 flex items-center gap-2 border-t border-line pt-3 font-semibold"><x-icon :name="$order->payment_method === 'vietqr' ? 'qr' : 'cash'" />{{ $order->payment_method === 'vietqr' ? 'Chuyển khoản' : 'Tiền mặt' }}, {{ mb_strtolower($order->payment_label) }}</p>
         </div>
-        <div class="space-y-2 rounded-xl border-[1.5px] border-ink bg-paper p-5">
+        <div class="space-y-2 rounded-xl border-(length:--stroke) border-edge bg-paper p-5">
             <p class="flex gap-2"><x-icon name="user" class="mt-0.5 size-5 shrink-0" />{{ $order->customer_name }}, {{ $order->phone }}</p>
             <p class="flex gap-2"><x-icon :name="$order->fulfillment === 'takeaway' ? 'store' : 'pin'" class="mt-0.5 size-5 shrink-0" />{{ $order->fulfillment === 'takeaway' ? 'Nhận tại quán'.($settings->all()['address'] ? ', '.$settings->all()['address'] : '') : $order->address }}</p>
             @if($order->note)<p class="flex gap-2"><x-icon name="note" class="mt-0.5 size-5 shrink-0" />{{ $order->note }}</p>@endif

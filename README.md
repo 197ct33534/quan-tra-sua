@@ -20,6 +20,10 @@ Mở http://127.0.0.1:8088. Lệnh này dùng cơ sở dữ liệu riêng `datab
 | Nhân viên | `staff@trasua.test` | `password` |
 | Khách | `khach@trasua.test` | `password` |
 
+Có sáu giao diện trang bán hàng. Mở http://127.0.0.1:8088/giao-dien để xem cạnh nhau, hoặc dùng nút **Giao diện** ở góc trái dưới để đổi ngay tại trang đang xem. Gửi thẳng một giao diện bằng link dạng `/giao-dien/doi-tra`. Ở quán thật, chủ quán chọn trong **Cài đặt quán**; khách không thấy nút này.
+
+Thêm giao diện mới: khai báo trong `config/themes.php`, tạo `resources/views/themes/{khóa}/home.blade.php` và `card.blade.php`, `resources/css/themes/{khóa}.css`, rồi hai ảnh xem trước trong `public/images/themes/preview`.
+
 Muốn trình diễn VietQR, vào **Cài đặt quán** nhập ngân hàng và số tài khoản. Khi chưa nhập, trang đặt hàng khóa lựa chọn chuyển khoản.
 
 ## Ai làm được gì

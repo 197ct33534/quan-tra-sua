@@ -21,13 +21,13 @@
         <button class="btn btn-line" aria-label="Tìm"><x-icon name="search" /></button>
     </form>
 </div>
-<div class="sticky top-16 z-30 border-y-[1.5px] border-ink bg-paper">
+<div class="sticky top-16 z-30 border-y-(length:--stroke) border-edge bg-paper">
     <div class="mx-auto max-w-7xl px-4 py-2 lg:px-8">
         <nav class="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0" aria-label="Danh mục" data-tabs>
-            <a href="{{ route('menu', array_filter($keep = request()->only('q', 'sort', 'min_price', 'max_price'))) }}" @if(! $activeCategory) aria-current="page" @endif class="flex h-11 shrink-0 items-center rounded-lg px-3.5 font-semibold {{ $activeCategory ? 'hover:bg-mist' : 'bg-ink text-white' }}">Tất cả</a>
+            <a href="{{ route('menu', array_filter($keep = request()->only('q', 'sort', 'min_price', 'max_price'))) }}" @if(! $activeCategory) aria-current="page" @endif class="flex h-11 shrink-0 items-center rounded-lg px-3.5 font-semibold {{ $activeCategory ? 'hover:bg-mist' : 'bg-ink text-paper' }}">Tất cả</a>
             @foreach($categories as $category)
                 @php($on = $activeCategory?->is($category))
-                <a href="{{ route('menu', array_filter(['category' => $category->slug] + $keep)) }}" @if($on) aria-current="page" @endif class="flex h-11 shrink-0 items-center rounded-lg px-3.5 font-semibold {{ $on ? 'bg-ink text-white' : 'hover:bg-mist' }}">{{ $category->name }}</a>
+                <a href="{{ route('menu', array_filter(['category' => $category->slug] + $keep)) }}" @if($on) aria-current="page" @endif class="flex h-11 shrink-0 items-center rounded-lg px-3.5 font-semibold {{ $on ? 'bg-ink text-paper' : 'hover:bg-mist' }}">{{ $category->name }}</a>
             @endforeach
         </nav>
     </div>
@@ -35,10 +35,10 @@
 
 @forelse($groups as $group)
     @php($category = $group->first()->category)
-    <section class="tone-{{ $category->tone }} bg-tone border-b-[1.5px] border-ink">
+    <section class="band tone-{{ $category->tone }} bg-tone border-b-(length:--stroke) border-edge">
         <div class="mx-auto max-w-7xl px-4 py-8 lg:px-8 lg:py-12">
             @if(! $activeCategory)<h2 class="text-3xl lg:text-4xl">{{ $category->name }}</h2>@endif
-            <div class="-mx-3 mt-2 grid grid-cols-2 gap-y-4 md:grid-cols-3 lg:grid-cols-4">
+            <div class="menu-grid mt-2">
                 @foreach($group as $product)
                     @include('partials.product-card', ['tone' => $category->tone, 'badge' => in_array($product->id, $bestIds) ? 'Bán chạy' : null])
                 @endforeach

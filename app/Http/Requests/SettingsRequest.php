@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class SettingsRequest extends FormRequest
 {
@@ -11,6 +12,7 @@ class SettingsRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'theme' => ['sometimes', Rule::in(array_keys(config('themes')))],
             'name' => 'required|string|max:255',
             'phone' => 'required|string|regex:/^0[0-9]{9}$/D',
             'address' => 'nullable|string|max:255',
@@ -32,6 +34,7 @@ class SettingsRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'theme' => 'giao diện',
             'name' => 'tên quán',
             'phone' => 'số điện thoại',
             'address' => 'địa chỉ',

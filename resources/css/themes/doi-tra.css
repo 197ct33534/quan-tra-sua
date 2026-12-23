@@ -1,0 +1,24 @@
+/* Đồi Trà: ảnh đồi chè tràn màn hình, xanh đậm trên nền kem. */
+@import '@fontsource/philosopher/latin-700.css';
+@import '@fontsource/philosopher/vietnamese-700.css';
+
+html[data-theme] {
+    --font-display: 'Philosopher', 'Be Vietnam Pro', serif;
+    --display-weight: 700; --display-spacing: -.01em; --stroke: 1px; --radius-btn: 99rem; --radius-field: .875rem; --radius-tem: .875rem;
+    --color-ink: #12381f; --color-ink-soft: #4b6150; --color-line: #e3dfc6; --color-edge: #cfd3b0; --color-paper: #fffdf6; --color-mist: #fbf5e3;
+    --color-taro: #dfeac2; --color-matcha: #cde2a2; --color-ember: #f5d9ae; --color-yolk: #f6e3a1;
+    --color-sate: #0c5a31; --color-sate-ink: #083f22; --field-line: #7f9078; --placeholder: #5f7263;
+}
+.site-header { --color-paper: #0c4a2a; --color-ink: #fff; --color-mist: #ffffff24; --color-ink-soft: #dbe8d4; --color-edge: #ffffff26; --color-line: #ffffff33; color: #fff; }
+.site-header .btn-ink { background: #fbf5e3; color: #0c4a2a; }
+.site-header .btn-ink:hover { background: #fff; }
+.site-header [data-cart-count] { background: #0c4a2a; color: #fff; }
+.is-home .site-header { background: linear-gradient(#04200fcc, #04200f66); backdrop-filter: blur(6px); border-color: transparent; position: fixed; inset-inline: 0; }
+.is-home .site-header details > div { background: #0c4a2a; }
+.site-footer { background: #0c4a2a; }
+.band { background: transparent; border-color: var(--color-edge); }
+.band .menu-grid { margin-inline: 0; }
+.menu-grid, .band .menu-grid { gap: 2rem 1rem; }
+.hills { position: relative; display: flex; min-height: min(92svh, 52rem); align-items: flex-end; background: #0a3a20 url('/images/themes/hills.webp') 60% 40% / cover; color: #fff; }
+.hills::before { content: ''; position: absolute; inset: 0; background: linear-gradient(75deg, #021a0be0 5%, #021a0b80 40%, #021a0b00 70%), linear-gradient(0deg, #021a0bb3, #021a0b00 60%); }
+.leafpill { display: inline-block; width: 2.1em; height: .78em; border-radius: 9em; vertical-align: -.06em; background: url('/images/themes/leaves.webp') 50% 45% / cover; }

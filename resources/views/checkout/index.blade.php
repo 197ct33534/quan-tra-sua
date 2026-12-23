@@ -46,7 +46,7 @@
             </fieldset>
         </div>
 
-        <aside id="order-summary" class="rounded-xl border-[1.5px] border-ink bg-paper p-5 lg:sticky lg:top-22"
+        <aside id="order-summary" class="rounded-xl border-(length:--stroke) border-edge bg-paper p-5 lg:sticky lg:top-22"
                data-subtotal="{{ $quote['subtotal'] }}" data-discount="{{ $quote['discount'] }}" data-free-from="{{ $shop['free_shipping_from'] }}" data-ship-fee="{{ $shop['shipping_fee'] }}">
             <h2 class="text-2xl">Đơn của bạn</h2>
             @if($quote['notice'])<p class="field-error">{{ $quote['notice'] }}</p>@endif
@@ -58,7 +58,7 @@
                     </li>
                 @endforeach
             </ul>
-            <dl class="space-y-2 border-t-[1.5px] border-dashed border-ink pt-4">
+            <dl class="space-y-2 border-t-(length:--stroke) border-dashed border-edge pt-4">
                 <div class="flex justify-between"><dt>Tiền món</dt><dd class="money">@vnd($quote['subtotal'])</dd></div>
                 @if($quote['discount'] > 0)<div class="flex justify-between"><dt>Mã {{ $quote['coupon']->code }}</dt><dd class="money">-@vnd($quote['discount'])</dd></div>@endif
                 <div class="flex justify-between"><dt>Phí giao</dt><dd class="money" id="sum-shipping">@vnd($quote['shipping_fee'])</dd></div>

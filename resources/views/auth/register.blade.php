@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="grid lg:min-h-[calc(100vh-4rem)] lg:grid-cols-2">
-    <div class="relative hidden overflow-hidden bg-taro lg:block lg:border-r-[1.5px] lg:border-ink" aria-hidden="true">
+    <div class="relative hidden overflow-hidden bg-taro lg:block lg:border-r-(length:--stroke) lg:border-edge" aria-hidden="true">
         <img src="{{ asset('images/og-default.jpg') }}" alt="" width="1200" height="630" class="absolute inset-y-0 right-0 h-full w-full object-cover object-right">
     </div>
     <div class="mx-auto w-full max-w-md self-center px-4 py-10">

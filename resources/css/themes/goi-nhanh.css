@@ -1,0 +1,31 @@
+/* Gọi Nhanh: như ứng dụng đặt món, thẻ ngang, giỏ luôn ở dưới. */
+@import '@fontsource/plus-jakarta-sans/latin-400.css';
+@import '@fontsource/plus-jakarta-sans/vietnamese-400.css';
+@import '@fontsource/plus-jakarta-sans/latin-500.css';
+@import '@fontsource/plus-jakarta-sans/vietnamese-500.css';
+@import '@fontsource/plus-jakarta-sans/latin-600.css';
+@import '@fontsource/plus-jakarta-sans/vietnamese-600.css';
+@import '@fontsource/plus-jakarta-sans/latin-700.css';
+@import '@fontsource/plus-jakarta-sans/vietnamese-700.css';
+@import '@fontsource/plus-jakarta-sans/latin-800.css';
+@import '@fontsource/plus-jakarta-sans/vietnamese-800.css';
+
+html[data-theme] {
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; --font-display: 'Plus Jakarta Sans', sans-serif;
+    --display-weight: 800; --display-spacing: -.02em; --stroke: 1px; --radius-btn: 99rem; --radius-field: 1rem; --radius-tem: 1rem;
+    --color-ink: #1f1f1f; --color-ink-soft: #666; --color-line: #ececec; --color-edge: #e4e2df; --color-paper: #fff; --color-mist: #f6f5f3;
+    --color-taro: #fde6d8; --color-matcha: #e6f0d3; --color-ember: #ffdcc8; --color-yolk: #ffedbd;
+    --color-sate: #c8500f; --color-sate-ink: #a33f08; --field-line: #8f8a85; --placeholder: #726d68;
+}
+.site-header { border-color: transparent; box-shadow: 0 1px 8px #0000000f; }
+.site-header .btn-ink { background: var(--color-sate); }
+.site-header .btn-ink:hover { background: var(--color-sate-ink); }
+.band { background: transparent; border-color: transparent; }
+.band > div { padding-block: 1.25rem; }
+.menu-grid, .band .menu-grid { margin-inline: 0; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+@media (min-width: 40rem) { .menu-grid, .band .menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 64rem) { .menu-grid, .band .menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; } }
+.sheetcard { background: #fff; border-radius: 1.25rem; box-shadow: 0 1px 10px #0000000d; }
+.dock { position: fixed; z-index: 35; inset: auto .75rem .75rem; }
+@media (min-width: 64rem) { .dock { display: none; } }
+@media (max-width: 63.99rem) { body:has(.dock) { padding-bottom: 5rem; } }

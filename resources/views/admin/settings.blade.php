@@ -17,6 +17,18 @@
         </div>
     </section>
     <section class="panel space-y-5 p-5">
+        <div class="flex flex-wrap items-baseline justify-between gap-3"><h2 class="text-xl">Giao diện trang bán hàng</h2><a href="{{ route('themes.index') }}" class="link">Xem thử từng giao diện</a></div>
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            @foreach(config('themes') as $key => $theme)
+                <label class="flex cursor-pointer gap-3 rounded-lg border-[1.5px] border-line p-3 has-checked:border-ink has-checked:bg-mist">
+                    <input type="radio" name="theme" value="{{ $key }}" class="mt-1 size-4 shrink-0 accent-ink" @checked(old('theme', $shop['theme']) === $key)>
+                    <span class="min-w-0"><b class="block">{{ $theme['name'] }}</b><span class="my-1.5 flex gap-1" aria-hidden="true">@foreach($theme['swatches'] as $color)<i class="size-5 rounded border border-line" style="background: {{ $color }}"></i>@endforeach</span><span class="block text-sm text-ink-soft">{{ $theme['summary'] }}</span></span>
+                </label>
+            @endforeach
+        </div>
+        @error('theme')<p class="field-error">{{ $message }}</p>@enderror
+    </section>
+    <section class="panel space-y-5 p-5">
         <h2 class="text-xl">Thông tin quán</h2>
         <div class="grid gap-5 sm:grid-cols-2">
             <x-input name="name" label="Tên quán" :value="$shop['name']" required />

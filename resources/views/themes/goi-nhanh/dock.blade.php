@@ -1,0 +1,1 @@
+<a href="{{ route('cart.index') }}" class="dock btn btn-go justify-between px-5 py-3 text-lg shadow-lg"><span class="flex items-center gap-2"><x-icon name="cart" />Xem giỏ hàng</span><span data-cart-count class="money min-w-7 rounded-full bg-white px-2 text-center text-base font-bold text-[#a33f08]" @if($cartCount === 0) hidden @endif>{{ $cartCount }}</span></a>

@@ -1,15 +1,15 @@
 const vnd = (amount) => new Intl.NumberFormat('vi-VN').format(amount) + 'đ';
 
 // Đóng menu khi bấm ra ngoài hoặc nhấn Esc.
-const menu = document.querySelector('[data-menu]');
 document.addEventListener('click', (event) => {
-    if (menu?.open && !menu.contains(event.target)) menu.open = false;
+    document.querySelectorAll('[data-menu][open]').forEach((menu) => { if (!menu.contains(event.target)) menu.open = false; });
 });
 document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && menu?.open) {
+    if (event.key !== 'Escape') return;
+    document.querySelectorAll('[data-menu][open]').forEach((menu) => {
         menu.open = false;
         menu.querySelector('summary').focus();
-    }
+    });
 });
 
 const toast = document.getElementById('toast');

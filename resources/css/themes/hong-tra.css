@@ -1,0 +1,24 @@
+/* Hồng Trà: đỏ thẫm, chữ có chân, ly to hai bên. */
+@import '@fontsource/yeseva-one/latin-400.css';
+@import '@fontsource/yeseva-one/vietnamese-400.css';
+
+html[data-theme] {
+    --font-display: 'Yeseva One', 'Be Vietnam Pro', serif;
+    --display-weight: 400; --display-spacing: 0; --stroke: 1px; --radius-btn: 99rem; --radius-field: .625rem; --radius-tem: .75rem;
+    --color-ink: #2b1216; --color-ink-soft: #6d5156; --color-line: #f0dcd9; --color-edge: #ecd3cf; --color-paper: #fff; --color-mist: #fff8f6;
+    --color-taro: #f4cdd2; --color-matcha: #ccd89a; --color-ember: #f8bd9b; --color-yolk: #f9dd9f;
+    --color-sate: #b5002c; --color-sate-ink: #8a0021; --field-line: #a58a8d; --placeholder: #7d6467;
+}
+.site-footer { background: #8a0021; }
+.site-header .btn-ink { background: var(--color-sate); color: #fff; }
+.site-header [data-cart-count] { color: #2b1216; }
+.is-home .site-header { --color-paper: #b5002c; --color-ink: #fff; --color-mist: #ffffff29; --color-ink-soft: #ffe3e6; --color-edge: #ffffff33; --color-line: #ffffff40; color: #fff; }
+.is-home .site-header .btn-ink { background: #fff; color: #b5002c; }
+.is-home .site-header [data-cart-count] { background: #b5002c; color: #fff; }
+.band { background: transparent; border-color: var(--color-edge); }
+.band .menu-grid { margin-inline: 0; }
+.menu-grid, .band .menu-grid { gap: 2rem 1rem; }
+.pillar { border-radius: 2.25rem; background: linear-gradient(var(--tone), color-mix(in srgb, var(--tone) 25%, #fff)); }
+.rail { display: grid; grid-auto-flow: column; grid-auto-columns: min(44vw, 15rem); gap: 1rem; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--color-sate) transparent; padding-bottom: 1rem; }
+.rail > * { scroll-snap-align: start; }
+@media (min-width: 64rem) { .rail { grid-auto-columns: calc((100% - 5rem) / 5); gap: 1.25rem; } }

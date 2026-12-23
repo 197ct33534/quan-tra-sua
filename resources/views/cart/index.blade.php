@@ -53,10 +53,10 @@
                 <li><a href="{{ route('menu') }}" class="link inline-flex min-h-11 items-center">Chọn thêm món</a></li>
             </ul>
 
-            <aside class="space-y-5 rounded-xl border-[1.5px] border-ink bg-paper p-5 lg:sticky lg:top-22">
+            <aside class="space-y-5 rounded-xl border-(length:--stroke) border-edge bg-paper p-5 lg:sticky lg:top-22">
                 <div>
                     <p class="font-semibold">{{ $gap > 0 ? 'Thêm '.number_format($gap, 0, ',', '.').'đ để được giao miễn phí' : 'Đơn này được giao miễn phí' }}</p>
-                    <div class="mt-2 h-3 overflow-hidden rounded-full border-[1.5px] border-ink" role="progressbar" aria-label="Tiến độ miễn phí giao hàng" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $progress = $shop['free_shipping_from'] > 0 ? min(100, intdiv($subtotal * 100, $shop['free_shipping_from'])) : 100 }}">
+                    <div class="mt-2 h-3 overflow-hidden rounded-full border-(length:--stroke) border-edge" role="progressbar" aria-label="Tiến độ miễn phí giao hàng" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $progress = $shop['free_shipping_from'] > 0 ? min(100, intdiv($subtotal * 100, $shop['free_shipping_from'])) : 100 }}">
                         <div class="h-full bg-matcha" style="width: {{ $progress }}%"></div>
                     </div>
                 </div>
