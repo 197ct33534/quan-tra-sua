@@ -1,22 +1,15 @@
-@if(session('success'))
-    <div class="mt-md flex items-start gap-sm bg-secondary-container text-on-secondary-container px-md py-sm rounded-xl shadow-soft">
-        <span class="material-symbols-outlined">check_circle</span>
-        <p class="text-body-md flex-grow">{{ session('success') }}</p>
-    </div>
-@endif
-@if(session('error'))
-    <div class="mt-md flex items-start gap-sm bg-error-container text-on-error-container px-md py-sm rounded-xl shadow-soft">
-        <span class="material-symbols-outlined">error</span>
-        <p class="text-body-md flex-grow">{{ session('error') }}</p>
-    </div>
-@endif
-@if($errors->any())
-    <div class="mt-md flex items-start gap-sm bg-error-container text-on-error-container px-md py-sm rounded-xl shadow-soft">
-        <span class="material-symbols-outlined">warning</span>
-        <ul class="text-body-md flex-grow list-disc list-inside">
-            @foreach($errors->all() as $error)
-                <li>{{ $error }}</li>
-            @endforeach
-        </ul>
+@if(session('success') || session('error') || $errors->any())
+    <div class="mx-auto max-w-7xl space-y-2 px-4 py-4 lg:px-8" role="status">
+        @if(session('success'))
+            <p class="notice notice-ok"><x-icon name="check" class="mt-0.5 size-5 shrink-0" />{{ session('success') }}</p>
+        @endif
+        @if(session('error'))
+            <p class="notice notice-bad"><x-icon name="alert" class="mt-0.5 size-5 shrink-0" />{{ session('error') }}</p>
+        @endif
+        @if($errors->any())
+            <div class="notice notice-bad"><x-icon name="alert" class="mt-0.5 size-5 shrink-0" />
+                <ul>@foreach(array_unique($errors->all()) as $error)<li>{{ $error }}</li>@endforeach</ul>
+            </div>
+        @endif
     </div>
 @endif

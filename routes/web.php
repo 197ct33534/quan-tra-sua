@@ -1,9 +1,12 @@
 <?php
 
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
+use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
+use App\Http\Controllers\Admin\ReportController;
+use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\ToppingController as AdminToppingController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\CartController;
@@ -12,6 +15,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TrackOrderController;
 use Illuminate\Support\Facades\Route;
 
@@ -29,25 +33,30 @@ Route::post('/gio-hang/ma-giam-gia', [CartController::class, 'applyCoupon'])->na
 Route::delete('/gio-hang/ma-giam-gia', [CartController::class, 'removeCoupon'])->name('cart.coupon.remove');
 
 Route::get('/thanh-toan', [CheckoutController::class, 'index'])->name('checkout.index');
-Route::post('/thanh-toan', [CheckoutController::class, 'store'])->name('checkout.store');
+// block(): cùng một phiên chỉ đặt lần lượt, tránh bấm hai lần thành hai đơn.
+Route::post('/thanh-toan', [CheckoutController::class, 'store'])->name('checkout.store')->block(10, 10);
 Route::get('/dat-hang/thanh-cong', [CheckoutController::class, 'success'])->name('checkout.success');
 
 Route::get('/track-order', [TrackOrderController::class, 'create'])->name('track.form');
-Route::post('/track-order', [TrackOrderController::class, 'store'])->name('track.store');
+Route::post('/track-order', [TrackOrderController::class, 'store'])->middleware('throttle:tracking')->name('track.store');
 Route::get('/track-order/ket-qua', [TrackOrderController::class, 'result'])->name('track.result');
-Route::post('/track-order/huy', [TrackOrderController::class, 'cancel'])->name('track.cancel');
+Route::post('/track-order/huy', [TrackOrderController::class, 'cancel'])->middleware('throttle:tracking')->name('track.cancel');
 
 // ---------------- Auth ----------------
 Route::middleware('guest')->group(function () {
     Route::get('/dang-ky', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/dang-ky', [AuthController::class, 'register']);
     Route::get('/dang-nhap', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/dang-nhap', [AuthController::class, 'login']);
+    Route::post('/dang-nhap', [AuthController::class, 'login'])->middleware('throttle:login');
 });
 Route::post('/dang-xuat', [AuthController::class, 'logout'])->name('logout');
 
 // ---------------- Cần đăng nhập (khách hàng) ----------------
 Route::middleware('auth')->group(function () {
+    Route::view('/tai-khoan', 'profile')->name('profile.edit');
+    Route::put('/tai-khoan', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/tai-khoan/mat-khau', [ProfileController::class, 'password'])->name('profile.password');
+    Route::post('/don-hang/{code}/dat-lai', [OrderController::class, 'reorder'])->name('orders.reorder');
     Route::get('/don-hang', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/don-hang/{code}', [OrderController::class, 'show'])->name('orders.show');
     Route::post('/don-hang/{code}/huy', [OrderController::class, 'cancel'])->name('orders.cancel');
@@ -59,6 +68,8 @@ Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(fun
 
     Route::get('/orders/check-new', [AdminOrderController::class, 'checkNew'])->name('orders.check');
     Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders.index');
+    Route::get('/orders/{order}/labels', [AdminOrderController::class, 'labels'])->name('orders.labels');
+    Route::put('/orders/{order}/payment', [AdminOrderController::class, 'payment'])->name('orders.payment');
     Route::get('/orders/{order}/print', [AdminOrderController::class, 'print'])->name('orders.print');
     Route::get('/orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
     Route::put('/orders/{order}', [AdminOrderController::class, 'update'])->name('orders.update');
@@ -69,6 +80,11 @@ Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/toppings/{topping}/availability', [AdminToppingController::class, 'availability'])->name('toppings.availability');
 
     Route::middleware('admin')->group(function () {
+        Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+        Route::get('settings', [SettingController::class, 'edit'])->name('settings.edit');
+        Route::put('settings', [SettingController::class, 'update'])->name('settings.update');
+        Route::resource('coupons', CouponController::class)->except('show');
+        Route::post('coupons/{coupon}/toggle', [CouponController::class, 'toggle'])->name('coupons.toggle');
         Route::resource('categories', AdminCategoryController::class)->except('show');
         Route::resource('products', AdminProductController::class)->except(['index', 'show']);
         Route::resource('toppings', AdminToppingController::class)->except(['index', 'show']);

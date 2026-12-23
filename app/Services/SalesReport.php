@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Order;
+use App\Models\OrderItem;
+use Carbon\CarbonInterface;
+use Carbon\CarbonPeriod;
+
+class SalesReport
+{
+    public function totals(CarbonInterface $from, CarbonInterface $to): array
+    {
+        $result = Order::where('status', 'completed')->whereBetween('completed_at', [$from, $to])
+            ->selectRaw('COUNT(*) as qty, SUM(total) as revenue')->first();
+        $revenue = (int) $result->revenue;
+        $count = (int) $result->qty;
+
+        return ['revenue' => $revenue, 'count' => $count, 'average' => $count ? intdiv($revenue, $count) : 0];
+    }
+
+    public function breakdown(CarbonInterface $from, CarbonInterface $to): array
+    {
+        $daily = [];
+        foreach (CarbonPeriod::create($from, $to) as $day) {
+            $daily[$day->format('Y-m-d')] = 0;
+        }
+        $hourly = array_fill(0, 24, 0);
+        // DATETIME có cùng dạng YYYY-MM-DD HH:MM:SS trên SQLite và MySQL.
+        $rows = Order::where('status', 'completed')->whereBetween('completed_at', [$from, $to])
+            ->selectRaw('SUBSTR(completed_at,1,13) as slot, SUM(total) as revenue')
+            ->groupBy('slot')->get();
+        foreach ($rows as $row) {
+            $daily[substr($row->slot, 0, 10)] += (int) $row->revenue;
+            $hourly[(int) substr($row->slot, 11, 2)] += (int) $row->revenue;
+        }
+        $top = OrderItem::join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->where('orders.status', 'completed')->whereBetween('orders.completed_at', [$from, $to])
+            ->selectRaw('MAX(order_items.product_name) as product_name, SUM(quantity) as qty')
+            ->groupBy('product_id')->groupByRaw('CASE WHEN product_id IS NULL THEN order_items.product_name ELSE NULL END')
+            ->orderByDesc('qty')->orderBy('product_name')->limit(10)->get();
+
+        return compact('daily', 'hourly', 'top');
+    }
+
+    public function ratios(CarbonInterface $from, CarbonInterface $to): array
+    {
+        $counts = Order::whereBetween('created_at', [$from, $to])->selectRaw("COUNT(*) as qty,
+            SUM(CASE WHEN fulfillment='delivery' THEN 1 ELSE 0 END) as delivery,
+            SUM(CASE WHEN payment_method='cod' THEN 1 ELSE 0 END) as cod,
+            SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) as cancelled")->first();
+        $placed = (int) $counts->qty;
+        $ratios = ['Giao hàng' => (int) $counts->delivery, 'Tại quán' => $placed - $counts->delivery,
+            'COD' => (int) $counts->cod, 'VietQR' => $placed - $counts->cod, 'Đã hủy' => (int) $counts->cancelled];
+
+        return compact('placed', 'ratios');
+    }
+}

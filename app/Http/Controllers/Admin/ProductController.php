@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\AvailabilityRequest;
+use App\Http\Requests\ProductRequest;
 use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -16,8 +19,8 @@ class ProductController extends Controller
 {
     public function index(Request $request): View
     {
-        $products = Product::with('category')
-            ->when($request->filled('q'), fn ($q) => $q->where('name', 'like', '%' . $request->q . '%'))
+        $products = Product::with(['category', 'sizes'])
+            ->when($request->filled('q'), fn ($q) => $q->search($request->string('q')->toString()))
             ->orderByDesc('id')
             ->paginate(15)
             ->withQueryString();
@@ -25,9 +28,8 @@ class ProductController extends Controller
         return view('admin.products.index', compact('products'));
     }
 
-    public function availability(Request $request, Product $product): JsonResponse
+    public function availability(AvailabilityRequest $request, Product $product): JsonResponse
     {
-        $request->validate(['available' => ['required', 'boolean']]);
         $product->update(['is_available' => $request->boolean('available')]);
 
         return response()->json(['is_available' => $product->is_available]);
@@ -41,18 +43,14 @@ class ProductController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(ProductRequest $request): RedirectResponse
     {
-        $data = $this->validateData($request);
+        $data = $request->validated();
         $data['slug'] = $this->uniqueSlug($data['name']);
         $data['is_available'] = $request->boolean('is_available');
         $data['has_options'] = $request->boolean('has_options');
 
-        if ($request->hasFile('image')) {
-            $data['image'] = $request->file('image')->store('products', 'public');
-        }
-
-        Product::create($data);
+        $this->saveProduct(new Product, $data, $request);
 
         return redirect()->route('admin.products.index')->with('success', 'Đã thêm sản phẩm.');
     }
@@ -65,23 +63,16 @@ class ProductController extends Controller
         ]);
     }
 
-    public function update(Request $request, Product $product): RedirectResponse
+    public function update(ProductRequest $request, Product $product): RedirectResponse
     {
-        $data = $this->validateData($request);
+        $data = $request->validated();
         if ($data['name'] !== $product->name) {
             $data['slug'] = $this->uniqueSlug($data['name'], $product->id);
         }
         $data['is_available'] = $request->boolean('is_available');
         $data['has_options'] = $request->boolean('has_options');
 
-        if ($request->hasFile('image')) {
-            if ($product->image) {
-                Storage::disk('public')->delete($product->image);
-            }
-            $data['image'] = $request->file('image')->store('products', 'public');
-        }
-
-        $product->update($data);
+        $this->saveProduct($product, $data, $request);
 
         return redirect()->route('admin.products.index')->with('success', 'Đã cập nhật sản phẩm.');
     }
@@ -96,21 +87,24 @@ class ProductController extends Controller
         return redirect()->route('admin.products.index')->with('success', 'Đã xóa sản phẩm.');
     }
 
-    protected function validateData(Request $request): array
+    private function saveProduct(Product $product, array $data, ProductRequest $request): void
     {
-        return $request->validate([
-            'category_id' => ['required', 'exists:categories,id'],
-            'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:1000'],
-            'price' => ['required', 'integer', 'min:0'],
-            'sort_order' => ['nullable', 'integer', 'min:0'],
-            'image' => ['nullable', 'image', 'max:2048'],
-        ], [], [
-            'category_id' => 'danh mục',
-            'name' => 'tên sản phẩm',
-            'price' => 'giá',
-            'image' => 'hình ảnh',
-        ]);
+        $oldImage = $product->image;
+        $sizes = $data['has_options'] ? $data['sizes'] : [];
+        unset($data['sizes'],$data['image']);
+        $data['sort_order'] ??= 0;
+        $data['is_featured'] = $request->boolean('is_featured');
+        if ($request->hasFile('image')) {
+            $data['image'] = $request->file('image')->store('products', 'public');
+        }
+        DB::transaction(function () use ($product, $data, $sizes) {
+            $product->fill($data)->saveQuietly();
+            $product->sizes()->delete();
+            $product->sizes()->createMany($sizes);
+        });
+        if ($oldImage && isset($data['image'])) {
+            Storage::disk('public')->delete($oldImage);
+        }
     }
 
     protected function uniqueSlug(string $name, ?int $ignoreId = null): string
@@ -119,7 +113,7 @@ class ProductController extends Controller
         $slug = $base;
         $i = 1;
         while (Product::where('slug', $slug)->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))->exists()) {
-            $slug = $base . '-' . $i++;
+            $slug = $base.'-'.$i++;
         }
 
         return $slug;

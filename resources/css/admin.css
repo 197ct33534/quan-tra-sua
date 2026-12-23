@@ -1,48 +1,29 @@
-@import 'bootstrap/dist/css/bootstrap.min.css';
-@import 'bootstrap-icons/font/bootstrap-icons.css';
+@import 'tailwindcss';
+@import './theme.css';
 
-body {
-    background: #f4f6f9;
-}
+@source '../views/admin';
+@source '../views/components';
+@source '../views/layouts/admin.blade.php';
+@source '../js/admin.js';
+@source '../views/pagination.blade.php';
 
-.sidebar {
-    background: #2b2118;
-    min-height: 100vh;
-}
-
-.sidebar .nav-link {
-    color: #d8cfc4;
-    border-radius: .375rem;
-}
-
-.sidebar .nav-link:hover {
-    background: rgba(255, 255, 255, .08);
-    color: #fff;
-}
-
-.sidebar .nav-link.active {
-    background: #b5651d;
-    color: #fff;
-}
-
-.sidebar .brand {
-    color: #f3c98b;
-    font-weight: 700;
-}
-
-.btn-brand {
-    background: #b5651d;
-    border-color: #b5651d;
-    color: #fff;
-}
-
-.btn-brand:hover,
-.btn-brand:focus {
-    background: #9a5418;
-    border-color: #9a5418;
-    color: #fff;
-}
-
-.text-brand {
-    color: #b5651d;
+@layer components {
+    .panel { background: var(--color-paper); border: 1.5px solid var(--color-line); border-radius: .75rem; }
+    .grid-table { width: 100%; text-align: left; }
+    .grid-table th { padding: .625rem .75rem; font-size: .875rem; font-weight: 600; color: var(--color-ink-soft); }
+    .grid-table td { padding: .75rem; border-top: 1px solid var(--color-line); vertical-align: middle; }
+    .switch { display: inline-flex; min-height: 2.75rem; align-items: center; gap: .625rem; position: relative; }
+    .switch > input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+    .switch > i { position: relative; width: 2.75rem; height: 1.625rem; flex-shrink: 0; border-radius: 9rem; border: 1.5px solid var(--color-ink); background: var(--color-paper); }
+    .switch > i::after { content: ''; position: absolute; top: .1875rem; left: .1875rem; width: 1.0625rem; height: 1.0625rem; border-radius: 9rem; background: var(--color-ink); transition: transform .15s; }
+    .switch > input:checked + i { background: var(--color-matcha); }
+    .switch > input:checked + i::after { transform: translateX(1.125rem); }
+    .switch > input:focus-visible + i { outline: 3px solid var(--color-ink); outline-offset: 2px; }
+    .bar { position: relative; flex: 1 1 0; min-width: 0; height: 100%; }
+    .bar > i { position: absolute; inset: auto 0 0; margin-inline: auto; max-width: 2.5rem; border-radius: 4px 4px 0 0; background: var(--color-taro-ink); }
+    .bar:hover > i { background: var(--color-ink); }
+    .bar > span { position: absolute; z-index: 5; left: 50%; bottom: 100%; transform: translateX(-50%); display: none; white-space: nowrap; border-radius: .375rem; background: var(--color-ink); color: #fff; padding: .25rem .5rem; font-size: .8125rem; }
+    .bar:hover > span { display: block; }
+    .bar:nth-child(-n+2) > span { left: 0; transform: none; }
+    .bar:nth-last-child(-n+2) > span { left: auto; right: 0; transform: none; }
 }

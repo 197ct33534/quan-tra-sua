@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ApplyCouponRequest;
+use App\Http\Requests\CartItemRequest;
+use App\Http\Requests\CartRowRequest;
 use App\Models\Coupon;
-use App\Models\OrderItem;
 use App\Models\Product;
 use App\Services\CartService;
 use App\Services\PricingService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use InvalidArgumentException;
 
@@ -18,8 +19,7 @@ class CartController extends Controller
     public function __construct(
         protected CartService $cart,
         protected PricingService $pricing,
-    ) {
-    }
+    ) {}
 
     public function index(): View
     {
@@ -29,16 +29,16 @@ class CartController extends Controller
             'items' => $this->cart->items(),
             'subtotal' => $quote['subtotal'],
             'discount' => $quote['discount'],
-            'couponCode' => $quote['coupon']?->code,
+            'couponCode' => session(PricingService::SESSION_KEY),
+            'coupons' => Coupon::withCount('uses')->orderBy('min_order_value')->get()->filter->isCurrentlyValid(),
+            'products' => Product::available()->with('category')->whereIn('id', array_column($this->cart->items(), 'product_id'))->get()->keyBy('id'),
             'couponNotice' => $quote['notice'],
         ]);
     }
 
-    public function applyCoupon(Request $request): RedirectResponse
+    public function applyCoupon(ApplyCouponRequest $request): RedirectResponse
     {
-        $data = $request->validate([
-            'code' => ['required', 'string', 'max:50'],
-        ], [], ['code' => 'mã giảm giá']);
+        $data = $request->validated();
 
         $code = strtoupper(trim($data['code']));
         $coupon = Coupon::where('code', $code)->first();
@@ -53,7 +53,7 @@ class CartController extends Controller
 
         $this->pricing->rememberCoupon($coupon->code);
 
-        return back()->with('success', 'Đã áp dụng mã ' . $coupon->code . '.');
+        return back()->with('success', 'Đã áp dụng mã '.$coupon->code.'.');
     }
 
     public function removeCoupon(): RedirectResponse
@@ -63,19 +63,9 @@ class CartController extends Controller
         return back()->with('success', 'Đã gỡ mã giảm giá.');
     }
 
-    public function add(Request $request): RedirectResponse
+    public function add(CartItemRequest $request): RedirectResponse|JsonResponse
     {
-        $data = $request->validate([
-            'product_id' => ['required', 'exists:products,id'],
-            'quantity' => ['required', 'integer', 'min:1', 'max:50'],
-            'size' => ['nullable', 'string', 'max:8'],
-            'toppings' => ['nullable', 'array'],
-            'toppings.*' => ['integer', 'exists:toppings,id'],
-            'sugar' => ['nullable', Rule::in(OrderItem::SUGAR_LEVELS)],
-            'ice' => ['nullable', Rule::in(OrderItem::ICE_LEVELS)],
-            'spice' => ['nullable', Rule::in(array_keys(OrderItem::SPICE_LEVELS))],
-        ]);
-
+        $data = $request->validated();
         $product = Product::available()->findOrFail($data['product_id']);
 
         try {
@@ -88,32 +78,38 @@ class CartController extends Controller
                     'sugar' => $data['sugar'] ?? null,
                     'ice' => $data['ice'] ?? null,
                     'spice' => $data['spice'] ?? null,
-                ]
+                ], $data['row_id'] ?? null
             );
         } catch (InvalidArgumentException $e) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $e->getMessage()], 422);
+            }
+
             return back()->with('error', $e->getMessage())->withInput();
         }
 
-        return redirect()->route('cart.index')->with('success', 'Đã thêm "' . $product->name . '" vào giỏ hàng.');
+        if ($request->expectsJson()) {
+            return response()->json(['count' => $this->cart->count(), 'message' => 'Đã thêm '.$product->name.' vào giỏ.']);
+        }
+        if (isset($data['row_id'])) {
+            return redirect()->route('cart.index')->with('success', 'Đã sửa món trong giỏ.');
+        }
+
+        return redirect()->route('cart.index')->with('success', 'Đã thêm "'.$product->name.'" vào giỏ hàng.');
     }
 
-    public function update(Request $request): RedirectResponse
+    public function update(CartRowRequest $request): RedirectResponse
     {
-        $data = $request->validate([
-            'row_id' => ['required', 'string'],
-            'quantity' => ['required', 'integer', 'min:0', 'max:50'],
-        ]);
+        $data = $request->validated();
 
         $this->cart->update($data['row_id'], (int) $data['quantity']);
 
         return redirect()->route('cart.index')->with('success', 'Đã cập nhật giỏ hàng.');
     }
 
-    public function remove(Request $request): RedirectResponse
+    public function remove(CartRowRequest $request): RedirectResponse
     {
-        $data = $request->validate([
-            'row_id' => ['required', 'string'],
-        ]);
+        $data = $request->validated();
 
         $this->cart->remove($data['row_id']);
 

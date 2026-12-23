@@ -1,94 +1,84 @@
 @extends('layouts.app')
 
-@section('title', 'Trang chủ')
-
 @php
-    $catIcons = ['local_cafe', 'icecream', 'lunch_dining', 'bakery_dining', 'emoji_food_beverage', 'cookie'];
-    $catBgs = ['bg-primary-fixed text-primary', 'bg-secondary-container text-secondary', 'bg-tertiary-container text-tertiary', 'bg-primary-fixed-dim text-on-primary-fixed-variant', 'bg-surface-container-highest text-on-surface-variant', 'bg-secondary-fixed text-on-secondary-fixed-variant'];
+    $shop = $settings->all();
+    $hero = $featured->first() ?? $byCategory->flatMap->availableProducts->first();
+    $isBest = $hero && isset($hero->sold);
+    $rest = $featured->skip(1)->take(4);
 @endphp
 
 @section('content')
-<div class="max-w-[1200px] mx-auto px-md md:px-lg">
-    {{-- Hero --}}
-    <section class="mt-md relative rounded-xl overflow-hidden min-h-[420px] flex items-center shadow-soft
-                    bg-gradient-to-br from-primary-fixed via-primary-container to-secondary-container">
-        <div class="absolute -right-10 -bottom-10 opacity-30 hidden md:block">
-            <span class="material-symbols-outlined text-primary" style="font-size:340px">local_cafe</span>
+@if($hero)
+    @php($size = $hero->has_options ? $hero->sizes->first() : null)
+    <section class="tone-{{ $hero->category->tone }} bg-tone overflow-hidden border-b-[1.5px] border-ink">
+        <div class="mx-auto grid max-w-7xl items-center px-4 lg:grid-cols-[1.15fr_1fr] lg:px-8">
+            <div class="relative z-10 pt-10 lg:py-20">
+                <p class="text-lg font-semibold">{{ $isBest ? 'Bán chạy nhất 30 ngày qua, '.$hero->sold.' phần' : 'Món quán gợi ý hôm nay' }}</p>
+                <h1 class="mt-3 text-[clamp(2.75rem,8vw,6.25rem)] leading-[1.08] tracking-[-0.035em]">{{ $hero->name }}</h1>
+                <p class="mt-5 max-w-md text-lg">{{ $hero->description }}</p>
+                <div class="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
+                    <a href="{{ route('products.show', $hero->slug) }}" class="btn btn-go px-6 text-lg">Chọn món này, <span class="money">@vnd($hero->price + ($size?->price ?? 0))</span></a>
+                    <a href="{{ route('menu') }}" class="link py-2 text-lg">Xem cả thực đơn</a>
+                </div>
+            </div>
+            <a href="{{ route('products.show', $hero->slug) }}" class="relative mx-auto block w-full max-w-md lg:max-w-none" tabindex="-1" aria-hidden="true">
+                <img src="{{ $hero->image_url }}" alt="" width="1024" height="1024" fetchpriority="high" class="pour aspect-square w-full object-cover lg:scale-110">
+                <x-tem class="absolute bottom-6 left-0 w-56 -rotate-3 sm:w-64 lg:bottom-14 lg:-left-10" :tone="'yolk'" :name="$hero->name" corner="1/1"
+                       :line="\App\Models\OrderItem::variantLine($hero->has_options ? ['size' => $size?->code, 'sugar' => 100, 'ice' => 100] : ['spice' => 'none'])" />
+            </a>
         </div>
-        <div class="relative z-10 p-md md:p-xl max-w-[620px]">
-            <span class="inline-block px-md py-xs bg-surface/70 backdrop-blur rounded-full text-label-md text-on-primary-container mb-md">Tươi mới mỗi ngày 🧋</span>
-            <h1 class="text-headline-xl text-on-surface mb-md">Tìm ly trà sữa hoàn hảo của bạn</h1>
-            <p class="text-body-lg text-on-surface-variant mb-lg max-w-[480px]">Trà sữa thơm béo, bánh tráng trộn chua cay & bánh tráng nướng giòn rụm — đặt online, giao tận nơi nhanh chóng.</p>
-            <div class="flex flex-wrap gap-md">
-                <a href="{{ route('menu') }}" class="px-lg py-md rounded-full bg-primary text-on-primary text-label-md font-bold shadow-soft hover:opacity-90 active:scale-95 transition-all">
-                    Xem thực đơn</a>
-                <a href="{{ route('menu', ['category' => $categories->first()->slug ?? '']) }}" class="px-lg py-md rounded-full border-2 border-secondary text-secondary text-label-md font-bold hover:bg-secondary-container/40 active:scale-95 transition-all">
-                    Món nổi bật</a>
+    </section>
+@else
+    <section class="bg-taro border-b-[1.5px] border-ink px-4 py-24 text-center">
+        <h1 class="text-5xl">{{ $shop['name'] }}</h1>
+        <p class="mt-4 text-lg">Quán đang chuẩn bị thực đơn, bạn quay lại sau nhé.</p>
+    </section>
+@endif
+
+@if($rest->isNotEmpty())
+    <section class="mx-auto max-w-7xl px-4 py-12 lg:px-8 lg:py-16">
+        <h2 class="text-3xl lg:text-4xl">{{ $isBest ? 'Khách cũng hay gọi' : 'Thử thêm món khác' }}</h2>
+        <div class="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
+            @foreach($rest as $product)
+                @include('partials.product-card', ['badge' => isset($product->sold) ? 'Bán chạy' : null])
+            @endforeach
+        </div>
+    </section>
+@endif
+
+@foreach($byCategory as $category)
+    @continue($category->availableProducts->isEmpty())
+    <section class="tone-{{ $category->tone }} bg-tone border-t-[1.5px] border-ink">
+        <div class="mx-auto max-w-7xl px-4 py-12 lg:px-8 lg:py-16">
+            <div class="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+                <div>
+                    <h2 class="text-4xl lg:text-6xl">{{ $category->name }}</h2>
+                    @if($category->description)<p class="mt-2 max-w-lg text-lg">{{ $category->description }}</p>@endif
+                </div>
+                <a href="{{ route('menu', ['category' => $category->slug]) }}" class="link py-2">Xem {{ $category->availableProducts->count() }} món</a>
+            </div>
+            <div class="-mx-3 mt-4 grid grid-cols-2 gap-y-4 lg:grid-cols-4">
+                @foreach($category->availableProducts->take(4) as $product)
+                    @include('partials.product-card', ['tone' => $category->tone, 'badge' => null])
+                @endforeach
             </div>
         </div>
     </section>
+@endforeach
 
-    {{-- Browse Categories --}}
-    <section class="mt-xl">
-        <div class="flex justify-between items-end mb-md">
-            <h2 class="text-headline-md text-on-surface">Danh mục</h2>
-            <a href="{{ route('menu') }}" class="text-primary text-label-md hover:underline">Xem tất cả</a>
-        </div>
-        <div class="flex gap-lg overflow-x-auto hide-scrollbar snap-x snap-mandatory touch-pan-x pb-base">
-            @foreach($categories as $i => $cat)
-                <a href="{{ route('menu', ['category' => $cat->slug]) }}" class="flex-none snap-start flex flex-col items-center gap-base group">
-                    <div class="w-20 h-20 rounded-full flex items-center justify-center transition-all group-hover:scale-105 group-hover:shadow-soft {{ $catBgs[$i % count($catBgs)] }}">
-                        <span class="material-symbols-outlined" style="font-size:32px">{{ $catIcons[$i % count($catIcons)] }}</span>
-                    </div>
-                    <span class="text-label-md text-on-surface text-center max-w-[96px]">{{ $cat->name }}</span>
-                </a>
-            @endforeach
-        </div>
-    </section>
-
-    {{-- Popular Now --}}
-    <section class="mt-xl">
-        <h2 class="text-headline-md text-on-surface mb-lg">Phổ biến nhất</h2>
-        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-md">
-            @foreach($featured as $product)
-                @include('partials.product-card', ['product' => $product])
-            @endforeach
-        </div>
-    </section>
-
-    {{-- Per-category sections --}}
-    @foreach($byCategory as $cat)
-        @if($cat->availableProducts->isNotEmpty())
-            <section class="mt-xl">
-                <div class="flex justify-between items-end mb-md">
-                    <h2 class="text-headline-md text-on-surface">{{ $cat->name }}</h2>
-                    <a href="{{ route('menu', ['category' => $cat->slug]) }}" class="text-primary text-label-md hover:underline">Xem tất cả →</a>
-                </div>
-                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-md">
-                    @foreach($cat->availableProducts->take(4) as $product)
-                        @include('partials.product-card', ['product' => $product])
-                    @endforeach
-                </div>
-            </section>
-        @endif
-    @endforeach
-
-    {{-- Ritual section --}}
-    <section class="mt-xl mb-xl bg-tertiary-container/40 rounded-xl p-md md:p-xl flex flex-col md:flex-row items-center gap-lg">
-        <div class="flex-1">
-            <h2 class="text-headline-lg text-on-surface mb-md">Pha chế tận tâm trong từng ly</h2>
-            <p class="text-body-lg text-on-tertiary-container mb-md">Mỗi đơn được pha theo yêu cầu, trân châu nấu mới mỗi vài giờ để giữ độ dai ngon. Nguyên liệu chọn lọc, hương vị chuẩn quán.</p>
-            <ul class="space-y-sm mb-lg">
-                @foreach(['Nguyên liệu chất lượng cao', 'Trân châu nấu thủ công', 'Giao hàng nhanh tận nơi'] as $point)
-                    <li class="flex items-center gap-sm text-label-md text-secondary">
-                        <span class="material-symbols-outlined">check_circle</span> {{ $point }}</li>
-                @endforeach
-            </ul>
-            <a href="{{ route('menu') }}" class="inline-block px-lg py-md rounded-full bg-primary text-on-primary text-label-md font-bold shadow-soft hover:opacity-90 active:scale-95 transition-all">Đặt ngay</a>
-        </div>
-        <div class="flex-1 w-full h-[300px] rounded-xl overflow-hidden shadow-soft bg-gradient-to-br from-primary-container to-secondary-container flex items-center justify-center">
-            <span class="material-symbols-outlined text-on-primary-container" style="font-size:160px">local_cafe</span>
-        </div>
-    </section>
-</div>
+<section class="border-t-[1.5px] border-ink bg-paper">
+    <div class="mx-auto grid max-w-7xl gap-8 px-4 py-12 lg:grid-cols-[1fr_1.4fr] lg:px-8 lg:py-16">
+        <h2 class="text-3xl lg:text-4xl">Nhận món thế nào?</h2>
+        <dl class="grid gap-6 sm:grid-cols-2">
+            <div>
+                <dt class="flex items-center gap-2 text-lg font-bold"><x-icon name="truck" class="size-6 shrink-0" />Giao tận nơi</dt>
+                <dd class="mt-1">Phí giao @vnd($shop['shipping_fee']). Đơn từ @vnd($shop['free_shipping_from']) quán giao miễn phí.</dd>
+            </div>
+            <div>
+                <dt class="flex items-center gap-2 text-lg font-bold"><x-icon name="store" class="size-6 shrink-0" />Tự ghé lấy</dt>
+                <dd class="mt-1">Đặt trước, khỏi xếp hàng.@if($shop['address']) Quán ở {{ $shop['address'] }}.@endif</dd>
+            </div>
+        </dl>
+    </div>
+</section>
 @endsection

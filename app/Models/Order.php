@@ -13,10 +13,11 @@ class Order extends Model
     protected $fillable = [
         'order_code', 'user_id', 'customer_name', 'phone', 'address', 'note',
         'fulfillment', 'subtotal', 'discount', 'coupon_code', 'shipping_fee',
-        'total', 'payment_method', 'status',
+        'total', 'payment_method', 'status', 'paid_at', 'completed_at', 'cancel_reason',
     ];
 
     protected $casts = [
+        'paid_at' => 'datetime', 'completed_at' => 'datetime',
         'subtotal' => 'integer',
         'discount' => 'integer',
         'shipping_fee' => 'integer',
@@ -50,7 +51,7 @@ class Order extends Model
     public function canTransitionTo(string $status): bool
     {
         if ($status === $this->status) {
-            return true;
+            return false;
         }
 
         if ($status === 'cancelled') {
@@ -69,8 +70,11 @@ class Order extends Model
      */
     public function nextStatuses(): array
     {
+        $labels = self::STATUSES;
+        $labels['delivering'] = $this->labelFor('delivering');
+
         return array_filter(
-            self::STATUSES,
+            $labels,
             fn (string $label, string $status) => $this->canTransitionTo($status),
             ARRAY_FILTER_USE_BOTH
         );
@@ -78,7 +82,22 @@ class Order extends Model
 
     public function getStatusLabelAttribute(): string
     {
-        return self::STATUSES[$this->status] ?? $this->status;
+        return $this->labelFor($this->status);
+    }
+
+    public function labelFor(string $status): string
+    {
+        return $status === 'delivering' && $this->fulfillment === 'takeaway' ? 'Sẵn sàng lấy' : self::STATUSES[$status];
+    }
+
+    public function getPaymentLabelAttribute(): string
+    {
+        return $this->paid_at ? 'Đã thanh toán' : 'Chưa thanh toán';
+    }
+
+    public function logs(): HasMany
+    {
+        return $this->hasMany(OrderStatusLog::class)->orderBy('id');
     }
 
     public function getStatusColorAttribute(): string

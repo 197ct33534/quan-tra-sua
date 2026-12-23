@@ -1,3 +1,5 @@
+> Tài liệu lịch sử, không còn đúng với bản hiện tại. Xem [README.md](README.md).
+
 # KẾ HOẠCH CHI TIẾT — Website Đặt Hàng Trà Sữa & Bánh Tráng
 
 > Website bán **trà sữa + bánh tráng trộn + bánh tráng nướng**, cho phép khách đặt hàng online.

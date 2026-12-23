@@ -1,6 +1,1 @@
-@include('errors.minimal', [
-    'code' => 403,
-    'icon' => 'lock',
-    'title' => 'Bạn không có quyền truy cập',
-    'message' => 'Khu vực này chỉ dành cho quản trị viên. Nếu bạn cho rằng đây là nhầm lẫn, hãy liên hệ với chúng tôi.',
-])
+@include('errors.minimal', ['title' => 'Bạn không vào được trang này', 'message' => 'Trang này dành cho tài khoản có quyền khác. Nếu bạn làm ở quán, hãy đăng nhập đúng tài khoản nhân viên.'])

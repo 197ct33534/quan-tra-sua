@@ -15,9 +15,9 @@ class PricingService
     /**
      * @return array{subtotal: int, discount: int, shipping_fee: int, total: int, coupon: ?Coupon, notice: ?string}
      */
-    public function quote(int $subtotal, string $fulfillment = 'delivery'): array
+    public function quote(int $subtotal, string $fulfillment = 'delivery', bool $lock = false): array
     {
-        $resolved = $this->resolveCoupon($subtotal);
+        $resolved = $this->resolveCoupon($subtotal, $lock);
         $discount = $resolved['coupon'] ? $resolved['coupon']->discountFor($subtotal) : 0;
         $shipping = $this->shippingFee($fulfillment, $subtotal);
 
@@ -37,11 +37,11 @@ class PricingService
             return 0;
         }
 
-        if ($subtotal >= self::FREE_SHIPPING_FROM) {
+        if ($subtotal >= (int) app(ShopSettings::class)->all()['free_shipping_from']) {
             return 0;
         }
 
-        return self::SHIPPING_FEE;
+        return (int) app(ShopSettings::class)->all()['shipping_fee'];
     }
 
     public function rememberCoupon(string $code): void
@@ -57,14 +57,15 @@ class PricingService
     /**
      * @return array{coupon: ?Coupon, notice: ?string}
      */
-    protected function resolveCoupon(int $subtotal): array
+    protected function resolveCoupon(int $subtotal, bool $lock): array
     {
         $code = session(self::SESSION_KEY);
         if (! is_string($code) || $code === '') {
             return ['coupon' => null, 'notice' => null];
         }
 
-        $coupon = Coupon::where('code', $code)->first();
+        $coupon = Coupon::where('code', $code)->when($lock, fn ($q) => $q->lockForUpdate())->first();
+        $coupon?->loadCount('uses');
         if (! $coupon || ! $coupon->isCurrentlyValid()) {
             return ['coupon' => null, 'notice' => 'Mã giảm giá không còn hiệu lực.'];
         }

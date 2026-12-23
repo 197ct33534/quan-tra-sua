@@ -1,87 +1,79 @@
 @extends('layouts.admin')
 
-@section('title', 'Đơn ' . $order->order_code)
-@section('heading', 'Chi tiết đơn hàng')
+@section('title', 'Đơn '.$order->order_code)
+@section('heading', $order->order_code)
+
+@section('actions')
+    <a href="{{ route('admin.orders.index') }}" class="btn btn-line"><x-icon name="back" />Bàn đơn</a>
+    <a href="{{ route('admin.orders.labels', $order) }}" target="_blank" class="btn btn-line"><x-icon name="print" />In tem</a>
+    <a href="{{ route('admin.orders.print', $order) }}" target="_blank" class="btn btn-line"><x-icon name="print" />In bill</a>
+@endsection
 
 @section('content')
-    <div class="d-flex gap-2 mb-3">
-        <a href="{{ route('admin.orders.index') }}" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-arrow-left"></i> Danh sách đơn
-        </a>
-        <a href="{{ route('admin.orders.print', $order) }}" class="btn btn-dark btn-sm" target="_blank">
-            <i class="bi bi-printer"></i> In bill K80
-        </a>
+<div class="grid items-start gap-5 xl:grid-cols-[1fr_24rem]">
+    <div class="space-y-5">
+        <section class="panel p-5">
+            <div class="flex flex-wrap items-center gap-3"><h2 class="text-xl">{{ $order->items->sum('quantity') }} phần</h2>@include('admin.partials.status-pill')</div>
+            <ul class="mt-3">
+                @foreach($order->items as $item)
+                    <li class="flex justify-between gap-4 border-t border-line py-3">
+                        <div><p class="font-semibold">{{ $item->quantity }} × {{ $item->product_name }}</p><p>{{ \App\Models\OrderItem::variantLine($item) }}</p></div>
+                        <div class="text-right"><b class="money">@vnd($item->line_total)</b>@if($item->quantity > 1)<p class="money text-sm text-ink-soft">@vnd($item->unit_price) một phần</p>@endif</div>
+                    </li>
+                @endforeach
+            </ul>
+            @if($order->note)<p class="rounded-lg bg-yolk px-3 py-2 font-medium">{{ $order->note }}</p>@endif
+            <dl class="mt-3 space-y-1 border-t-[1.5px] border-dashed border-ink pt-3">
+                <div class="flex justify-between"><dt>Tiền món</dt><dd class="money">@vnd($order->subtotal)</dd></div>
+                @if($order->discount > 0)<div class="flex justify-between"><dt>Mã {{ $order->coupon_code }}</dt><dd class="money">-@vnd($order->discount)</dd></div>@endif
+                <div class="flex justify-between"><dt>Phí giao</dt><dd class="money">@vnd($order->shipping_fee)</dd></div>
+                <div class="flex justify-between text-2xl font-bold"><dt>Tổng cộng</dt><dd class="money">@vnd($order->total)</dd></div>
+            </dl>
+        </section>
+        <section class="panel p-5">
+            <h2 class="text-xl">Lịch sử</h2>
+            <ol class="mt-3">
+                @foreach($order->logs as $log)
+                    <li class="flex flex-wrap gap-x-4 border-t border-line py-2.5"><time class="money w-24 text-ink-soft" datetime="{{ $log->created_at->toIso8601String() }}">{{ $log->created_at->format('H:i d/m') }}</time><b>{{ $order->labelFor($log->to_status) }}</b><span>{{ $log->user?->name ?? 'Khách' }}@if($log->note), {{ $log->note }}@endif</span></li>
+                @endforeach
+            </ol>
+        </section>
     </div>
 
-    <div class="row g-4">
-        <div class="col-lg-8">
-            <div class="card shadow-sm border-0 mb-4">
-                <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                    <span class="fw-semibold">Đơn {{ $order->order_code }}</span>
-                    <span class="badge bg-{{ $order->status_color }}">{{ $order->status_label }}</span>
-                </div>
-                <div class="table-responsive">
-                    <table class="table align-middle mb-0">
-                        <thead class="table-light">
-                            <tr><th>Sản phẩm</th><th class="text-center">SL</th>
-                                <th class="text-end">Đơn giá</th><th class="text-end">Thành tiền</th></tr>
-                        </thead>
-                        <tbody>
-                            @foreach($order->items as $item)
-                                <tr>
-                                    <td>
-                                        <span class="fw-semibold">{{ $item->product_name }}</span>
-                                        @if($item->size)<small class="d-block text-muted">Size: {{ $item->size }}</small>@endif
-                                        @if(!empty($item->toppings))
-                                            <small class="d-block text-muted">Topping: {{ collect($item->toppings)->pluck('name')->join(', ') }}</small>
-                                        @endif
-                                    </td>
-                                    <td class="text-center">{{ $item->quantity }}</td>
-                                    <td class="text-end">@vnd($item->unit_price)</td>
-                                    <td class="text-end">@vnd($item->line_total)</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                        <tfoot>
-                            <tr><td colspan="3" class="text-end">Tạm tính</td><td class="text-end">@vnd($order->subtotal)</td></tr>
-                            @if($order->discount > 0)
-                                <tr><td colspan="3" class="text-end">Giảm giá {{ $order->coupon_code }}</td><td class="text-end">-@vnd($order->discount)</td></tr>
-                            @endif
-                            <tr><td colspan="3" class="text-end">Phí giao hàng</td><td class="text-end">@vnd($order->shipping_fee)</td></tr>
-                            <tr class="fw-bold"><td colspan="3" class="text-end">Tổng cộng</td>
-                                <td class="text-end text-brand">@vnd($order->total)</td></tr>
-                        </tfoot>
-                    </table>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-4">
-            <div class="card shadow-sm border-0 mb-4">
-                <div class="card-header bg-white fw-semibold">Khách hàng</div>
-                <div class="card-body">
-                    <p class="mb-1"><i class="bi bi-person"></i> {{ $order->customer_name }}</p>
-                    <p class="mb-1"><i class="bi bi-telephone"></i> {{ $order->phone }}</p>
-                    <p class="mb-1"><i class="bi bi-geo-alt"></i> {{ $order->fulfillment === 'takeaway' ? 'Nhận tại quán' : ($order->address ?: '—') }}</p>
-                    @if($order->note)<p class="mb-1"><i class="bi bi-chat-left-text"></i> {{ $order->note }}</p>@endif
-                    <p class="mb-0 text-muted small">Tài khoản: {{ $order->user->email ?? '—' }}</p>
-                </div>
-            </div>
-
-            <div class="card shadow-sm border-0">
-                <div class="card-header bg-white fw-semibold">Cập nhật trạng thái</div>
-                <div class="card-body">
-                    <form action="{{ route('admin.orders.update', $order) }}" method="POST">
+    <aside class="space-y-5">
+        <section class="panel space-y-4 p-5">
+            <h2 class="text-xl">Xử lý đơn</h2>
+            @include('admin.partials.refund')
+            @if($order->cancel_reason)<p>Lý do hủy: {{ $order->cancel_reason }}</p>@endif
+            @include('admin.orders.advance')
+            @if($order->payment_method === 'vietqr' && $order->status !== 'cancelled')
+                <form method="POST" action="{{ route('admin.orders.payment', $order) }}">
+                    @csrf @method('PUT')
+                    <button name="paid" value="{{ $order->paid_at ? 0 : 1 }}" class="btn btn-line w-full">{{ $order->paid_at ? 'Hoàn tác nhận tiền' : 'Đã nhận tiền' }}</button>
+                </form>
+            @endif
+            @if($order->canBeCancelled())
+                <details @if($errors->has('cancel_reason')) open @endif>
+                    <summary class="link inline-flex min-h-11 items-center">Hủy đơn này</summary>
+                    <form action="{{ route('admin.orders.update', $order) }}" method="POST" class="mt-2 space-y-3">
                         @csrf @method('PUT')
-                        <select name="status" class="form-select mb-3">
-                            @foreach($order->nextStatuses() as $key => $label)
-                                <option value="{{ $key }}" {{ $order->status === $key ? 'selected' : '' }}>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                        <button class="btn btn-brand w-100"><i class="bi bi-check2"></i> Lưu trạng thái</button>
+                        <input type="hidden" name="expected_status" value="{{ $order->status }}">
+                        <x-input name="cancel_reason" label="Lý do hủy, khách sẽ thấy" maxlength="255" required />
+                        <button name="status" value="cancelled" class="btn btn-go w-full">Hủy đơn</button>
                     </form>
-                </div>
-            </div>
-        </div>
-    </div>
+                </details>
+            @elseif(! $order->nextStatuses())
+                <p>Đơn đã kết thúc.</p>
+            @endif
+        </section>
+        <section class="panel p-5">
+            <h2 class="text-xl">Khách</h2>
+            <p class="mt-3 font-semibold">{{ $order->customer_name }}</p>
+            <p><a class="link" href="tel:{{ $order->phone }}">{{ $order->phone }}</a></p>
+            <p class="mt-2">{{ $order->fulfillment === 'takeaway' ? 'Nhận tại quán' : $order->address }}</p>
+            @if($order->user)<p class="mt-2 break-all text-sm text-ink-soft">Tài khoản {{ $order->user->email }}</p>@endif
+            <p class="mt-3 border-t border-line pt-3">{{ $order->payment_method === 'vietqr' ? 'Chuyển khoản VietQR' : 'Tiền mặt' }}, {{ mb_strtolower($order->payment_label) }}@if($order->paid_at) lúc {{ $order->paid_at->format('H:i d/m') }}@endif</p>
+        </section>
+    </aside>
+</div>
 @endsection

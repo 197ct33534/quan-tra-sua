@@ -1,15 +1,161 @@
-import './bootstrap';
+const vnd = (amount) => new Intl.NumberFormat('vi-VN').format(amount) + 'đ';
 
-const toggle = document.getElementById('nav-toggle');
-const panel = document.getElementById('mobile-nav');
+// Đóng menu khi bấm ra ngoài hoặc nhấn Esc.
+const menu = document.querySelector('[data-menu]');
+document.addEventListener('click', (event) => {
+    if (menu?.open && !menu.contains(event.target)) menu.open = false;
+});
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && menu?.open) {
+        menu.open = false;
+        menu.querySelector('summary').focus();
+    }
+});
 
-if (toggle && panel) {
-    toggle.addEventListener('click', () => {
-        const open = panel.classList.toggle('hidden');
-        toggle.setAttribute('aria-expanded', open ? 'false' : 'true');
-        const icon = toggle.querySelector('.material-symbols-outlined');
-        if (icon) {
-            icon.textContent = open ? 'menu' : 'close';
-        }
-    });
+const toast = document.getElementById('toast');
+let toastTimer;
+function notify(message, ok) {
+    toast.replaceChildren();
+    const box = document.createElement('p');
+    box.className = `notice border-[1.5px] border-ink ${ok ? 'notice-ok' : 'notice-bad'}`;
+    const text = document.createElement('span');
+    text.className = 'grow';
+    text.textContent = message;
+    box.append(text);
+    if (ok) {
+        const link = document.createElement('a');
+        link.href = document.querySelector('a[href$="/gio-hang"]').href;
+        link.className = 'link shrink-0';
+        link.textContent = 'Xem giỏ';
+        box.append(link);
+    }
+    toast.append(box);
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 4000);
 }
+
+document.addEventListener('submit', async (event) => {
+    const form = event.target;
+    if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+        event.preventDefault();
+        return;
+    }
+    if (!('quickAdd' in form.dataset)) return;
+    event.preventDefault();
+    const button = form.querySelector('button');
+    button.disabled = true;
+    try {
+        const response = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } });
+        if (response.status === 419) {
+            location.reload();
+            return;
+        }
+        const data = await response.json();
+        notify(response.status === 404 ? 'Món này quán vừa ngừng bán.' : data.message, response.ok);
+        if (response.ok) {
+            document.querySelectorAll('[data-cart-count]').forEach((el) => {
+                el.hidden = false;
+                el.textContent = data.count;
+            });
+        }
+    } catch {
+        notify('Mạng đang chập chờn, món chưa được thêm. Bạn thử lại nhé.', false);
+    } finally {
+        button.disabled = false;
+    }
+});
+
+// Trang món: tem và giá đổi theo lựa chọn. Dòng chữ phải khớp OrderItem::variantLine().
+const product = document.querySelector('[data-product]');
+if (product) {
+    const quantity = product.querySelector('#qty');
+    const picked = (name) => product.querySelector(`input[name="${name}"]:checked`);
+    const level = (name, what, title) => {
+        const input = picked(name);
+        if (!input) return null;
+        return input.value === '0' ? `Không ${what}` : `${input.value}% ${title}`;
+    };
+    const render = () => {
+        const count = Math.min(50, Math.max(1, parseInt(quantity.value, 10) || 1));
+        const toppings = [...product.querySelectorAll('input[name="toppings[]"]:checked')];
+        const size = picked('size');
+        const fees = [size, ...toppings].reduce((sum, el) => sum + Number(el?.dataset.fee || 0), 0);
+        const line = [
+            size && `Size ${size.value}`,
+            level('sugar', 'đường', 'Đường'),
+            level('ice', 'đá', 'Đá'),
+            picked('spice')?.dataset.name,
+            toppings.length && `Topping ${toppings.map((el) => el.dataset.name).join(', ')}`,
+        ].filter(Boolean).join(' | ');
+        product.querySelectorAll('[data-tem-line]').forEach((el) => { el.textContent = line; });
+        product.querySelectorAll('[data-tem-corner]').forEach((el) => { el.textContent = `× ${count}`; });
+        const total = vnd((Number(product.dataset.price) + fees) * count);
+        product.querySelectorAll('[data-tem-price], [data-total]').forEach((el) => { el.textContent = total; });
+    };
+    product.addEventListener('input', render);
+    product.addEventListener('click', (event) => {
+        const step = event.target.closest('[data-step]');
+        if (!step) return;
+        quantity.value = Math.min(50, Math.max(1, (parseInt(quantity.value, 10) || 1) + Number(step.dataset.step)));
+        render();
+    });
+    render();
+}
+
+// Đặt hàng: đổi cách nhận thì cập nhật phí giao và ô địa chỉ.
+const summary = document.getElementById('order-summary');
+if (summary) {
+    const { subtotal, discount, freeFrom, shipFee } = Object.fromEntries(Object.entries(summary.dataset).map(([key, value]) => [key, Number(value)]));
+    const address = document.getElementById('address');
+    const render = () => {
+        const takeaway = document.querySelector('input[name="fulfillment"]:checked')?.value === 'takeaway';
+        const shipping = takeaway || subtotal >= freeFrom ? 0 : shipFee;
+        document.getElementById('sum-shipping').textContent = vnd(shipping);
+        document.getElementById('sum-total').textContent = vnd(Math.max(0, subtotal - discount) + shipping);
+        document.getElementById('address-field').hidden = takeaway;
+        address.required = !takeaway;
+    };
+    document.querySelectorAll('input[name="fulfillment"]').forEach((el) => el.addEventListener('change', render));
+    render();
+    document.getElementById('checkout-form').addEventListener('submit', () => {
+        summary.querySelector('button').disabled = true;
+    });
+    window.addEventListener('pageshow', () => { summary.querySelector('button').disabled = false; });
+}
+
+// Theo dõi đơn: hỏi lại mỗi 15 giây, có thay đổi thì tải lại trang.
+const order = document.querySelector('[data-order]');
+if (order) {
+    const check = async () => {
+        try {
+            const response = await fetch(location.href, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+            if ([401, 403, 404].includes(response.status) || response.redirected) return;
+            if (response.ok) {
+                const data = await response.json();
+                if (data.order_code !== order.dataset.order) return;
+                if (data.status !== order.dataset.status || Number(data.paid) !== Number(order.dataset.paid)) {
+                    location.reload();
+                    return;
+                }
+            }
+        } catch {
+            // Mất mạng thì thử lại ở lượt sau.
+        }
+        setTimeout(check, 15000);
+    };
+    setTimeout(check, 15000);
+}
+
+document.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-copy]');
+    if (!button) return;
+    const label = button.textContent;
+    try {
+        await navigator.clipboard.writeText(button.dataset.copy);
+        button.textContent = 'Đã chép';
+    } catch {
+        button.textContent = button.dataset.copy;
+    }
+    setTimeout(() => { button.textContent = label; }, 2000);
+});

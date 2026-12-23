@@ -7,6 +7,8 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Services\CartService;
 use App\Services\PricingService;
+use App\Services\ShopSettings;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -18,11 +20,14 @@ class CheckoutController extends Controller
     public function __construct(
         protected CartService $cart,
         protected PricingService $pricing,
-    ) {
-    }
+        protected ShopSettings $settings,
+    ) {}
 
     public function index(): View|RedirectResponse
     {
+        if (! $this->settings->isOpen()) {
+            return redirect()->route('cart.index')->with('error', $this->settings->closedMessage());
+        }
         if ($this->cart->isEmpty()) {
             return redirect()->route('cart.index')->with('error', 'Giỏ hàng trống.');
         }
@@ -44,8 +49,14 @@ class CheckoutController extends Controller
 
     public function store(CheckoutRequest $request): RedirectResponse
     {
+        if (! $this->settings->isOpen()) {
+            return redirect()->route('cart.index')->with('error', $this->settings->closedMessage());
+        }
         if ($this->cart->isEmpty()) {
-            return redirect()->route('cart.index')->with('error', 'Giỏ hàng trống.');
+            // Bấm đặt hai lần: lần sau đến khi giỏ đã thành đơn, đưa khách về đơn vừa đặt.
+            return session()->has('recent_order')
+                ? redirect()->route('checkout.success')
+                : redirect()->route('cart.index')->with('error', 'Giỏ hàng trống.');
         }
 
         if ($message = $this->cart->unavailableMessage()) {
@@ -54,16 +65,17 @@ class CheckoutController extends Controller
 
         $data = $request->validated();
         $subtotal = $this->cart->subtotal();
-        $quote = $this->pricing->quote($subtotal, $data['fulfillment']);
-
-        if (session(PricingService::SESSION_KEY) && $quote['coupon'] === null) {
-            return back()->withInput()->with('error', $quote['notice'] ?? 'Mã giảm giá không còn hiệu lực.');
-        }
-
         $items = $this->cart->items();
         $address = $data['fulfillment'] === 'delivery' ? trim($data['address']) : null;
 
-        $order = DB::transaction(function () use ($data, $quote, $items, $address) {
+        $order = DB::transaction(function () use ($data, $subtotal, $items, $address) {
+            $quote = $this->pricing->quote($subtotal, $data['fulfillment'], true);
+            if ($quote['notice']) {
+                return back()->withInput()->with('error', $quote['notice']);
+            }
+            if (max($quote['subtotal'], $quote['total']) > 9999999999) {
+                return redirect()->route('cart.index')->with('error', 'Đơn vượt giới hạn thanh toán. Vui lòng chia thành nhiều đơn.');
+            }
             $order = Order::create([
                 'order_code' => $this->generateOrderCode(),
                 'user_id' => Auth::id(),
@@ -80,6 +92,8 @@ class CheckoutController extends Controller
                 'payment_method' => $data['payment_method'],
                 'status' => 'pending',
             ]);
+
+            $order->logs()->create(['to_status' => 'pending', 'user_id' => Auth::id()]);
 
             foreach ($items as $item) {
                 OrderItem::create([
@@ -99,7 +113,10 @@ class CheckoutController extends Controller
             }
 
             return $order;
-        });
+        }, 3);
+        if ($order instanceof RedirectResponse) {
+            return $order;
+        }
 
         $this->cart->clear();
         $this->pricing->forgetCoupon();
@@ -112,18 +129,22 @@ class CheckoutController extends Controller
             ? route('orders.show', $order->order_code)
             : route('checkout.success');
 
-        return redirect($redirect)->with('success', 'Đặt hàng thành công! Mã đơn: ' . $order->order_code);
+        return redirect($redirect)->with('success', 'Đặt hàng thành công! Mã đơn: '.$order->order_code);
     }
 
-    public function success(): View
+    public function success(): View|JsonResponse
     {
         $recent = session('recent_order');
         abort_unless(is_array($recent), 404);
 
         $order = Order::where('order_code', $recent['code'] ?? '')
             ->where('phone', $recent['phone'] ?? '')
-            ->with('items')
+            ->with('items.product.category', 'logs')
             ->firstOrFail();
+
+        if (request()->expectsJson()) {
+            return $this->orderStatus($order);
+        }
 
         return view('orders.show', [
             'order' => $order,
@@ -134,7 +155,7 @@ class CheckoutController extends Controller
     protected function generateOrderCode(): string
     {
         do {
-            $code = 'ORD-' . now()->format('Ymd') . '-' . strtoupper(Str::random(4));
+            $code = 'ORD-'.now()->format('Ymd').'-'.strtoupper(Str::random(4));
         } while (Order::where('order_code', $code)->exists());
 
         return $code;

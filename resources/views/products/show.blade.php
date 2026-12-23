@@ -3,238 +3,141 @@
 @section('title', $product->name)
 @section('og_type', 'product')
 @php
+    use App\Models\OrderItem;
+
     $shareImage = $product->image_url;
     $shareImage = str_starts_with($shareImage, 'http') ? $shareImage : url($shareImage);
     $sharePrice = number_format((int) $product->price, 0, ',', '.').'đ';
+    $tone = $product->category->tone;
+    $quantity = (int) old('quantity', $item['quantity'] ?? 1);
+    $chosenSize = $product->sizes->firstWhere('code', old('size', $item['size'] ?? null)) ?? $product->sizes->first();
+    $chosenToppings = array_map('intval', (array) old('toppings', session()->hasOldInput() ? [] : array_column($item['toppings'] ?? [], 'id')));
+    $chosen = [
+        'size' => $product->has_options ? $chosenSize?->code : null,
+        'sugar' => $product->has_options ? (int) old('sugar', $item['sugar'] ?? 100) : null,
+        'ice' => $product->has_options ? (int) old('ice', $item['ice'] ?? 100) : null,
+        'spice' => $product->has_options ? null : old('spice', $item['spice'] ?? 'none'),
+        'toppings' => $toppings->whereIn('id', $chosenToppings)->values()->all(),
+    ];
+    $unit = $product->price + ($product->has_options ? (int) $chosenSize?->price : 0) + $toppings->whereIn('id', $chosenToppings)->sum('price');
+    $canBuy = ! $product->has_options || $product->sizes->isNotEmpty();
+    $action = $item ? 'Lưu thay đổi' : 'Thêm vào giỏ';
 @endphp
 @section('og_title', $product->name.' — '.$sharePrice)
 @section('og_image', $shareImage)
-@section('meta_description', $product->name.' giá '.$sharePrice.'. '.($product->description ?: 'Đặt trà sữa và bánh tráng online, giao tận nơi hoặc nhận tại quán.'))
+@section('meta_description', $product->name.' giá '.$sharePrice.'. '.($product->description ?: 'Đặt online, giao tận nơi hoặc nhận tại quán.'))
 
 @section('content')
-<div class="max-w-[1200px] mx-auto px-md md:px-lg py-lg pb-28 md:pb-lg">
-    {{-- Breadcrumb --}}
-    <nav class="flex items-center gap-xs text-on-surface-variant mb-lg text-label-md">
-        <a href="{{ route('home') }}" class="hover:text-primary">Trang chủ</a>
-        <span class="material-symbols-outlined text-[16px]">chevron_right</span>
-        <a href="{{ route('menu', ['category' => $product->category->slug]) }}" class="hover:text-primary">{{ $product->category->name }}</a>
-        <span class="material-symbols-outlined text-[16px]">chevron_right</span>
-        <span class="text-primary font-bold">{{ $product->name }}</span>
-    </nav>
-
-    <form id="product-form" action="{{ route('cart.add') }}" method="POST">
-        @csrf
-        <input type="hidden" name="product_id" value="{{ $product->id }}">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-lg lg:gap-xl">
-            {{-- Left: image + description --}}
-            <div class="lg:col-span-6">
-                <div class="rounded-xl overflow-hidden shadow-soft bg-surface-container-lowest">
-                    <img src="{{ $product->image_url }}" alt="{{ $product->name }}" class="w-full aspect-[4/5] object-cover">
-                </div>
-                <div class="mt-lg p-md bg-surface-container-low rounded-xl">
-                    <h3 class="text-headline-md text-primary mb-sm">Mô tả</h3>
-                    <p class="text-on-surface-variant text-body-md leading-relaxed">{{ $product->description ?: 'Món ngon chuẩn vị, được pha chế/làm mới theo từng đơn hàng.' }}</p>
-                </div>
+<form id="product-form" action="{{ route('cart.add') }}" method="POST" class="tone-{{ $tone }}" data-product data-price="{{ (int) $product->price }}">
+    @csrf
+    <input type="hidden" name="product_id" value="{{ $product->id }}">
+    @if($item)
+        <input type="hidden" name="row_id" value="{{ $rowId }}">
+    @endif
+    <div class="grid lg:grid-cols-2">
+        <div class="bg-tone lg:border-r-[1.5px] lg:border-ink">
+            <div class="mx-auto lg:sticky lg:top-16 lg:flex lg:h-[calc(100vh-4rem)] lg:flex-col lg:items-center lg:justify-center">
+                <nav class="px-4 pt-4 text-sm font-medium lg:absolute lg:left-8 lg:top-2 lg:px-0" aria-label="Đường dẫn">
+                    <a href="{{ route('menu') }}" class="inline-flex min-h-11 items-center hover:underline">Thực đơn</a>
+                    <span aria-hidden="true">/</span>
+                    <a href="{{ route('menu', ['category' => $product->category->slug]) }}" class="inline-flex min-h-11 items-center hover:underline">{{ $product->category->name }}</a>
+                </nav>
+                <img src="{{ $product->image_url }}" alt="{{ $product->name }}" width="1024" height="1024" fetchpriority="high" class="mx-auto aspect-square w-full max-w-sm object-cover lg:max-w-[min(100%,calc(100vh-9rem))]">
+                <x-tem class="absolute bottom-8 left-8 hidden w-72 -rotate-2 lg:block" aria-hidden="true" :name="$product->name" :line="OrderItem::variantLine($chosen)" tone="yolk" :corner="'× '.$quantity" />
             </div>
+        </div>
 
-            {{-- Right: options --}}
-            <div class="lg:col-span-6 flex flex-col gap-lg">
+        <div class="px-4 pb-32 pt-6 lg:px-12 lg:pb-16 lg:pt-12">
+            <div class="mx-auto max-w-xl space-y-7">
                 <div>
-                    <div class="inline-flex items-center gap-xs px-sm py-xs bg-secondary-container text-on-secondary-container rounded-full text-label-md mb-sm">
-                        <span class="material-symbols-outlined text-[18px]" style="font-variation-settings:'FILL' 1">storefront</span>
-                        {{ $product->category->name }}
-                    </div>
-                    <h1 class="text-headline-xl text-on-background mb-xs">{{ $product->name }}</h1>
-                    @php $initialFee = $product->has_options ? (int) ($product->sizes->first()->price ?? 0) : 0; @endphp
-                    <span class="text-primary text-headline-md" id="base-price" data-price="{{ (int) $product->price }}">@vnd((int) $product->price + $initialFee)</span>
+                    <h1 class="text-4xl lg:text-5xl">{{ $product->name }}</h1>
+                    @if($product->description)<p class="mt-3 text-lg">{{ $product->description }}</p>@endif
+                    @if($item)<p class="notice mt-4 bg-yolk">Bạn đang sửa món trong giỏ. Giá tính theo thực đơn hiện tại.</p>@endif
                 </div>
 
                 @if($product->has_options)
-                    <section>
-                        <h4 class="text-label-md text-on-surface mb-md uppercase tracking-wide">Kích cỡ</h4>
-                        @if($product->sizes->isEmpty())
-                            <p class="text-body-md text-on-surface-variant">Món này chưa có kích cỡ. Vui lòng báo quán.</p>
-                        @else
-                            <div class="grid grid-cols-3 gap-sm">
-                                @foreach($product->sizes as $i => $size)
-                                    <div>
-                                        <input type="radio" name="size" id="size{{ $size->code }}" value="{{ $size->code }}"
-                                               data-fee="{{ (int) $size->price }}" class="peer hidden"
-                                               @checked(old('size', $product->sizes->first()->code) == $size->code)>
-                                        <label for="size{{ $size->code }}"
-                                               class="cursor-pointer flex flex-col items-center justify-center p-md rounded-xl border-2 border-surface-container-high transition-all active:scale-95
-                                                      peer-checked:border-primary peer-checked:bg-primary-container/20 peer-checked:text-on-primary-container">
-                                            <span class="material-symbols-outlined" style="font-size:{{ 24 + $i * 6 }}px">local_cafe</span>
-                                            <span class="text-label-md mt-xs">{{ $size->label }}</span>
-                                            <span class="text-[11px] opacity-70">@if((int) $size->price > 0)+@vnd($size->price)@else Tiêu chuẩn @endif</span>
-                                        </label>
-                                    </div>
+                    @if($product->sizes->isEmpty())
+                        <p class="notice notice-bad">Món này chưa có kích cỡ để chọn. Bạn gọi quán giúp nhé.</p>
+                    @else
+                        <fieldset>
+                            <legend class="label text-lg">Size</legend>
+                            <div class="grid grid-cols-3 gap-2">
+                                @foreach($product->sizes as $size)
+                                    <label class="opt">
+                                        <input type="radio" name="size" value="{{ $size->code }}" data-fee="{{ (int) $size->price }}" @checked($chosenSize->is($size))>
+                                        <span class="flex-col gap-0 py-3"><b class="font-semibold">{{ $size->label }}</b><small class="money text-sm">{{ $size->price > 0 ? '+'.number_format($size->price, 0, ',', '.').'đ' : 'Giá gốc' }}</small></span>
+                                    </label>
                                 @endforeach
                             </div>
-                        @endif
-                    </section>
-
-                    <section>
-                        <h4 class="text-label-md text-on-surface mb-md uppercase tracking-wide">Mức đường</h4>
-                        <div class="flex flex-wrap gap-sm">
-                            @foreach(\App\Models\OrderItem::SUGAR_LEVELS as $level)
-                                <div>
-                                    <input type="radio" name="sugar" id="sugar{{ $level }}" value="{{ $level }}" class="peer hidden"
-                                           @checked((string) old('sugar', 100) === (string) $level)>
-                                    <label for="sugar{{ $level }}"
-                                           class="cursor-pointer px-md py-sm rounded-full border-2 border-surface-container-high text-label-md transition-all
-                                                  peer-checked:border-primary peer-checked:bg-primary-container/20 peer-checked:text-on-primary-container">
-                                        {{ $level === 0 ? 'Không đường' : $level.'%' }}
-                                    </label>
-                                </div>
+                        </fieldset>
+                    @endif
+                    <fieldset>
+                        <legend class="label text-lg">Đường</legend>
+                        <div class="flex flex-wrap gap-2">
+                            @foreach(OrderItem::SUGAR_LEVELS as $level)
+                                <label class="opt grow"><input type="radio" name="sugar" value="{{ $level }}" @checked($chosen['sugar'] === $level)><span>{{ $level === 0 ? 'Không đường' : $level.'%' }}</span></label>
                             @endforeach
                         </div>
-                    </section>
-
-                    <section>
-                        <h4 class="text-label-md text-on-surface mb-md uppercase tracking-wide">Mức đá</h4>
-                        <div class="flex flex-wrap gap-sm">
-                            @foreach(\App\Models\OrderItem::ICE_LEVELS as $level)
-                                <div>
-                                    <input type="radio" name="ice" id="ice{{ $level }}" value="{{ $level }}" class="peer hidden"
-                                           @checked((string) old('ice', 100) === (string) $level)>
-                                    <label for="ice{{ $level }}"
-                                           class="cursor-pointer px-md py-sm rounded-full border-2 border-surface-container-high text-label-md transition-all
-                                                  peer-checked:border-primary peer-checked:bg-primary-container/20 peer-checked:text-on-primary-container">
-                                        {{ $level === 0 ? 'Không đá' : $level.'%' }}
-                                    </label>
-                                </div>
+                    </fieldset>
+                    <fieldset>
+                        <legend class="label text-lg">Đá</legend>
+                        <div class="flex flex-wrap gap-2">
+                            @foreach(OrderItem::ICE_LEVELS as $level)
+                                <label class="opt grow"><input type="radio" name="ice" value="{{ $level }}" @checked($chosen['ice'] === $level)><span>{{ $level === 0 ? 'Không đá' : $level.'%' }}</span></label>
                             @endforeach
                         </div>
-                    </section>
-
+                    </fieldset>
                     @if($toppings->isNotEmpty())
-                        <section>
-                            <h4 class="text-label-md text-on-surface mb-md uppercase tracking-wide">Topping (tùy chọn)</h4>
-                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-sm">
+                        <fieldset>
+                            <legend class="label text-lg">Topping <span class="font-normal text-ink-soft">(chọn bao nhiêu cũng được)</span></legend>
+                            <div class="grid gap-2 sm:grid-cols-2">
                                 @foreach($toppings as $topping)
-                                    <div>
-                                        <input type="checkbox" name="toppings[]" id="topping{{ $topping->id }}" value="{{ $topping->id }}"
-                                               data-price="{{ (int) $topping->price }}" class="peer hidden"
-                                               @checked(in_array($topping->id, array_map('intval', (array) old('toppings', []))))>
-                                        <label for="topping{{ $topping->id }}"
-                                               class="cursor-pointer flex items-center gap-xs p-sm rounded-xl border-2 border-surface-container-high transition-all active:scale-95
-                                                      peer-checked:border-primary peer-checked:bg-primary-container/20 peer-checked:text-on-primary-container">
-                                            <span class="material-symbols-outlined text-[20px]">add_circle</span>
-                                            <span class="text-label-md leading-tight">{{ $topping->name }}<br><span class="text-[11px] opacity-70">+@vnd($topping->price)</span></span>
-                                        </label>
-                                    </div>
+                                    <label class="opt"><input type="checkbox" name="toppings[]" value="{{ $topping->id }}" data-fee="{{ (int) $topping->price }}" data-name="{{ $topping->name }}" @checked(in_array($topping->id, $chosenToppings))><span class="justify-between"><b class="text-left font-semibold">{{ $topping->name }}</b><small class="money text-sm">+@vnd($topping->price)</small></span></label>
                                 @endforeach
                             </div>
-                        </section>
+                        </fieldset>
                     @endif
                 @else
-                    <section>
-                        <h4 class="text-label-md text-on-surface mb-md uppercase tracking-wide">Mức cay</h4>
-                        <div class="flex flex-wrap gap-sm">
-                            @foreach(\App\Models\OrderItem::SPICE_LEVELS as $code => $label)
-                                <div>
-                                    <input type="radio" name="spice" id="spice{{ $code }}" value="{{ $code }}" class="peer hidden"
-                                           @checked(old('spice', 'none') === $code)>
-                                    <label for="spice{{ $code }}"
-                                           class="cursor-pointer px-md py-sm rounded-full border-2 border-surface-container-high text-label-md transition-all
-                                                  peer-checked:border-primary peer-checked:bg-primary-container/20 peer-checked:text-on-primary-container">
-                                        {{ $label }}
-                                    </label>
-                                </div>
+                    <fieldset>
+                        <legend class="label text-lg">Độ cay</legend>
+                        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                            @foreach(OrderItem::SPICE_LEVELS as $code => $label)
+                                <label class="opt"><input type="radio" name="spice" value="{{ $code }}" data-name="{{ $label }}" @checked($chosen['spice'] === $code)><span>{{ $label }}</span></label>
                             @endforeach
                         </div>
-                    </section>
+                    </fieldset>
                 @endif
 
-                {{-- Quantity + Add --}}
-                <div class="mt-auto p-md bg-surface-container-high rounded-xl hidden md:flex items-center gap-md">
-                    <div class="flex items-center bg-surface rounded-full p-xs border border-outline-variant">
-                        <button type="button" onclick="changeQty(-1)" class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-container transition-all active:scale-90">
-                            <span class="material-symbols-outlined">remove</span></button>
-                        <input type="number" name="quantity" id="qty" value="1" min="1" max="50"
-                               class="w-12 text-center bg-transparent border-none focus:ring-0 font-bold text-body-lg">
-                        <button type="button" onclick="changeQty(1)" class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-container transition-all active:scale-90">
-                            <span class="material-symbols-outlined">add</span></button>
+                <div class="grid items-end gap-5 sm:grid-cols-[1fr_auto] lg:block">
+                    <x-tem class="lg:hidden" :name="$product->name" :line="OrderItem::variantLine($chosen)" :tone="$tone" :corner="'× '.$quantity" :price="$unit * $quantity" />
+                    <div>
+                        <label class="label" for="qty">Số lượng</label>
+                        <div class="flex items-center gap-1">
+                            <button type="button" class="btn btn-line w-11 px-0" data-step="-1" aria-label="Bớt một"><x-icon name="minus" /></button>
+                            <input type="number" name="quantity" id="qty" value="{{ $quantity }}" min="1" max="50" inputmode="numeric" class="field w-16 px-1 text-center font-bold">
+                            <button type="button" class="btn btn-line w-11 px-0" data-step="1" aria-label="Thêm một"><x-icon name="plus" /></button>
+                        </div>
                     </div>
-                    <button type="submit" class="flex-grow bg-primary text-on-primary py-md rounded-full text-headline-sm flex items-center justify-center gap-sm hover:opacity-90 active:scale-[0.98] transition-all shadow-soft">
-                        <span class="material-symbols-outlined">shopping_cart</span> Thêm vào giỏ
-                    </button>
+                </div>
+
+                <div class="fixed inset-x-0 bottom-0 z-30 border-t-[1.5px] border-ink bg-paper p-3 lg:static lg:border-0 lg:bg-transparent lg:p-0">
+                    <button class="btn btn-go w-full py-3 text-lg" @disabled(! $canBuy)>{{ $action }}, <span class="money" id="sticky-price" data-total>@vnd($unit * $quantity)</span></button>
                 </div>
             </div>
         </div>
-    </form>
-
-    <div class="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-outline-variant/40 bg-surface shadow-soft px-md py-sm flex items-center gap-sm">
-        <div class="min-w-[96px]">
-            <p class="text-label-sm text-on-surface-variant">Tổng tiền</p>
-            <p id="sticky-price" class="text-headline-sm text-primary">@vnd((int) $product->price + $initialFee)</p>
-        </div>
-        <div class="flex items-center bg-surface-container rounded-full p-xs border border-outline-variant">
-            <button type="button" onclick="changeQty(-1)" class="w-9 h-9 rounded-full flex items-center justify-center" aria-label="Giảm số lượng">
-                <span class="material-symbols-outlined">remove</span></button>
-            <span id="sticky-qty" class="w-6 text-center font-bold">1</span>
-            <button type="button" onclick="changeQty(1)" class="w-9 h-9 rounded-full flex items-center justify-center" aria-label="Tăng số lượng">
-                <span class="material-symbols-outlined">add</span></button>
-        </div>
-        <button type="submit" form="product-form" class="flex-1 bg-primary text-on-primary py-sm rounded-full text-label-md font-bold">
-            Thêm vào giỏ
-        </button>
     </div>
+</form>
 
-    {{-- Related --}}
-    @if($related->isNotEmpty())
-        <section class="mt-xl">
-            <h2 class="text-headline-lg text-on-background mb-lg">Có thể bạn cũng thích</h2>
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-md">
-                @foreach($related as $product)
-                    @include('partials.product-card', ['product' => $product])
+@if($related->isNotEmpty())
+    <section class="border-t-[1.5px] border-ink pb-24 lg:pb-0">
+        <div class="mx-auto max-w-7xl px-4 py-12 lg:px-8 lg:py-16">
+            <h2 class="text-3xl lg:text-4xl">Cùng nhóm {{ $product->category->name }}</h2>
+            <div class="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
+                @foreach($related as $other)
+                    @include('partials.product-card', ['product' => $other, 'tone' => $tone, 'badge' => null])
                 @endforeach
             </div>
-        </section>
-    @endif
-</div>
-
-@push('scripts')
-<script>
-    function formatVnd(amount) {
-        return new Intl.NumberFormat('vi-VN').format(amount) + 'đ';
-    }
-
-    function refreshPrice() {
-        const priceEl = document.getElementById('base-price');
-        if (!priceEl) return;
-        const base = parseInt(priceEl.dataset.price || '0', 10);
-        const size = document.querySelector('input[name="size"]:checked');
-        const sizeFee = size ? parseInt(size.dataset.fee || '0', 10) : 0;
-        let toppingFee = 0;
-        document.querySelectorAll('input[name="toppings[]"]:checked').forEach(function (el) {
-            toppingFee += parseInt(el.dataset.price || '0', 10);
-        });
-        const qtyEl = document.getElementById('qty');
-        let qty = parseInt(qtyEl && qtyEl.value ? qtyEl.value : '1', 10);
-        if (qty < 1) qty = 1;
-        if (qty > 50) qty = 50;
-        const total = formatVnd((base + sizeFee + toppingFee) * qty);
-        priceEl.textContent = total;
-        const stickyPrice = document.getElementById('sticky-price');
-        const stickyQty = document.getElementById('sticky-qty');
-        if (stickyPrice) stickyPrice.textContent = total;
-        if (stickyQty) stickyQty.textContent = String(qty);
-    }
-
-    function changeQty(d) {
-        const el = document.getElementById('qty');
-        let v = parseInt(el.value || '1', 10) + d;
-        if (v < 1) v = 1;
-        if (v > 50) v = 50;
-        el.value = v;
-        refreshPrice();
-    }
-
-    document.querySelectorAll('input[name="size"], input[name="toppings[]"], #qty').forEach(function (el) {
-        el.addEventListener('change', refreshPrice);
-    });
-</script>
-@endpush
+        </div>
+    </section>
+@endif
 @endsection

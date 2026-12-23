@@ -1,108 +1,93 @@
 @extends('layouts.app')
 
-@section('title', 'Đơn ' . $order->order_code)
+@section('title', 'Đơn '.$order->order_code)
 
 @php
-    $statusPill = [
-        'pending' => 'bg-tertiary-container text-on-tertiary-container',
-        'confirmed' => 'bg-secondary-container text-on-secondary-container',
-        'preparing' => 'bg-primary-container text-on-primary-container',
-        'delivering' => 'bg-primary-container text-on-primary-container',
-        'completed' => 'bg-secondary text-on-secondary',
-        'cancelled' => 'bg-error-container text-on-error-container',
-    ];
+    use App\Models\OrderItem;
+
+    $done = in_array($order->status, ['completed', 'cancelled'], true);
+    $times = $order->logs->keyBy('to_status');
+    $steps = ['pending', 'confirmed', 'preparing', 'delivering', 'completed'];
+    $current = array_search($order->status, $steps, true);
+    $headline = match ($order->status) {
+        'pending' => 'Quán đang xem đơn',
+        'confirmed' => 'Quán đã nhận đơn',
+        'preparing' => 'Đang làm món cho bạn',
+        'delivering' => $order->fulfillment === 'takeaway' ? 'Món đã sẵn sàng, mời bạn ghé lấy' : 'Món đang trên đường giao',
+        'completed' => 'Đơn đã hoàn thành',
+        'cancelled' => 'Đơn đã hủy',
+    };
+    $total = $order->items->sum('quantity');
+    $guest = ! empty($tracking) || ! empty($placed);
 @endphp
 
 @section('content')
-<div class="max-w-[1200px] mx-auto px-md md:px-lg py-lg">
-    @if(!empty($placed) || !empty($tracking))
-        <a href="{{ route('home') }}" class="inline-flex items-center gap-xs text-primary text-label-md hover:underline mb-md">
-            <span class="material-symbols-outlined text-[20px]">arrow_back</span> Về trang chủ</a>
-    @else
-        <a href="{{ route('orders.index') }}" class="inline-flex items-center gap-xs text-primary text-label-md hover:underline mb-md">
-            <span class="material-symbols-outlined text-[20px]">arrow_back</span> Danh sách đơn</a>
-    @endif
-
-    <div class="flex flex-wrap justify-between items-center gap-sm mb-lg">
-        <h1 class="text-headline-xl text-on-surface">Đơn <span class="text-primary">{{ $order->order_code }}</span></h1>
-        <span class="text-label-md {{ $statusPill[$order->status] ?? 'bg-surface-container text-on-surface-variant' }} px-md py-sm rounded-full uppercase tracking-wider">{{ $order->status_label }}</span>
+<section class="border-b-[1.5px] border-ink {{ $order->status === 'cancelled' ? 'bg-[#ffe1d9]' : 'bg-taro' }}" @if(! $done) data-order="{{ $order->order_code }}" data-status="{{ $order->status }}" data-paid="{{ (int) (bool) $order->paid_at }}" @endif>
+    <div class="mx-auto max-w-7xl px-4 py-8 lg:px-8 lg:py-12">
+        <p class="font-semibold">Đơn {{ $order->order_code }}, đặt lúc {{ $order->created_at->format('H:i d/m/Y') }}</p>
+        <h1 class="mt-2 text-4xl lg:text-6xl">{{ $headline }}</h1>
+        @if($order->cancel_reason)<p class="mt-3 text-lg">Lý do: {{ $order->cancel_reason }}</p>@endif
+        @if($order->status !== 'cancelled')
+            <ol class="mt-8 grid gap-3 sm:grid-cols-5">
+                @foreach($steps as $i => $step)
+                    @php($reached = $i <= $current)
+                    <li class="flex items-center gap-3 border-ink sm:block sm:border-t-[6px] sm:pt-3 {{ $reached ? '' : 'sm:border-ink/25' }}" @if($i === $current) aria-current="step" @endif>
+                        <span class="flex size-8 shrink-0 items-center justify-center rounded-full border-[1.5px] border-ink sm:hidden {{ $reached ? 'bg-ink text-white' : '' }}">@if($reached)<x-icon name="check" />@endif</span>
+                        <span><b class="{{ $i === $current ? 'font-bold' : 'font-medium' }}">{{ $order->labelFor($step) }}</b>
+                            <span class="money block text-sm">{{ $reached ? $times->get($step)?->created_at->format('H:i') : '' }}</span></span>
+                    </li>
+                @endforeach
+            </ol>
+        @endif
     </div>
+</section>
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-lg items-start">
-        {{-- Items --}}
-        <div class="lg:col-span-7">
-            <div class="bg-surface-container-lowest rounded-xl shadow-soft overflow-hidden">
-                <h2 class="text-headline-md text-on-surface px-md pt-md pb-sm">Món đã đặt</h2>
-                <ul class="divide-y divide-outline-variant/30">
-                    @foreach($order->items as $item)
-                        <li class="px-md py-sm flex justify-between gap-sm">
-                            <div>
-                                <p class="text-body-md text-on-surface font-semibold">{{ $item->product_name }} <span class="text-on-surface-variant">× {{ $item->quantity }}</span></p>
-                                <div class="flex flex-wrap gap-xs mt-xs">
-                                    @if($item->size)
-                                        <span class="px-sm py-1 bg-tertiary-container text-on-tertiary-container rounded-full text-label-sm">Size {{ $item->size }}</span>
-                                    @endif
-                                    @if($item->sugar !== null)
-                                        <span class="px-sm py-1 bg-secondary-container text-on-secondary-container rounded-full text-label-sm">{{ \App\Models\OrderItem::sugarLabel($item->sugar) }}</span>
-                                    @endif
-                                    @if($item->ice !== null)
-                                        <span class="px-sm py-1 bg-secondary-container text-on-secondary-container rounded-full text-label-sm">{{ \App\Models\OrderItem::iceLabel($item->ice) }}</span>
-                                    @endif
-                                    @if($item->spice)
-                                        <span class="px-sm py-1 bg-secondary-container text-on-secondary-container rounded-full text-label-sm">{{ \App\Models\OrderItem::spiceLabel($item->spice) }}</span>
-                                    @endif
-                                    @foreach(($item->toppings ?? []) as $tp)
-                                        <span class="px-sm py-1 bg-primary-container text-on-primary-container rounded-full text-label-sm">+ {{ $tp['name'] }}</span>
-                                    @endforeach
-                                </div>
-                            </div>
-                            <span class="text-body-md text-primary whitespace-nowrap">@vnd($item->line_total)</span>
-                        </li>
-                    @endforeach
-                </ul>
-            </div>
-        </div>
-
-        {{-- Info + totals --}}
-        <aside class="lg:col-span-5 space-y-md">
-            <div class="bg-surface-container-lowest rounded-xl p-md shadow-soft">
-                <h2 class="text-headline-sm text-on-surface mb-sm">Thông tin giao hàng</h2>
-                <p class="text-body-md text-on-surface-variant flex items-center gap-xs"><span class="material-symbols-outlined text-[20px] text-primary">person</span> {{ $order->customer_name }}</p>
-                <p class="text-body-md text-on-surface-variant flex items-center gap-xs"><span class="material-symbols-outlined text-[20px] text-primary">call</span> {{ $order->phone }}</p>
-                <p class="text-body-md text-on-surface-variant flex items-center gap-xs"><span class="material-symbols-outlined text-[20px] text-primary">location_on</span> {{ $order->fulfillment === 'takeaway' ? 'Nhận tại quán' : $order->address }}</p>
-                @if($order->note)
-                    <p class="text-body-md text-on-surface-variant flex items-center gap-xs"><span class="material-symbols-outlined text-[20px] text-primary">chat</span> {{ $order->note }}</p>
-                @endif
-            </div>
-            <div class="bg-surface-container-high rounded-xl p-md shadow-soft">
-                <div class="space-y-sm text-body-md">
-                    <div class="flex justify-between text-on-surface-variant"><span>Tạm tính</span><span>@vnd($order->subtotal)</span></div>
-                    @if($order->discount > 0)
-                        <div class="flex justify-between text-on-surface-variant"><span>Giảm giá @if($order->coupon_code)({{ $order->coupon_code }})@endif</span><span>-@vnd($order->discount)</span></div>
-                    @endif
-                    <div class="flex justify-between text-on-surface-variant"><span>Phí giao hàng</span><span>@vnd($order->shipping_fee)</span></div>
-                    <div class="pt-sm border-t border-outline-variant/30 flex justify-between items-center">
-                        <span class="text-headline-md text-on-surface">Tổng cộng</span>
-                        <span class="text-headline-md text-primary">@vnd($order->total)</span>
-                    </div>
-                </div>
-                <p class="text-label-sm text-on-surface-variant mt-md">Thanh toán: {{ $order->payment_method === 'vietqr' ? 'Chuyển khoản VietQR' : 'Tiền mặt' }} · Đặt lúc {{ $order->created_at->format('d/m/Y H:i') }}</p>
-            </div>
+<div class="mx-auto grid max-w-7xl items-start gap-8 px-4 py-8 lg:grid-cols-[1fr_24rem] lg:px-8 lg:py-12">
+    <div>
+        <h2 class="text-2xl">{{ $total }} phần trong đơn</h2>
+        <ul class="mt-4 grid gap-5 sm:grid-cols-2">
+            @foreach($order->items as $item)
+                <li><x-tem heading="h3" class="h-full" :name="$item->product_name" :line="OrderItem::variantLine($item)" :tone="$item->product?->category?->tone ?? 'taro'" :top="$order->order_code" :corner="'× '.$item->quantity" :price="$item->line_total" /></li>
+            @endforeach
+        </ul>
+    </div>
+    <aside class="space-y-5">
+        @if(! $done && $order->payment_method === 'vietqr' && ! $order->paid_at)
             @include('partials.vietqr')
-            @if($order->canBeCancelled() && (!empty($tracking) || !empty($placed)))
-                <form action="{{ route('track.cancel') }}" method="POST" onsubmit="return confirm('Hủy đơn hàng này?');">
+        @endif
+        <div class="rounded-xl border-[1.5px] border-ink bg-paper p-5">
+            <dl class="space-y-2">
+                <div class="flex justify-between"><dt>Tiền món</dt><dd class="money">@vnd($order->subtotal)</dd></div>
+                @if($order->discount > 0)<div class="flex justify-between"><dt>Mã {{ $order->coupon_code }}</dt><dd class="money">-@vnd($order->discount)</dd></div>@endif
+                <div class="flex justify-between"><dt>Phí giao</dt><dd class="money">@vnd($order->shipping_fee)</dd></div>
+                <div class="flex justify-between text-2xl font-bold"><dt>Tổng cộng</dt><dd class="money">@vnd($order->total)</dd></div>
+            </dl>
+            <p class="mt-3 flex items-center gap-2 border-t border-line pt-3 font-semibold"><x-icon :name="$order->payment_method === 'vietqr' ? 'qr' : 'cash'" />{{ $order->payment_method === 'vietqr' ? 'Chuyển khoản' : 'Tiền mặt' }}, {{ mb_strtolower($order->payment_label) }}</p>
+        </div>
+        <div class="space-y-2 rounded-xl border-[1.5px] border-ink bg-paper p-5">
+            <p class="flex gap-2"><x-icon name="user" class="mt-0.5 size-5 shrink-0" />{{ $order->customer_name }}, {{ $order->phone }}</p>
+            <p class="flex gap-2"><x-icon :name="$order->fulfillment === 'takeaway' ? 'store' : 'pin'" class="mt-0.5 size-5 shrink-0" />{{ $order->fulfillment === 'takeaway' ? 'Nhận tại quán'.($settings->all()['address'] ? ', '.$settings->all()['address'] : '') : $order->address }}</p>
+            @if($order->note)<p class="flex gap-2"><x-icon name="note" class="mt-0.5 size-5 shrink-0" />{{ $order->note }}</p>@endif
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+            @if(auth()->check() && auth()->id() === $order->user_id)
+                @include('partials.reorder')
+            @endif
+            @if($order->canBeCancelled() && ($guest || auth()->id() === $order->user_id))
+                <form action="{{ $guest ? route('track.cancel') : route('orders.cancel', $order->order_code) }}" method="POST" data-confirm="Hủy đơn {{ $order->order_code }}?">
                     @csrf
-                    <input type="hidden" name="order_code" value="{{ $order->order_code }}">
-                    <input type="hidden" name="phone" value="{{ $order->phone }}">
-                    <button class="w-full py-sm rounded-xl border border-error text-error text-label-md">Hủy đơn</button>
-                </form>
-            @elseif($order->canBeCancelled() && auth()->id() === $order->user_id)
-                <form action="{{ route('orders.cancel', $order->order_code) }}" method="POST" onsubmit="return confirm('Hủy đơn hàng này?');">
-                    @csrf
-                    <button class="w-full py-sm rounded-xl border border-error text-error text-label-md">Hủy đơn</button>
+                    <input type="hidden" name="expected_status" value="{{ $order->status }}">
+                    @if($guest)
+                        <input type="hidden" name="order_code" value="{{ $order->order_code }}">
+                        <input type="hidden" name="phone" value="{{ $order->phone }}">
+                    @endif
+                    <button class="link py-2">Hủy đơn</button>
                 </form>
             @endif
-        </aside>
-    </div>
+        </div>
+        @if(! empty($placed) && ! auth()->check())
+            <p class="hint">Lưu lại mã <b>{{ $order->order_code }}</b>. Bạn xem lại đơn ở trang <a class="link" href="{{ route('track.form') }}">Tra cứu đơn</a> bằng mã này và số điện thoại.</p>
+        @endif
+    </aside>
 </div>
 @endsection

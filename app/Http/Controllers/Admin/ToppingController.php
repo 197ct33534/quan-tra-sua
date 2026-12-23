@@ -3,10 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\AvailabilityRequest;
+use App\Http\Requests\ToppingRequest;
 use App\Models\Topping;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class ToppingController extends Controller
@@ -18,9 +19,8 @@ class ToppingController extends Controller
         return view('admin.toppings.index', compact('toppings'));
     }
 
-    public function availability(Request $request, Topping $topping): JsonResponse
+    public function availability(AvailabilityRequest $request, Topping $topping): JsonResponse
     {
-        $request->validate(['active' => ['required', 'boolean']]);
         $topping->update(['is_active' => $request->boolean('active')]);
 
         return response()->json(['is_active' => $topping->is_active]);
@@ -31,9 +31,9 @@ class ToppingController extends Controller
         return view('admin.toppings.create', ['topping' => new Topping(['is_active' => true])]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(ToppingRequest $request): RedirectResponse
     {
-        $data = $this->validateData($request);
+        $data = $request->validated();
         $data['is_active'] = $request->boolean('is_active');
 
         Topping::create($data);
@@ -46,9 +46,9 @@ class ToppingController extends Controller
         return view('admin.toppings.edit', compact('topping'));
     }
 
-    public function update(Request $request, Topping $topping): RedirectResponse
+    public function update(ToppingRequest $request, Topping $topping): RedirectResponse
     {
-        $data = $this->validateData($request);
+        $data = $request->validated();
         $data['is_active'] = $request->boolean('is_active');
 
         $topping->update($data);
@@ -61,13 +61,5 @@ class ToppingController extends Controller
         $topping->delete();
 
         return redirect()->route('admin.toppings.index')->with('success', 'Đã xóa topping.');
-    }
-
-    protected function validateData(Request $request): array
-    {
-        return $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'price' => ['required', 'integer', 'min:0'],
-        ], [], ['name' => 'tên topping', 'price' => 'giá']);
     }
 }

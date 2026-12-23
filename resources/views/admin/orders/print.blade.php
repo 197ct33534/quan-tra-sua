@@ -11,13 +11,16 @@
             padding: 4mm;
             color: #000;
             background: #fff;
-            font-family: "Courier New", ui-monospace, monospace;
+            font-family: 'Be Vietnam Pro', Arial, sans-serif;
+            font-variant-numeric: tabular-nums;
             font-size: 12px;
             line-height: 1.35;
         }
         h1 { font-size: 16px; text-align: center; margin: 0 0 2mm; }
+        p { margin: .5mm 0; }
         .center { text-align: center; }
         .bold { font-weight: 700; }
+        .total { font-size: 15px; }
         .line { border-top: 1px dashed #000; margin: 2mm 0; }
         .row { display: flex; justify-content: space-between; gap: 2mm; }
         .item { margin-bottom: 2mm; }
@@ -31,7 +34,9 @@
     </style>
 </head>
 <body>
-    <h1>{{ config('app.name') }}</h1>
+    <h1>{{ $settings->all()['name'] }}</h1>
+    @if($settings->all()['address'])<p class="center">{{ $settings->all()['address'] }}</p>@endif
+    @if($settings->all()['phone'])<p class="center">{{ $settings->all()['phone'] }}</p>@endif
     <p class="center bold">{{ $order->order_code }}</p>
     <p class="center">{{ $order->created_at->format('d/m/Y H:i') }}</p>
     <div class="line"></div>
@@ -70,10 +75,10 @@
 
     <div class="line"></div>
     <div class="row"><span>Tạm tính</span><span>@vnd($order->subtotal)</span></div>
-    <div class="row"><span>Giảm giá</span><span>-@vnd($order->discount)</span></div>
-    <div class="row"><span>Phí ship</span><span>@vnd($order->shipping_fee)</span></div>
-    <div class="row bold"><span>Tổng thanh toán</span><span>@vnd($order->total)</span></div>
-    <p class="center">{{ $order->payment_method === 'vietqr' ? 'Chuyển khoản VietQR' : 'Tiền mặt' }}</p>
+    @if($order->discount > 0)<div class="row"><span>Giảm giá {{ $order->coupon_code }}</span><span>-@vnd($order->discount)</span></div>@endif
+    <div class="row"><span>Phí giao</span><span>@vnd($order->shipping_fee)</span></div>
+    <div class="row bold total"><span>Tổng thanh toán</span><span>@vnd($order->total)</span></div>
+    <p class="center">{{ $order->payment_method === 'vietqr' ? 'Chuyển khoản VietQR' : 'Tiền mặt' }} · {{ $order->payment_label }}</p>
 
     <div class="actions no-print">
         <button type="button" onclick="window.print()">In lại</button>

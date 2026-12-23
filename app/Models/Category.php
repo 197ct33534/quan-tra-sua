@@ -7,8 +7,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Category extends Model
 {
+    /** Màu nền danh mục trên trang bán hàng. */
+    public const TONES = ['taro' => 'Tím khoai môn', 'matcha' => 'Xanh trà', 'ember' => 'Cam sa tế', 'yolk' => 'Vàng nướng'];
+
+    protected $attributes = ['tone' => 'taro'];
+
     protected $fillable = [
-        'name', 'slug', 'description', 'sort_order', 'is_active',
+        'tone', 'name', 'slug', 'description', 'sort_order', 'is_active',
     ];
 
     protected $casts = [
@@ -22,6 +27,6 @@ class Category extends Model
 
     public function availableProducts(): HasMany
     {
-        return $this->hasMany(Product::class)->where('is_available', true);
+        return $this->hasMany(Product::class)->available();
     }
 }

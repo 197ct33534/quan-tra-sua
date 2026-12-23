@@ -62,6 +62,21 @@ class OrderItem extends Model
         return self::SPICE_LEVELS[$spice] ?? null;
     }
 
+    /** Dòng tùy chọn in trên tem. Nhận dòng giỏ hàng (mảng) hoặc OrderItem. */
+    public static function variantLine(array|self $item): string
+    {
+        $level = fn (?int $value, string $what) => $value === null ? null : ($value === 0 ? "Không $what" : $value.'% '.mb_convert_case($what, MB_CASE_TITLE));
+        $toppings = collect($item['toppings'] ?? [])->pluck('name')->join(', ');
+
+        return collect([
+            ($item['size'] ?? null) ? 'Size '.$item['size'] : null,
+            $level($item['sugar'] ?? null, 'đường'),
+            $level($item['ice'] ?? null, 'đá'),
+            self::spiceLabel($item['spice'] ?? null),
+            $toppings !== '' ? 'Topping '.$toppings : null,
+        ])->filter()->join(' | ');
+    }
+
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);

@@ -3,118 +3,101 @@
 @section('title', 'Giỏ hàng')
 
 @section('content')
-<div class="max-w-[1200px] mx-auto px-md md:px-lg py-lg">
-    <div class="mb-lg">
-        <h1 class="text-headline-xl text-on-surface">Giỏ hàng của bạn</h1>
-        <p class="text-body-md text-on-surface-variant mt-xs">Kiểm tra lại các món trước khi đặt nhé.</p>
-    </div>
+@php($shop = $settings->all())
+@php($gap = max(0, $shop['free_shipping_from'] - $subtotal))
+<div class="mx-auto max-w-7xl px-4 py-8 lg:px-8 lg:py-12">
+    <h1 class="text-4xl lg:text-6xl">Giỏ hàng</h1>
 
     @if(empty($items))
-        <div class="bg-surface-container-low rounded-xl p-xl text-center">
-            <span class="material-symbols-outlined text-on-surface-variant mb-sm" style="font-size:56px">shopping_cart_off</span>
-            <p class="text-body-lg text-on-surface-variant mb-md">Giỏ hàng đang trống.</p>
-            <a href="{{ route('menu') }}" class="inline-block px-lg py-md rounded-full bg-primary text-on-primary text-label-md font-bold hover:opacity-90 transition-all">Xem thực đơn</a>
+        <div class="mt-8 rounded-xl bg-taro px-6 py-16 text-center">
+            <p class="text-xl font-semibold">Giỏ của bạn chưa có món nào.</p>
+            <a href="{{ route('menu') }}" class="btn btn-go mt-5">Chọn món</a>
         </div>
     @else
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-lg items-start">
-            {{-- Items --}}
-            <div class="lg:col-span-8 space-y-md">
+        <div class="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_24rem]">
+            <ul class="space-y-5">
                 @foreach($items as $rowId => $item)
-                    <div class="bg-surface-container-lowest p-md rounded-xl flex gap-md shadow-soft">
-                        <div class="w-24 h-24 sm:w-32 sm:h-32 rounded-lg overflow-hidden flex-shrink-0">
-                            <img src="{{ $item['image_url'] }}" alt="{{ $item['name'] }}" class="w-full h-full object-cover">
-                        </div>
-                        <div class="flex-grow flex flex-col justify-between">
-                            <div>
-                                <div class="flex justify-between items-start gap-sm">
-                                    <h3 class="text-headline-sm text-on-surface">{{ $item['name'] }}</h3>
-                                    <span class="text-headline-sm text-primary whitespace-nowrap">@vnd($item['line_total'])</span>
-                                </div>
-                                @include('partials.cart-variant-summary', ['item' => $item])
-                            </div>
-                            <div class="flex justify-between items-center mt-md">
-                                <form action="{{ route('cart.update') }}" method="POST" class="flex items-center bg-surface-container rounded-full px-xs py-xs border border-outline-variant/40">
+                    @php($product = $products->get($item['product_id']))
+                    @php($tone = $product?->category->tone ?? 'taro')
+                    <li>
+                        <x-tem :name="$item['name']" heading="h2" :line="\App\Models\OrderItem::variantLine($item)" :tone="$tone" :top="$product?->category->name ?? 'Món đã ngừng bán'" :corner="'× '.$item['quantity']">
+                            @if(! $product)<p class="field-error">Món này quán vừa ngừng bán, bạn xóa khỏi giỏ để đặt tiếp nhé.</p>@endif
+                            <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                                <form action="{{ route('cart.update') }}" method="POST" class="flex items-center gap-1">
                                     @csrf
                                     <input type="hidden" name="row_id" value="{{ $rowId }}">
-                                    <button type="button" onclick="stepQty(this,-1)" class="w-8 h-8 flex items-center justify-center text-primary hover:bg-white rounded-full transition-all">
-                                        <span class="material-symbols-outlined text-[18px]">remove</span></button>
-                                    <input type="number" name="quantity" value="{{ $item['quantity'] }}" min="0" max="50"
-                                           class="w-10 text-center bg-transparent border-none focus:ring-0 font-bold" onchange="this.form.submit()">
-                                    <button type="button" onclick="stepQty(this,1)" class="w-8 h-8 flex items-center justify-center text-primary hover:bg-white rounded-full transition-all">
-                                        <span class="material-symbols-outlined text-[18px]">add</span></button>
+                                    <button name="quantity" value="{{ $item['quantity'] - 1 }}" class="btn btn-line w-11 px-0" aria-label="Bớt một {{ $item['name'] }}" @disabled($item['quantity'] <= 1)><x-icon name="minus" /></button>
+                                    <span class="money w-9 text-center text-lg font-bold">{{ $item['quantity'] }}</span>
+                                    <button name="quantity" value="{{ $item['quantity'] + 1 }}" class="btn btn-line w-11 px-0" aria-label="Thêm một {{ $item['name'] }}" @disabled($item['quantity'] >= 50)><x-icon name="plus" /></button>
                                 </form>
+                                @if($product)
+                                    <a href="{{ route('products.show', [$product->slug, 'edit' => $rowId]) }}" class="link py-2">Sửa món</a>
+                                @endif
                                 <form action="{{ route('cart.remove') }}" method="POST">
                                     @csrf
                                     <input type="hidden" name="row_id" value="{{ $rowId }}">
-                                    <button type="submit" class="text-on-surface-variant hover:text-error flex items-center gap-xs transition-colors">
-                                        <span class="material-symbols-outlined text-[20px]">delete</span>
-                                        <span class="text-label-md hidden sm:inline">Xóa</span></button>
+                                    <button class="link py-2" aria-label="Xóa {{ $item['name'] }}">Xóa</button>
                                 </form>
+                                <p class="money ml-auto text-xl font-bold">@vnd($item['line_total'])</p>
                             </div>
-                        </div>
-                    </div>
+                        </x-tem>
+                    </li>
                 @endforeach
-                <a href="{{ route('menu') }}" class="inline-flex items-center gap-xs text-primary text-label-md hover:underline">
-                    <span class="material-symbols-outlined text-[20px]">arrow_back</span> Tiếp tục chọn món</a>
-            </div>
+                <li><a href="{{ route('menu') }}" class="link inline-flex min-h-11 items-center">Chọn thêm món</a></li>
+            </ul>
 
-            {{-- Summary --}}
-            <aside class="lg:col-span-4 lg:sticky lg:top-28">
-                <div class="bg-surface-container-high p-md rounded-xl shadow-soft">
-                    <h2 class="text-headline-md text-on-surface mb-md">Tóm tắt đơn</h2>
-                    <div class="space-y-sm">
-                        <div class="flex justify-between text-on-surface-variant text-body-md">
-                            <span>Tạm tính ({{ $cartCount }} món)</span><span>@vnd($subtotal)</span>
-                        </div>
-                        @if(($discount ?? 0) > 0)
-                            <div class="flex justify-between text-on-surface-variant text-body-md">
-                                <span>Giảm giá ({{ $couponCode }})</span><span>-@vnd($discount)</span>
-                            </div>
-                        @endif
-                        <div class="flex justify-between text-on-surface-variant text-body-md">
-                            <span>Phí giao hàng</span><span class="opacity-70">Tính khi thanh toán</span>
-                        </div>
-                        @if($couponNotice)
-                            <p class="text-label-md text-error">{{ $couponNotice }}</p>
-                        @endif
-                        <form action="{{ route('cart.coupon.apply') }}" method="POST" class="flex gap-xs pt-xs">
-                            @csrf
-                            <input type="text" name="code" value="{{ $couponCode }}" placeholder="Mã giảm giá" maxlength="50"
-                                   class="flex-grow px-sm py-xs rounded-lg bg-surface border border-outline-variant/40 text-label-md uppercase">
-                            <button class="px-sm py-xs rounded-lg bg-primary text-on-primary text-label-md">Áp dụng</button>
-                        </form>
-                        @if($couponCode)
-                            <form action="{{ route('cart.coupon.remove') }}" method="POST">
-                                @csrf @method('DELETE')
-                                <button class="text-label-md text-on-surface-variant hover:text-error">Gỡ mã {{ $couponCode }}</button>
-                            </form>
-                        @endif
-                        <div class="pt-sm border-t border-outline-variant/30 flex justify-between items-center mt-md">
-                            <span class="text-headline-md text-on-surface">{{ ($discount ?? 0) > 0 ? 'Sau giảm giá' : 'Tạm tính' }}</span>
-                            <span class="text-headline-md text-primary">@vnd($subtotal - ($discount ?? 0))</span>
-                        </div>
-                    </div>
-                    <a href="{{ route('checkout.index') }}" class="w-full mt-lg bg-primary text-on-primary py-md rounded-xl text-headline-sm shadow-soft hover:opacity-90 transition-all active:scale-95 flex items-center justify-center gap-sm">
-                        Tiến hành đặt hàng <span class="material-symbols-outlined">arrow_forward</span></a>
-                    <div class="mt-md flex items-center justify-center gap-xs text-on-surface-variant opacity-60">
-                        <span class="material-symbols-outlined text-[16px]">lock</span>
-                        <span class="text-label-sm">Đặt hàng an toàn · Thanh toán COD</span>
+            <aside class="space-y-5 rounded-xl border-[1.5px] border-ink bg-paper p-5 lg:sticky lg:top-22">
+                <div>
+                    <p class="font-semibold">{{ $gap > 0 ? 'Thêm '.number_format($gap, 0, ',', '.').'đ để được giao miễn phí' : 'Đơn này được giao miễn phí' }}</p>
+                    <div class="mt-2 h-3 overflow-hidden rounded-full border-[1.5px] border-ink" role="progressbar" aria-label="Tiến độ miễn phí giao hàng" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $progress = $shop['free_shipping_from'] > 0 ? min(100, intdiv($subtotal * 100, $shop['free_shipping_from'])) : 100 }}">
+                        <div class="h-full bg-matcha" style="width: {{ $progress }}%"></div>
                     </div>
                 </div>
+
+                <div class="border-t border-line pt-5">
+                    @if($couponCode)
+                        <div class="flex items-center justify-between gap-3">
+                            <p class="font-semibold">Mã {{ $couponCode }}</p>
+                            <form action="{{ route('cart.coupon.remove') }}" method="POST">@csrf @method('DELETE')<button class="link py-2">Gỡ mã</button></form>
+                        </div>
+                        @if($couponNotice)<p class="field-error">{{ $couponNotice }}</p>@endif
+                    @else
+                        <form action="{{ route('cart.coupon.apply') }}" method="POST">
+                            @csrf
+                            <label class="label" for="code">Mã giảm giá</label>
+                            <div class="flex gap-2"><input type="text" name="code" id="code" maxlength="50" autocapitalize="characters" class="field uppercase"><button class="btn btn-line shrink-0 whitespace-nowrap">Áp dụng</button></div>
+                        </form>
+                        @if($coupons->isNotEmpty())
+                            <ul class="mt-3 space-y-2">
+                                @foreach($coupons as $coupon)
+                                    @php($short = $coupon->min_order_value - $subtotal)
+                                    <li class="flex items-center justify-between gap-3 rounded-lg bg-mist px-3 py-2">
+                                        <div class="min-w-0"><p class="font-bold">{{ $coupon->code }}</p>
+                                            <p class="text-sm">{{ $coupon->description ?: 'Giảm '.($coupon->type === 'percent' ? $coupon->value.'%' : number_format($coupon->value, 0, ',', '.').'đ') }}@if($coupon->min_order_value > 0), đơn từ @vnd($coupon->min_order_value)@endif</p></div>
+                                        @if($short > 0)
+                                            <span class="shrink-0 text-right text-sm text-ink-soft">Còn thiếu<br><span class="money">@vnd($short)</span></span>
+                                        @else
+                                            <form method="POST" action="{{ route('cart.coupon.apply') }}">@csrf<button name="code" value="{{ $coupon->code }}" class="link py-2" aria-label="Dùng mã {{ $coupon->code }}">Dùng</button></form>
+                                        @endif
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
+                    @endif
+                </div>
+
+                <dl class="space-y-2 border-t border-line pt-5">
+                    <div class="flex justify-between"><dt>Tiền món</dt><dd class="money">@vnd($subtotal)</dd></div>
+                    @if($discount > 0)<div class="flex justify-between"><dt>Giảm giá</dt><dd class="money">-@vnd($discount)</dd></div>@endif
+                    <div class="flex justify-between text-xl font-bold"><dt>Chưa gồm phí giao</dt><dd class="money">@vnd($subtotal - $discount)</dd></div>
+                </dl>
+                @if($settings->isOpen())
+                    <a href="{{ route('checkout.index') }}" class="btn btn-go w-full py-3 text-lg">Đặt hàng</a>
+                @else
+                    <p class="notice bg-yolk">{{ $settings->closedMessage() }}</p>
+                @endif
             </aside>
         </div>
     @endif
 </div>
-
-@push('scripts')
-<script>
-    function stepQty(btn, d) {
-        const input = btn.parentElement.querySelector('input[name=quantity]');
-        let v = parseInt(input.value || '0', 10) + d;
-        if (v < 0) v = 0; if (v > 50) v = 50;
-        input.value = v;
-        btn.form.submit();
-    }
-</script>
-@endpush
 @endsection

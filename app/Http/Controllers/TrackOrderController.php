@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\TrackOrderRequest;
 use App\Models\Order;
+use App\Services\OrderStatusService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class TrackOrderController extends Controller
@@ -14,9 +16,9 @@ class TrackOrderController extends Controller
         return view('orders.track');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(TrackOrderRequest $request): RedirectResponse
     {
-        $data = $this->credentials($request);
+        $data = $request->validated();
         $order = $this->findOrder($data['order_code'], $data['phone']);
 
         if (! $order) {
@@ -31,65 +33,47 @@ class TrackOrderController extends Controller
         return redirect()->route('track.result');
     }
 
-    public function result(): View|RedirectResponse
+    public function result(): View|JsonResponse|RedirectResponse
     {
         $order = $this->orderFromSession();
         if (! $order) {
+            abort_if(request()->expectsJson(), 404);
+
             return redirect()->route('track.form')->with('error', 'Vui lòng nhập mã đơn và số điện thoại.');
         }
 
+        if (request()->expectsJson()) {
+            return $this->orderStatus($order);
+        }
+
         return view('orders.show', [
-            'order' => $order,
+            'order' => $order->load('items.product.category', 'logs'),
             'tracking' => true,
         ]);
     }
 
-    public function cancel(Request $request): RedirectResponse
+    public function cancel(TrackOrderRequest $request): RedirectResponse
     {
-        $data = $this->credentials($request);
+        $data = $request->validated();
         $order = $this->findOrder($data['order_code'], $data['phone']);
 
         if (! $order) {
             return redirect()->route('track.form')->with('error', 'Không tìm thấy đơn hàng khớp mã và số điện thoại.');
         }
 
-        if (! $order->canBeCancelled()) {
-            session(['tracked_order' => ['code' => $order->order_code, 'phone' => $order->phone]]);
-
-            return redirect()->route('track.result')->with('error', 'Chỉ hủy được đơn khi đang chờ xác nhận hoặc đã xác nhận.');
-        }
-
-        $order->update(['status' => 'cancelled']);
         session(['tracked_order' => ['code' => $order->order_code, 'phone' => $order->phone]]);
+        if (! app(OrderStatusService::class)->transition($order, 'cancelled', $request->expected_status, 'Khách hủy đơn')) {
+            return redirect()->route('track.result')->with('error', 'Đơn đã thay đổi. Chỉ hủy được khi đang chờ xác nhận hoặc đã xác nhận.');
+        }
 
         return redirect()->route('track.result')->with('success', 'Đã hủy đơn hàng.');
     }
 
-    /**
-     * @return array{order_code: string, phone: string}
-     */
-    protected function credentials(Request $request): array
-    {
-        $data = $request->validate([
-            'order_code' => ['required', 'string', 'max:32'],
-            'phone' => ['required', 'string', 'max:20'],
-        ], [], [
-            'order_code' => 'mã đơn hàng',
-            'phone' => 'số điện thoại',
-        ]);
-
-        return [
-            'order_code' => strtoupper(trim($data['order_code'])),
-            'phone' => trim($data['phone']),
-        ];
-    }
-
     protected function findOrder(string $code, string $phone): ?Order
     {
-        return Order::where('order_code', $code)
-            ->where('phone', $phone)
-            ->with('items')
-            ->first();
+        $order = Order::where('order_code', strtoupper($code))->first();
+
+        return $order && TrackOrderRequest::normalizePhone($order->phone) === TrackOrderRequest::normalizePhone($phone) ? $order : null;
     }
 
     protected function orderFromSession(): ?Order

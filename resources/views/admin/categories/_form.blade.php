@@ -1,23 +1,16 @@
-<div class="mb-3">
-    <label class="form-label">Tên danh mục <span class="text-danger">*</span></label>
-    <input type="text" name="name" class="form-control @error('name') is-invalid @enderror"
-           value="{{ old('name', $category->name) }}" required autofocus>
-    @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror
+<div class="panel max-w-2xl space-y-5 p-5">
+    <x-input name="name" label="Tên danh mục" :value="$category->name" required />
+    <x-input name="description" label="Mô tả ngắn" :value="$category->description" />
+    <fieldset>
+        <legend class="label">Màu nền trên trang bán hàng</legend>
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            @foreach(\App\Models\Category::TONES as $tone => $label)
+                <label class="tone-{{ $tone }} bg-tone flex min-h-20 cursor-pointer items-end gap-2 rounded-lg border-[3px] border-transparent p-3 text-sm font-semibold has-checked:border-ink has-focus-visible:outline-3 has-focus-visible:outline-offset-2"><input type="radio" name="tone" value="{{ $tone }}" class="size-4 accent-ink" @checked(old('tone', $category->tone) === $tone)>{{ $label }}</label>
+            @endforeach
+        </div>
+        @error('tone')<p class="field-error">{{ $message }}</p>@enderror
+    </fieldset>
+    <x-input name="sort_order" label="Thứ tự" type="number" min="0" :value="$category->sort_order ?? 0" hint="Số nhỏ đứng trước." />
+    @include('admin.partials.toggle', ['name' => 'is_active', 'label' => 'Hiện trên trang bán hàng', 'checked' => $category->is_active ?? true])
 </div>
-<div class="mb-3">
-    <label class="form-label">Mô tả</label>
-    <input type="text" name="description" class="form-control"
-           value="{{ old('description', $category->description) }}">
-</div>
-<div class="mb-3" style="max-width: 200px;">
-    <label class="form-label">Thứ tự hiển thị</label>
-    <input type="number" name="sort_order" class="form-control" min="0"
-           value="{{ old('sort_order', $category->sort_order ?? 0) }}">
-</div>
-<div class="form-check mb-4">
-    <input class="form-check-input" type="checkbox" name="is_active" id="is_active" value="1"
-           {{ old('is_active', $category->is_active ?? true) ? 'checked' : '' }}>
-    <label class="form-check-label" for="is_active">Hiển thị danh mục</label>
-</div>
-<button type="submit" class="btn btn-brand">{{ $submit }}</button>
-<a href="{{ route('admin.categories.index') }}" class="btn btn-outline-secondary">Hủy</a>
+<div class="mt-5 flex gap-2"><button class="btn btn-go">{{ $submit }}</button><a href="{{ route('admin.categories.index') }}" class="btn btn-line">Hủy</a></div>

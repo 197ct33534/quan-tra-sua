@@ -1,61 +1,42 @@
-<div class="row">
-    <div class="col-md-8">
-        <div class="mb-3">
-            <label class="form-label">Tên sản phẩm <span class="text-danger">*</span></label>
-            <input type="text" name="name" class="form-control @error('name') is-invalid @enderror"
-                   value="{{ old('name', $product->name) }}" required autofocus>
-            @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror
-        </div>
-        <div class="mb-3">
-            <label class="form-label">Mô tả</label>
-            <textarea name="description" class="form-control" rows="3">{{ old('description', $product->description) }}</textarea>
-        </div>
-        <div class="row">
-            <div class="col-md-6 mb-3">
-                <label class="form-label">Danh mục <span class="text-danger">*</span></label>
-                <select name="category_id" class="form-select @error('category_id') is-invalid @enderror" required>
-                    <option value="">— Chọn —</option>
-                    @foreach($categories as $cat)
-                        <option value="{{ $cat->id }}" {{ old('category_id', $product->category_id) == $cat->id ? 'selected' : '' }}>
-                            {{ $cat->name }}
-                        </option>
-                    @endforeach
-                </select>
-                @error('category_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+<div class="grid items-start gap-5 lg:grid-cols-[1fr_20rem]">
+    <div class="space-y-5">
+        <section class="panel space-y-5 p-5">
+            <x-input name="name" label="Tên món" :value="$product->name" required />
+            <div><label class="label" for="description">Mô tả ngắn</label><textarea name="description" id="description" rows="2" class="field">{{ old('description', $product->description) }}</textarea>@error('description')<p class="field-error">{{ $message }}</p>@enderror</div>
+            <div class="grid gap-5 sm:grid-cols-3">
+                <div><label class="label" for="category_id">Danh mục</label>
+                    <select name="category_id" id="category_id" class="field" required><option value="">Chọn danh mục</option>@foreach($categories as $cat)<option value="{{ $cat->id }}" @selected(old('category_id', $product->category_id) == $cat->id)>{{ $cat->name }}</option>@endforeach</select>
+                    @error('category_id')<p class="field-error">{{ $message }}</p>@enderror</div>
+                <x-input name="price" label="Giá (đ)" type="number" min="0" step="1000" inputmode="numeric" :value="$product->price" required />
+                <x-input name="sort_order" label="Thứ tự" type="number" min="0" :value="$product->sort_order ?? 0" hint="Số nhỏ đứng trước." />
             </div>
-            <div class="col-md-3 mb-3">
-                <label class="form-label">Giá (đ) <span class="text-danger">*</span></label>
-                <input type="number" name="price" class="form-control @error('price') is-invalid @enderror"
-                       min="0" step="1000" value="{{ old('price', $product->price) }}" required>
-                @error('price')<div class="invalid-feedback">{{ $message }}</div>@enderror
-            </div>
-            <div class="col-md-3 mb-3">
-                <label class="form-label">Thứ tự</label>
-                <input type="number" name="sort_order" class="form-control" min="0"
-                       value="{{ old('sort_order', $product->sort_order ?? 0) }}">
-            </div>
-        </div>
-        <div class="form-check mb-2">
-            <input class="form-check-input" type="checkbox" name="is_available" id="is_available" value="1"
-                   {{ old('is_available', $product->is_available ?? true) ? 'checked' : '' }}>
-            <label class="form-check-label" for="is_available">Còn hàng (hiển thị bán)</label>
-        </div>
-        <div class="form-check mb-4">
-            <input class="form-check-input" type="checkbox" name="has_options" id="has_options" value="1"
-                   {{ old('has_options', $product->has_options ?? false) ? 'checked' : '' }}>
-            <label class="form-check-label" for="has_options">Cho chọn size & topping (dành cho đồ uống)</label>
-        </div>
+        </section>
+        <section class="panel p-5">
+            @include('admin.partials.toggle', ['name' => 'has_options', 'label' => 'Đồ uống: khách chọn size, đường, đá, topping', 'checked' => $product->has_options ?? false])
+            <p class="hint">Tắt nếu là đồ ăn, khi đó khách chọn độ cay.</p>
+            <fieldset id="sizes" class="mt-5 space-y-3">
+                <legend class="label">Các size</legend>
+                @foreach((array) old('sizes', $product->sizes->toArray()) as $index => $size)
+                    @include('admin.products.size')
+                @endforeach
+                <template>@include('admin.products.size', ['index' => 'INDEX', 'size' => []])</template>
+                <button type="button" id="add-size" class="btn btn-line"><x-icon name="plus" />Thêm size</button>
+            </fieldset>
+        </section>
     </div>
-    <div class="col-md-4">
-        <label class="form-label">Hình ảnh</label>
-        <div class="border rounded p-2 text-center mb-2">
-            <img src="{{ $product->image_url }}" class="img-fluid rounded" style="max-height: 180px;" alt="">
-        </div>
-        <input type="file" name="image" class="form-control @error('image') is-invalid @enderror" accept="image/*">
-        @error('image')<div class="invalid-feedback">{{ $message }}</div>@enderror
-        <small class="text-muted">JPG/PNG, tối đa 2MB. Để trống nếu không đổi.</small>
+    <div class="space-y-5">
+        <section class="panel p-5">
+            <label class="label" for="product-image">Ảnh món</label>
+            <img id="product-image-preview" src="{{ $product->image_url }}" alt="Ảnh hiện tại" width="280" height="280" class="aspect-square w-full rounded-lg object-cover">
+            <input type="file" name="image" id="product-image" accept="image/*" class="mt-3 w-full text-sm file:mr-3 file:min-h-11 file:rounded-lg file:border-0 file:bg-ink file:px-4 file:font-semibold file:text-white">
+            @error('image')<p class="field-error">{{ $message }}</p>@enderror
+            <p class="hint">Ảnh vuông là đẹp nhất, tối đa 2 MB.</p>
+        </section>
+        <section class="panel flex flex-col p-5">
+            @include('admin.partials.toggle', ['name' => 'is_available', 'label' => 'Đang bán', 'checked' => $product->is_available ?? true])
+            @include('admin.partials.toggle', ['name' => 'is_featured', 'label' => 'Món nổi bật', 'checked' => $product->is_featured ?? false])
+            <p class="hint">Món nổi bật lên trang chủ khi quán chưa đủ số liệu bán chạy.</p>
+        </section>
     </div>
 </div>
-<hr>
-<button type="submit" class="btn btn-brand">{{ $submit }}</button>
-<a href="{{ route('admin.products.index') }}" class="btn btn-outline-secondary">Hủy</a>
+<div class="mt-5 flex gap-2"><button class="btn btn-go">{{ $submit }}</button><a href="{{ route('admin.products.index') }}" class="btn btn-line">Hủy</a></div>

@@ -58,6 +58,8 @@ sudo usermod -aG www-data "$USER"
 APP_ENV=production
 APP_DEBUG=false
 APP_URL=https://example.com
+APP_TIMEZONE=Asia/Ho_Chi_Minh
+APP_LOCALE=vi
 
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
@@ -65,11 +67,9 @@ DB_PORT=3306
 DB_DATABASE=tra_sua_shop
 DB_USERNAME=trasua
 DB_PASSWORD=mat-khau-manh
-
-VIETQR_BANK_ID=
-VIETQR_ACCOUNT_NO=
-VIETQR_ACCOUNT_NAME=
 ```
+
+Tài khoản VietQR, phí giao, giờ mở cửa và thông tin quán nhập trong trang **Cài đặt quán** sau khi đăng nhập.
 
 `SESSION_DRIVER` và `CACHE_STORE` giữ `database`. Bảng được tạo lúc migrate.
 
@@ -84,7 +84,13 @@ Script kéo code (`git pull --ff-only`), `composer install --no-dev --optimize-a
 
 Lần sau chỉ cần `./deploy.sh` trong thư mục dự án.
 
-Không chạy `db:seed` trên production. Seeder tạo `admin@trasua.test`, `staff@trasua.test` và `khach@trasua.test` với mật khẩu `password`. Nếu đã seed lúc thử, đổi mật khẩu hoặc xóa các tài khoản đó trước khi mở bán.
+Lần đầu, tạo tài khoản chủ quán:
+
+```bash
+php artisan admin:create
+```
+
+Không chạy `DemoSeeder` trên production: nó tạo tài khoản có mật khẩu `password` và đơn hàng giả. Nếu máy chủ từng chạy bản cũ có seed, xóa hoặc đổi mật khẩu `admin@trasua.test`, `staff@trasua.test`, `khach@trasua.test` trước khi mở bán.
 
 ## 5. Nginx
 

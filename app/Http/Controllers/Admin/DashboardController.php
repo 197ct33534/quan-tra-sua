@@ -3,29 +3,28 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Category;
 use App\Models\Order;
-use App\Models\Product;
+use App\Services\SalesReport;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(): View
+    public function index(SalesReport $report): View|RedirectResponse
     {
-        $statusCounts = Order::selectRaw('status, count(*) as total')
-            ->groupBy('status')
-            ->pluck('total', 'status');
+        // Nhân viên không xem doanh thu: vào thẳng bàn đơn.
+        if (! auth()->user()->isAdmin()) {
+            return redirect()->route('admin.orders.index');
+        }
 
-        $stats = [
-            'orders_total' => Order::count(),
-            'orders_pending' => $statusCounts['pending'] ?? 0,
-            'revenue' => Order::where('status', 'completed')->sum('total'),
-            'products' => Product::count(),
-            'categories' => Category::count(),
-        ];
+        $now = now();
+        $today = $report->totals(today(), $now);
+        $yesterday = $report->totals(today()->subDay(), $now->copy()->subDay());
+        $placedToday = Order::whereBetween('created_at', [today(), $now])->count();
+        $placedYesterday = Order::whereBetween('created_at', [today()->subDay(), $now->copy()->subDay()])->count();
+        $recentOrders = Order::whereNotIn('status', ['completed', 'cancelled'])->oldest()->limit(8)->get();
+        $openCount = Order::whereNotIn('status', ['completed', 'cancelled'])->count();
 
-        $recentOrders = Order::with('user')->latest()->take(8)->get();
-
-        return view('admin.dashboard', compact('stats', 'recentOrders', 'statusCounts'));
+        return view('admin.dashboard', compact('today', 'yesterday', 'placedToday', 'placedYesterday', 'recentOrders', 'openCount') + $report->breakdown(today()->subDays(6), $now));
     }
 }

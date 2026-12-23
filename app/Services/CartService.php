@@ -6,6 +6,7 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\ProductSize;
 use App\Models\Topping;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Session;
 use InvalidArgumentException;
 
@@ -24,7 +25,7 @@ class CartService
     /**
      * @param  array{sugar?: int|string|null, ice?: int|string|null, spice?: string|null}  $variants
      */
-    public function add(Product $product, int $quantity = 1, ?string $size = null, array $toppingIds = [], array $variants = []): void
+    public function add(Product $product, int $quantity = 1, ?string $size = null, array $toppingIds = [], array $variants = [], ?string $replace = null, ?Collection $availableToppings = null): void
     {
         $sugar = null;
         $ice = null;
@@ -48,7 +49,10 @@ class CartService
         $toppings = [];
         $toppingsFee = 0;
         if ($product->has_options && ! empty($toppingIds)) {
-            $rows = Topping::active()->whereIn('id', $toppingIds)->get();
+            $rows = $availableToppings?->whereIn('id', $toppingIds) ?? Topping::active()->whereIn('id', $toppingIds)->get();
+            if ($rows->count() !== count($toppingIds)) {
+                throw new InvalidArgumentException('Topping đã chọn không còn bán.');
+            }
             foreach ($rows as $t) {
                 $toppings[] = ['id' => $t->id, 'name' => $t->name, 'price' => (int) $t->price];
                 $toppingsFee += (int) $t->price;
@@ -61,28 +65,34 @@ class CartService
 
         $cart = $this->items();
 
-        if (isset($cart[$rowId])) {
-            $cart[$rowId]['quantity'] += $quantity;
-        } else {
-            $cart[$rowId] = [
-                'product_id' => $product->id,
-                'name' => $product->name,
-                'image_url' => $product->image_url,
-                'base_price' => (int) $product->price,
-                'size' => $size,
-                'size_label' => $sizeLabel,
-                'sugar' => $sugar,
-                'sugar_label' => OrderItem::sugarLabel($sugar),
-                'ice' => $ice,
-                'ice_label' => OrderItem::iceLabel($ice),
-                'spice' => $spice,
-                'spice_label' => OrderItem::spiceLabel($spice),
-                'toppings' => $toppings,
-                'options_fee' => $optionsFee,
-                'unit_price' => $unitPrice,
-                'quantity' => $quantity,
-            ];
+        if ($replace !== null) {
+            if (($cart[$replace]['product_id'] ?? null) !== $product->id) {
+                throw new InvalidArgumentException('Dòng giỏ hàng không còn tồn tại.');
+            }
+            unset($cart[$replace]);
         }
+        $quantity += $cart[$rowId]['quantity'] ?? 0;
+        if ($quantity < 1 || $quantity > 50) {
+            throw new InvalidArgumentException('Mỗi dòng giỏ hàng chỉ được tối đa 50 phần.');
+        }
+        $cart[$rowId] = [
+            'product_id' => $product->id,
+            'name' => $product->name,
+            'image_url' => $product->image_url,
+            'base_price' => (int) $product->price,
+            'size' => $size,
+            'size_label' => $sizeLabel,
+            'sugar' => $sugar,
+            'sugar_label' => OrderItem::sugarLabel($sugar),
+            'ice' => $ice,
+            'ice_label' => OrderItem::iceLabel($ice),
+            'spice' => $spice,
+            'spice_label' => OrderItem::spiceLabel($spice),
+            'toppings' => $toppings,
+            'options_fee' => $optionsFee,
+            'unit_price' => $unitPrice,
+            'quantity' => $quantity,
+        ];
 
         $cart[$rowId]['line_total'] = $cart[$rowId]['unit_price'] * $cart[$rowId]['quantity'];
 
@@ -96,6 +106,9 @@ class CartService
             return;
         }
 
+        if ($quantity > 50) {
+            throw new InvalidArgumentException('Mỗi dòng giỏ hàng chỉ được tối đa 50 phần.');
+        }
         if ($quantity <= 0) {
             unset($cart[$rowId]);
         } else {
@@ -135,16 +148,21 @@ class CartService
 
     public function unavailableMessage(): ?string
     {
-        foreach ($this->items() as $item) {
-            $product = Product::find($item['product_id'] ?? 0);
-            if (! $product || ! $product->is_available) {
-                return 'Món ' . ($item['name'] ?? 'này') . ' hiện vừa hết hàng, vui lòng xóa khỏi giỏ để tiếp tục.';
+        $items = collect($this->items());
+        $products = Product::available()->whereIn('id', $items->pluck('product_id'))->with('sizes')->get()->keyBy('id');
+        $active = Topping::active()->whereIn('id', $items->pluck('toppings')->flatten(1)->pluck('id'))->pluck('id')->flip();
+        foreach ($items as $item) {
+            if ($item['quantity'] > 50) {
+                return 'Mỗi dòng giỏ hàng chỉ được tối đa 50 phần. Vui lòng giảm số lượng.';
+            }
+            $product = $products->get($item['product_id']);
+            if (! $product || $product->has_options !== ($item['size'] !== null) || ($product->has_options && ! $product->sizes->containsStrict('code', $item['size']))) {
+                return 'Món '.($item['name'] ?? 'này').' hiện vừa hết hàng, vui lòng xóa khỏi giỏ để tiếp tục.';
             }
 
             foreach ($item['toppings'] ?? [] as $topping) {
-                $row = Topping::where('id', $topping['id'] ?? 0)->where('is_active', true)->first();
-                if (! $row) {
-                    return 'Topping ' . ($topping['name'] ?? 'đã chọn') . ' hiện vừa hết hàng, vui lòng xóa khỏi giỏ để tiếp tục.';
+                if (! $active->has($topping['id'])) {
+                    return 'Topping '.($topping['name'] ?? 'đã chọn').' hiện vừa hết hàng, vui lòng xóa khỏi giỏ để tiếp tục.';
                 }
             }
         }
@@ -154,10 +172,7 @@ class CartService
 
     protected function resolveSize(Product $product, ?string $size): ProductSize
     {
-        $query = $product->sizes();
-        $row = $size
-            ? $query->where('code', $size)->first()
-            : $product->sizes()->orderBy('sort_order')->first();
+        $row = $size !== null ? $product->sizes->firstWhere('code', '===', $size) : $product->sizes->first();
 
         if (! $row) {
             throw new InvalidArgumentException('Sản phẩm chưa có kích cỡ hợp lệ.');
@@ -172,7 +187,7 @@ class CartService
             return $size->label;
         }
 
-        return $size->label . ' +' . number_format((int) $size->price, 0, ',', '.') . 'đ';
+        return $size->label.' +'.number_format((int) $size->price, 0, ',', '.').'đ';
     }
 
     /**

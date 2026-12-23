@@ -1,23 +1,33 @@
 <!DOCTYPE html>
-<html lang="vi" class="light">
+<html lang="vi">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     @php
-        $pageTitle = trim($__env->yieldContent('title', 'Trà sữa & Bánh tráng'));
-        $fullTitle = $pageTitle.' — '.config('app.name');
-        $metaDescription = trim($__env->yieldContent('meta_description', 'Trà sữa thơm béo, bánh tráng trộn và bánh tráng nướng. Đặt online, giao tận nơi hoặc nhận tại quán.'));
+        $shop = $settings->all();
+        $pageTitle = trim($__env->yieldContent('title', $shop['slogan'] ?: 'Đặt món online'));
+        $fullTitle = $pageTitle.' — '.$shop['name'];
+        $metaDescription = trim($__env->yieldContent('meta_description', $shop['name'].'. '.$shop['slogan']));
         $ogTitle = trim($__env->yieldContent('og_title', $fullTitle));
-        $ogImage = trim($__env->yieldContent('og_image', asset('images/og-default.png')));
+        $ogImage = trim($__env->yieldContent('og_image', asset('images/og-default.jpg')));
         if ($ogImage !== '' && ! str_starts_with($ogImage, 'http')) {
             $ogImage = url($ogImage);
+        }
+        $nav = [
+            ['menu', 'Thực đơn', request()->routeIs('menu', 'products.show')],
+            ['track.form', 'Tra cứu đơn', request()->routeIs('track.*')],
+        ];
+        if (auth()->check()) {
+            $nav[] = ['orders.index', 'Đơn của tôi', request()->routeIs('orders.*')];
         }
     @endphp
     <title>{{ $fullTitle }}</title>
     <meta name="description" content="{{ $metaDescription }}">
+    <meta name="theme-color" content="#24161f">
     <link rel="canonical" href="{{ url()->current() }}">
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <meta property="og:type" content="@yield('og_type', 'website')">
-    <meta property="og:site_name" content="{{ config('app.name') }}">
+    <meta property="og:site_name" content="{{ $shop['name'] }}">
     <meta property="og:locale" content="vi_VN">
     <meta property="og:url" content="{{ url()->current() }}">
     <meta property="og:title" content="{{ $ogTitle }}">
@@ -27,122 +37,92 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('head')
 </head>
-<body class="bg-background text-on-surface min-h-screen flex flex-col">
-    @php($navClass = 'text-on-surface-variant hover:text-primary transition-colors text-body-md')
-    @php($navActive = 'text-primary border-b-2 border-primary pb-1 font-bold text-body-md')
-    <header class="bg-surface sticky top-0 z-50 shadow-soft w-full">
-        <nav class="flex justify-between items-center h-20 px-md md:px-lg max-w-[1200px] mx-auto w-full">
-            <a href="{{ route('home') }}" class="flex items-center gap-base text-headline-md font-bold text-primary">
-                <span class="material-symbols-outlined" style="font-size:32px">local_cafe</span>
-                <span class="hidden sm:inline">{{ config('app.name') }}</span>
+<body class="flex min-h-screen flex-col">
+    <a href="#noi-dung" class="btn btn-ink sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50">Tới nội dung chính</a>
+    <header class="sticky top-0 z-40 border-b-[1.5px] border-ink bg-paper">
+        <div class="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 lg:px-8">
+            <a href="{{ route('home') }}" class="flex h-11 min-w-0 items-center gap-2 font-display text-xl font-extrabold tracking-tight">
+                <x-icon name="dots" class="size-6 shrink-0 fill-ink" />
+                <span class="truncate">{{ $shop['name'] }}</span>
             </a>
-            <div class="hidden md:flex items-center gap-lg">
-                <a href="{{ route('home') }}" class="{{ request()->routeIs('home') ? $navActive : $navClass }}">Trang chủ</a>
-                <a href="{{ route('menu') }}" class="{{ request()->routeIs('menu') || request()->routeIs('products.show') ? $navActive : $navClass }}">Thực đơn</a>
-                <a href="{{ route('track.form') }}" class="{{ request()->routeIs('track.*') ? $navActive : $navClass }}">Tra cứu đơn</a>
-                @auth
-                    <a href="{{ route('orders.index') }}" class="{{ request()->routeIs('orders.*') ? $navActive : $navClass }}">Đơn hàng</a>
-                @endauth
-            </div>
-            <div class="flex items-center gap-xs sm:gap-sm">
-                <a href="{{ route('cart.index') }}" aria-label="Giỏ hàng" class="relative p-2 text-primary hover:bg-primary-container/30 rounded-full transition-all active:scale-95">
-                    <span class="material-symbols-outlined">shopping_cart</span>
-                    @if($cartCount > 0)
-                        <span class="absolute -top-1 -right-1 min-w-5 h-5 px-1 bg-primary text-on-primary text-[11px] font-bold rounded-full flex items-center justify-center ring-2 ring-surface">{{ $cartCount }}</span>
-                    @endif
-                </a>
-                <button type="button" id="nav-toggle" class="md:hidden p-2 text-primary rounded-full hover:bg-primary-container/30" aria-expanded="false" aria-controls="mobile-nav" aria-label="Mở menu">
-                    <span class="material-symbols-outlined">menu</span>
-                </button>
-                @auth
-                    <div class="relative group hidden md:block">
-                        <button class="flex items-center gap-xs p-2 text-primary hover:bg-primary-container/30 rounded-full transition-all">
-                            <span class="material-symbols-outlined">account_circle</span>
-                            <span class="hidden sm:inline text-label-md font-semibold max-w-[120px] truncate">{{ auth()->user()->name }}</span>
-                        </button>
-                        <div class="absolute right-0 mt-2 w-52 bg-surface-container-lowest rounded-xl shadow-soft border border-outline-variant/30 py-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50">
-                            @if(auth()->user()->canOperate())
-                                <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-sm px-md py-sm text-body-md hover:bg-surface-container">
-                                    <span class="material-symbols-outlined text-[20px]">dashboard</span> Khu quản trị</a>
-                                <div class="h-px bg-outline-variant/30 my-1"></div>
-                            @endif
-                            <a href="{{ route('orders.index') }}" class="flex items-center gap-sm px-md py-sm text-body-md hover:bg-surface-container">
-                                <span class="material-symbols-outlined text-[20px]">receipt_long</span> Đơn hàng của tôi</a>
-                            <form action="{{ route('logout') }}" method="POST">
-                                @csrf
-                                <button type="submit" class="w-full flex items-center gap-sm px-md py-sm text-body-md text-error hover:bg-error-container/40 text-left">
-                                    <span class="material-symbols-outlined text-[20px]">logout</span> Đăng xuất</button>
-                            </form>
-                        </div>
+            <p class="ml-2 hidden items-center gap-2 text-sm lg:flex">
+                <span class="size-2.5 rounded-full {{ $settings->isOpen() ? 'bg-matcha ring-1 ring-ink' : 'bg-sate' }}" aria-hidden="true"></span>
+                {{ $settings->statusText() }}
+            </p>
+            <nav class="ml-auto hidden items-center gap-1 md:flex" aria-label="Chính">
+                @foreach($nav as [$route, $label, $active])
+                    <a href="{{ route($route) }}" @if($active) aria-current="page" @endif
+                       class="flex h-11 items-center rounded-lg px-3 font-semibold hover:bg-mist {{ $active ? 'underline decoration-sate decoration-[3px] underline-offset-8' : '' }}">{{ $label }}</a>
+                @endforeach
+            </nav>
+            <a href="{{ route('cart.index') }}" class="btn btn-ink ml-auto px-3.5 md:ml-2" aria-label="Giỏ hàng">
+                <x-icon name="cart" />
+                <span class="hidden sm:inline">Giỏ hàng</span>
+                <span data-cart-count class="money min-w-6 rounded bg-yolk px-1.5 text-center text-sm font-bold leading-6 text-ink" @if($cartCount === 0) hidden @endif>{{ $cartCount }}</span>
+            </a>
+            <details class="relative" data-menu>
+                <summary class="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-mist {{ auth()->check() ? '' : 'md:hidden' }}" aria-label="Mở menu">
+                    <x-icon name="menu" class="size-6 {{ auth()->check() ? 'md:hidden' : '' }}" />
+                    @auth<x-icon name="user" class="hidden size-6 md:block" />@endauth
+                </summary>
+                <div class="absolute right-0 top-13 w-64 rounded-lg border-[1.5px] border-ink bg-paper p-2">
+                    <div class="md:hidden">
+                        @foreach($nav as [$route, $label, $active])
+                            <a href="{{ route($route) }}" class="flex min-h-11 items-center rounded px-3 font-semibold hover:bg-mist">{{ $label }}</a>
+                        @endforeach
+                        <hr class="my-2 border-line">
                     </div>
-                @else
-                    <a href="{{ route('login') }}" class="hidden md:inline px-md py-sm text-label-md font-semibold text-primary hover:underline">Đăng nhập</a>
-                    <a href="{{ route('register') }}" class="hidden md:inline px-md py-sm rounded-full bg-primary-container text-on-primary-container text-label-md font-bold hover:opacity-90 active:scale-95 transition-all">Đăng ký</a>
-                @endauth
-            </div>
-        </nav>
-        <div id="mobile-nav" class="hidden md:hidden border-t border-outline-variant/30 px-md pb-md bg-surface">
-            <div class="flex flex-col py-sm">
-                <a href="{{ route('home') }}" class="py-sm text-body-md {{ request()->routeIs('home') ? 'text-primary font-bold' : 'text-on-surface' }}">Trang chủ</a>
-                <a href="{{ route('menu') }}" class="py-sm text-body-md {{ request()->routeIs('menu') || request()->routeIs('products.show') ? 'text-primary font-bold' : 'text-on-surface' }}">Thực đơn</a>
-                <a href="{{ route('track.form') }}" class="py-sm text-body-md {{ request()->routeIs('track.*') ? 'text-primary font-bold' : 'text-on-surface' }}">Tra cứu đơn</a>
-                <a href="{{ route('cart.index') }}" class="py-sm text-body-md">Giỏ hàng @if($cartCount > 0)({{ $cartCount }})@endif</a>
-                @auth
-                    <a href="{{ route('orders.index') }}" class="py-sm text-body-md">Đơn hàng của tôi</a>
-                    @if(auth()->user()->canOperate())
-                        <a href="{{ route('admin.dashboard') }}" class="py-sm text-body-md">Khu quản trị</a>
-                    @endif
-                    <form action="{{ route('logout') }}" method="POST">
-                        @csrf
-                        <button type="submit" class="py-sm text-body-md text-error">Đăng xuất</button>
-                    </form>
-                @else
-                    <a href="{{ route('login') }}" class="py-sm text-body-md">Đăng nhập</a>
-                    <a href="{{ route('register') }}" class="py-sm text-body-md text-primary font-bold">Đăng ký</a>
-                @endauth
-            </div>
+                    @auth
+                        <p class="truncate px-3 py-2 text-sm text-ink-soft">{{ auth()->user()->name }}</p>
+                        @if(auth()->user()->canOperate())
+                            <a href="{{ route('admin.dashboard') }}" class="flex min-h-11 items-center rounded px-3 font-semibold hover:bg-mist">Trang quản trị</a>
+                        @endif
+                        <a href="{{ route('profile.edit') }}" class="flex min-h-11 items-center rounded px-3 font-semibold hover:bg-mist">Tài khoản</a>
+                        <form action="{{ route('logout') }}" method="POST">
+                            @csrf
+                            <button class="flex min-h-11 w-full items-center rounded px-3 text-left font-semibold hover:bg-mist">Đăng xuất</button>
+                        </form>
+                    @else
+                        <a href="{{ route('login') }}" class="flex min-h-11 items-center rounded px-3 font-semibold hover:bg-mist">Đăng nhập</a>
+                        <a href="{{ route('register') }}" class="flex min-h-11 items-center rounded px-3 font-semibold hover:bg-mist">Tạo tài khoản</a>
+                    @endauth
+                </div>
+            </details>
+            @guest
+                <a href="{{ route('login') }}" class="hidden h-11 items-center rounded-lg px-3 font-semibold hover:bg-mist md:flex">Đăng nhập</a>
+            @endguest
         </div>
     </header>
 
-    <main class="flex-grow w-full">
-        <div class="max-w-[1200px] mx-auto px-md md:px-lg">
-            @include('partials.flash')
-        </div>
+    @if(! $settings->isOpen())
+        <p class="bg-yolk px-4 py-2.5 text-center font-medium">{{ $settings->closedMessage() }} Bạn vẫn xem món và chọn sẵn vào giỏ được.</p>
+    @endif
+
+    <main id="noi-dung" class="w-full grow">
+        @include('partials.flash')
         @yield('content')
     </main>
 
-    <footer class="bg-surface-container mt-lg border-t border-outline-variant/20">
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-md px-md md:px-lg py-xl max-w-[1200px] mx-auto">
-            <div class="flex flex-col gap-sm">
-                <span class="text-headline-sm font-bold text-primary flex items-center gap-xs">
-                    <span class="material-symbols-outlined">local_cafe</span> {{ config('app.name') }}</span>
-                <p class="text-on-surface-variant text-label-md max-w-[220px]">Trà sữa thơm béo, bánh tráng trộn & bánh tráng nướng chuẩn vị — đặt online, giao tận nơi.</p>
+    <footer class="on-ink bg-ink text-white">
+        <div class="mx-auto grid max-w-7xl gap-10 px-4 py-12 md:grid-cols-[1.4fr_1fr_1fr] lg:px-8">
+            <div>
+                <p class="font-display text-3xl font-extrabold tracking-tight">{{ $shop['name'] }}</p>
+                @if($shop['slogan'])<p class="mt-2 max-w-sm text-white/80">{{ $shop['slogan'] }}</p>@endif
             </div>
-            <div class="flex flex-col gap-sm">
-                <h4 class="text-label-md text-on-surface font-bold uppercase tracking-wider">Khám phá</h4>
-                <a href="{{ route('menu') }}" class="text-on-surface-variant hover:text-primary transition-colors text-label-md">Thực đơn</a>
-                <a href="{{ route('cart.index') }}" class="text-on-surface-variant hover:text-primary transition-colors text-label-md">Giỏ hàng</a>
-                <a href="{{ route('track.form') }}" class="text-on-surface-variant hover:text-primary transition-colors text-label-md">Tra cứu đơn</a>
+            <div class="space-y-3">
+                @if($shop['address'])<p class="flex gap-3"><x-icon name="pin" class="mt-0.5 size-5 shrink-0 text-taro" />{{ $shop['address'] }}</p>@endif
+                @if($shop['phone'])<p class="flex gap-3"><x-icon name="phone" class="mt-0.5 size-5 shrink-0 text-taro" /><a class="-my-2.5 inline-flex min-h-11 items-center hover:underline" href="tel:{{ $shop['phone'] }}">{{ $shop['phone'] }}</a></p>@endif
+                <p class="flex gap-3"><x-icon name="clock" class="mt-0.5 size-5 shrink-0 text-taro" />Mở cửa {{ $shop['opens_at'] }} – {{ $shop['closes_at'] }} mỗi ngày</p>
             </div>
-            <div class="flex flex-col gap-sm">
-                <h4 class="text-label-md text-on-surface font-bold uppercase tracking-wider">Liên hệ</h4>
-                <p class="text-on-surface-variant text-label-md flex items-center gap-xs"><span class="material-symbols-outlined text-[18px]">call</span> 0900 000 000</p>
-                <p class="text-on-surface-variant text-label-md flex items-center gap-xs"><span class="material-symbols-outlined text-[18px]">location_on</span> 123 Đường ABC, Q.1, TP.HCM</p>
-            </div>
-            <div class="flex flex-col gap-sm">
-                <h4 class="text-label-md text-on-surface font-bold uppercase tracking-wider">Theo dõi</h4>
-                <div class="flex gap-md text-primary">
-                    <span class="material-symbols-outlined cursor-pointer hover:scale-110 transition-transform">photo_camera</span>
-                    <span class="material-symbols-outlined cursor-pointer hover:scale-110 transition-transform">public</span>
-                    <span class="material-symbols-outlined cursor-pointer hover:scale-110 transition-transform">alternate_email</span>
-                </div>
-            </div>
-        </div>
-        <div class="max-w-[1200px] mx-auto px-md md:px-lg pb-lg border-t border-outline-variant/20 pt-md">
-            <p class="text-center text-on-surface-variant text-label-md">© {{ date('Y') }} {{ config('app.name') }}. Demo Laravel · Thiết kế theo phong cách Boba Bliss.</p>
+            <ul class="font-medium">
+                <li><a class="inline-flex min-h-11 items-center hover:underline" href="{{ route('menu') }}">Thực đơn</a></li>
+                <li><a class="inline-flex min-h-11 items-center hover:underline" href="{{ route('track.form') }}">Tra cứu đơn</a></li>
+                @if($shop['facebook'])<li><a class="inline-flex min-h-11 items-center hover:underline" href="{{ $shop['facebook'] }}" rel="noopener" target="_blank">Facebook</a></li>@endif
+                @if($shop['zalo'])<li><a class="inline-flex min-h-11 items-center hover:underline" href="{{ $shop['zalo'] }}" rel="noopener" target="_blank">Zalo</a></li>@endif
+            </ul>
         </div>
     </footer>
-
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
     @stack('scripts')
 </body>
 </html>

@@ -1,3 +1,5 @@
+> Tài liệu lịch sử, không còn đúng với bản hiện tại. Xem [README.md](README.md).
+
 # TRIỂN KHAI — Các bước để hoàn thiện & chạy website Trà Sữa
 
 > Stack: **Laravel 12 (PHP 8.2) + MySQL (XAMPP) + Blade**. Storefront dùng **Tailwind CDN**, admin dùng **Bootstrap CDN** → **không cần `npm`/vite build**.

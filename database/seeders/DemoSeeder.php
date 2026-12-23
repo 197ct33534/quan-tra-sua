@@ -1,0 +1,266 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Category;
+use App\Models\Coupon;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Product;
+use App\Models\Topping;
+use App\Models\User;
+use App\Services\PricingService;
+use App\Services\ShopSettings;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Random\Engine\Mt19937;
+use Random\Randomizer;
+use RuntimeException;
+
+class DemoSeeder extends Seeder
+{
+    public function run(): void
+    {
+        if (app()->environment('production')) {
+            throw new RuntimeException('Không được tạo dữ liệu demo trên production.');
+        }
+        DB::transaction(function () {
+            app(ShopSettings::class)->save([
+                'name' => 'Tiệm Nắng', 'slogan' => 'Trà sữa và bánh tráng', 'phone' => '0900000000',
+                'address' => '18 Đường Nắng Mai, TP.HCM', 'mode' => 'always', 'opens_at' => '08:00', 'closes_at' => '22:00',
+                'bank_id' => '', 'account_no' => '', 'account_name' => '', 'shipping_fee' => 15000, 'free_shipping_from' => 150000,
+            ]);
+            $this->catalog();
+            $this->orders();
+        });
+    }
+
+    private function copyImage(string $slug): ?string
+    {
+        $source = database_path("seeders/images/$slug.webp");
+        if (! is_file($source)) {
+            return null;
+        }
+        $path = "demo/$slug.webp";
+        if (! Storage::disk('public')->put($path, file_get_contents($source))) {
+            throw new RuntimeException("Không thể lưu ảnh $slug.");
+        }
+
+        return $path;
+    }
+
+    private function catalog(): void
+    {
+        $this->copyImage('hero');
+        // --- Topping ---
+        $toppings = [
+            ['name' => 'Trân châu đen', 'price' => 5000],
+            ['name' => 'Trân châu trắng', 'price' => 5000],
+            ['name' => 'Thạch phô mai', 'price' => 7000],
+            ['name' => 'Pudding trứng', 'price' => 8000],
+            ['name' => 'Kem cheese', 'price' => 10000],
+            ['name' => 'Thạch dừa', 'price' => 5000],
+            ['name' => 'Thạch cà phê', 'price' => 6000],
+            ['name' => 'Hạt sen', 'price' => 8000],
+        ];
+        foreach ($toppings as $t) {
+            Topping::updateOrCreate(['name' => $t['name']], $t + ['is_active' => true]);
+        }
+
+        // --- Danh mục + sản phẩm ---
+        $data = [
+            [
+                'name' => 'Trà sữa',
+                'description' => 'Trà sữa thơm béo, nhiều topping hấp dẫn',
+                'has_options' => true,
+                'products' => [
+                    ['Trà sữa truyền thống', 25000, 'Vị trà sữa nguyên bản đậm đà.'],
+                    ['Trà sữa trân châu đường đen', 32000, 'Trà sữa cùng trân châu đường đen dẻo thơm.'],
+                    ['Trà sữa matcha', 35000, 'Matcha Nhật Bản hòa quyện sữa tươi.'],
+                    ['Trà sữa khoai môn', 33000, 'Khoai môn bùi béo, màu tím đẹp mắt.'],
+                    ['Hồng trà sữa', 28000, 'Hồng trà đậm vị kết hợp sữa.'],
+                    ['Trà sữa ô long nướng', 34000, 'Trà ô long rang thơm cùng sữa.'],
+                ],
+            ],
+            [
+                'name' => 'Trà trái cây', 'description' => 'Trà pha cùng trái cây.', 'has_options' => true,
+                'products' => [
+                    ['Trà đào cam sả', 32000, 'Trà đào, cam và sả.'],
+                    ['Trà vải hoa hồng', 35000, 'Vải ngọt và hương hoa hồng.'],
+                    ['Trà chanh dây', 29000, 'Trà chua nhẹ vị chanh dây.'],
+                    ['Trà dâu tằm', 32000, 'Trà với dâu tằm ngâm.'],
+                ],
+            ],
+            [
+                'name' => 'Bánh tráng trộn',
+                'description' => 'Bánh tráng trộn chua cay đậm đà vị Sài Gòn',
+                'has_options' => false,
+                'products' => [
+                    ['Bánh tráng trộn đặc biệt', 25000, 'Đầy đủ topping: khô bò, trứng cút, xoài, rau răm.'],
+                    ['Bánh tráng trộn sa tế', 20000, 'Cay nồng vị sa tế thơm lừng.'],
+                    ['Bánh tráng trộn bơ', 22000, 'Béo ngậy vị bơ hành phi.'],
+                    ['Bánh tráng trộn muối tôm', 18000, 'Đậm đà vị muối tôm Tây Ninh.'],
+                ],
+            ],
+            [
+                'name' => 'Bánh tráng nướng',
+                'description' => 'Bánh tráng nướng giòn rụm kiểu Đà Lạt',
+                'has_options' => false,
+                'products' => [
+                    ['Bánh tráng nướng thập cẩm', 30000, 'Trứng, xúc xích, phô mai, hành, pa-tê.'],
+                    ['Bánh tráng nướng trứng', 20000, 'Giòn rụm với trứng và hành lá.'],
+                    ['Bánh tráng nướng phô mai', 28000, 'Phô mai kéo sợi béo ngậy.'],
+                    ['Bánh tráng nướng bò khô', 32000, 'Thêm khô bò đậm đà.'],
+                ],
+            ],
+        ];
+
+        foreach ($data as $i => $cat) {
+            $category = Category::updateOrCreate(
+                ['slug' => Str::slug($cat['name'])],
+                [
+                    'name' => $cat['name'],
+                    'description' => $cat['description'],
+                    'tone' => ['taro', 'matcha', 'ember', 'yolk'][$i],
+                    'sort_order' => $i,
+                    'is_active' => true,
+                ]
+            );
+
+            foreach ($cat['products'] as $j => $p) {
+                Product::updateOrCreate(
+                    ['slug' => Str::slug($p[0])],
+                    [
+                        'category_id' => $category->id,
+                        'name' => $p[0],
+                        'price' => $p[1],
+                        'is_featured' => $j === 0,
+                        'image' => $this->copyImage(Str::slug($p[0])),
+                        'description' => $p[2],
+                        'is_available' => true,
+                        'has_options' => $cat['has_options'],
+                        'sort_order' => $j,
+                    ]
+                );
+            }
+        }
+
+    }
+
+    private function orders(): void
+    {
+        $random = new Randomizer(new Mt19937(23122026));
+        $now = now()->startOfSecond();
+        $names = ['An', 'Minh', 'Trang', 'Quân', 'Hương', 'Ngọc', 'Phúc', 'Lan', 'Khánh', 'Đạt', 'Linh', 'Hà', 'Tâm', 'Tú', 'Khoa', 'Vy', 'My', 'Thảo', 'Mai', 'Phong', 'Long', 'Bảo', 'Như', 'Nam'];
+        $password = bcrypt('password');
+        foreach (['admin' => 'Quản trị viên', 'staff' => 'Nhân viên'] as $role => $name) {
+            $operators[$role] = User::create(compact('role', 'name', 'password') + ['email' => $role.'@trasua.test', 'phone' => $role === 'admin' ? '0900000001' : '0900000003']);
+        }
+        foreach ($names as $i => $name) {
+            $customers[] = User::create([
+                'name' => $name, 'email' => ($i ? 'khach'.($i + 1) : 'khach').'@trasua.test', 'role' => 'customer',
+                'password' => $password, 'phone' => sprintf('0900000%03d', $i ? $i + 3 : 2), 'address' => ($i + 1).' Đường Hoa Nắng',
+            ]);
+        }
+        foreach ([
+            ['NANG10', 'percent', 10, 0, 'Giảm 10%'],
+            ['VUIVE', 'fixed', 15000, 80000, 'Bớt 15.000đ'],
+            ['HENBAN', 'percent', 15, 120000, 'Ưu đãi nhóm'],
+            ['HETHAN', 'fixed', 5000, 0, 'Đã kết thúc'],
+            ['HETLUOT', 'fixed', 5000, 0, 'Ưu đãi mở bán'],
+        ] as [$code,$type,$value,$minimum,$description]) {
+            $coupons[] = Coupon::create(compact('code', 'type', 'value', 'description') + [
+                'starts_at' => $now->copy()->subDays(61), 'expires_at' => $code === 'HETHAN' ? $now->copy()->subDay() : $now->copy()->addMonth(),
+                'min_order_value' => $minimum, 'usage_limit' => $code === 'HETLUOT' ? 1 : null, 'is_active' => true,
+            ]);
+        }
+        $products = Product::with('sizes')->orderBy('id')->get();
+        $toppings = Topping::active()->orderBy('id')->get();
+        $pricing = app(PricingService::class);
+        $hours = [8, 9, 10, 11, 11, 12, 12, 12, 13, 13, 14, 15, 16, 17, 17, 18, 18, 19, 19, 20, 20, 21];
+        $days = [];
+        for ($d = 59; $d >= 1; $d--) {
+            $date = $now->copy()->subDays($d);
+            for ($j = 0; $j < ($date->isWeekend() ? 14 : 8); $j++) {
+                $days[] = $date;
+            }
+        }
+        $flow = ['pending', 'confirmed', 'preparing', 'delivering', 'completed'];
+        // Phút chờ trước mỗi bước: xác nhận, bắt đầu pha, giao / sẵn sàng, hoàn thành.
+        $waits = [[1, 4], [3, 9], [5, 20], [5, 20]];
+        $todayHours = array_values(array_filter($hours, fn ($hour) => $now->hour > $hour));
+        $todayCount = intdiv(18 * count($todayHours), count($hours));
+        for ($n = 0; $n < 600; $n++) {
+            $active = $n >= 592;
+            $cancelled = $n < 580 && $n % 20 === 10;
+            $status = $active ? $flow[intdiv($n - 592, 2)] : ($cancelled ? 'cancelled' : 'completed');
+            $delivery = $active ? $n % 2 === 0 : $random->getInt(0, 9) < 6;
+            $fulfillment = $delivery ? 'delivery' : 'takeaway';
+            $payment_method = $n === 592 || $n % 3 === 0 ? 'vietqr' : 'cod';
+            $customer = $customers[$n % 6 === 0 ? 0 : $random->getInt(0, 23)];
+            $steps = $cancelled ? ['pending', 'cancelled'] : array_slice($flow, 0, array_search($status, $flow, true) + 1);
+            $elapsed = [0];
+            for ($step = 1; $step < count($steps); $step++) {
+                $elapsed[$step] = $elapsed[$step - 1] + $random->getInt(...$waits[$step - 1]);
+            }
+            if ($active) {
+                $at = $now->copy()->subMinutes(end($elapsed) + $random->getInt(1, 6))->max($now->copy()->startOfDay());
+            } elseif ($n >= 592 - $todayCount) {
+                $at = $now->copy()->setTime($todayHours[$random->getInt(0, count($todayHours) - 1)], $random->getInt(0, 59));
+                $at = $at->min($now->copy()->subMinutes(end($elapsed)));
+            } else {
+                $at = $days[$n < 580 ? intdiv($n * count($days), 580) : $random->getInt(0, count($days) - 1)]->copy()
+                    ->setTime($hours[$random->getInt(0, count($hours) - 1)], $random->getInt(0, 59));
+            }
+            $items = [];
+            $subtotal = 0;
+            $lines = $random->getInt(1, 3);
+            for ($line = 0; $line < $lines; $line++) {
+                $product = $products[$line === 0 && $n % 4 === 0 ? 1 : $random->getInt(0, 17)];
+                $size = $product->has_options ? $product->sizes[$random->getInt(0, 2)] : null;
+                $extras = $size && $random->getInt(0, 1) ? [$toppings[$random->getInt(0, 7)]->only('id', 'name', 'price')] : [];
+                $fee = ($size?->price ?? 0) + array_sum(array_column($extras, 'price'));
+                $price = $product->price + $fee;
+                $quantity = $random->getInt(1, 2);
+                $subtotal += $price * $quantity;
+                $items[] = [
+                    'product_id' => $product->id, 'product_name' => $product->name, 'quantity' => $quantity,
+                    'size' => $size?->code, 'sugar' => $size ? OrderItem::SUGAR_LEVELS[$random->getInt(0, 4)] : null,
+                    'ice' => $size ? OrderItem::ICE_LEVELS[$random->getInt(0, 3)] : null,
+                    'spice' => $size ? null : array_keys(OrderItem::SPICE_LEVELS)[$random->getInt(0, 3)],
+                    'unit_price' => $price, 'options_fee' => $fee, 'toppings' => json_encode($extras, JSON_THROW_ON_ERROR),
+                    'line_total' => $price * $quantity, 'created_at' => $at, 'updated_at' => $at,
+                ];
+            }
+            $coupon = $n === 0 ? $coupons[4] : ($n % 4 === 1 ? $coupons[$n % 3] : null);
+            $discount = $coupon?->discountFor($subtotal) ?? 0;
+            $shipping_fee = $pricing->shippingFee($fulfillment, $subtotal);
+            $last = $at->copy()->addMinutes(end($elapsed))->min($now);
+            $reason = $cancelled ? ['Khách đổi ý', 'Khách đặt trùng', 'Sai địa chỉ'][intdiv($n, 20) % 3] : null;
+            $order = new Order(compact('subtotal', 'discount', 'shipping_fee', 'fulfillment', 'payment_method', 'status') + [
+                'order_code' => 'ORD-'.$at->format('Ymd').'-'.sprintf('%04d', $n + 1),
+                'user_id' => $customer->id, 'customer_name' => $customer->name, 'phone' => $customer->phone,
+                'address' => $delivery ? $customer->address : null, 'coupon_code' => $discount ? $coupon->code : null,
+                'total' => $subtotal - $discount + $shipping_fee, 'cancel_reason' => $reason,
+                'completed_at' => $status === 'completed' ? $last : null,
+                'paid_at' => $status === 'completed' || ($active && $payment_method === 'vietqr' && $status !== 'pending') ? $last : null,
+            ]);
+            $order->created_at = $at;
+            $order->updated_at = $last;
+            $order->save();
+            foreach ($items as $index => $item) {
+                $items[$index]['order_id'] = $order->id;
+            }
+            DB::table('order_items')->insert($items);
+            $logs = [];
+            foreach ($steps as $i => $step) {
+                $logs[] = ['order_id' => $order->id, 'from_status' => $steps[$i - 1] ?? null, 'to_status' => $step,
+                    'user_id' => $i ? $operators['staff']->id : $customer->id, 'note' => $step === 'cancelled' ? $reason : null,
+                    'created_at' => $at->copy()->addMinutes($elapsed[$i])->min($now)];
+            }
+            DB::table('order_status_logs')->insert($logs);
+        }
+    }
+}

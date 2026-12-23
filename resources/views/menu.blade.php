@@ -1,50 +1,45 @@
 @extends('layouts.app')
 
-@section('title', $activeCategory->name ?? 'Thực đơn')
+@section('title', $activeCategory ? $activeCategory->name : 'Thực đơn')
 
 @section('content')
-<div class="max-w-[1200px] mx-auto px-md md:px-lg py-lg">
-    <div class="mb-lg">
-        <h1 class="text-headline-xl text-on-surface">{{ $activeCategory->name ?? 'Khám phá thực đơn' }}</h1>
-        <p class="text-body-md text-on-surface-variant mt-xs">
-            @if(request('q')) Kết quả cho "{{ request('q') }}" @else Chọn món yêu thích của bạn từ danh sách tuyển chọn. @endif
-        </p>
-    </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-lg items-start">
-        {{-- Sidebar categories --}}
-        <aside class="lg:col-span-3">
-            <div class="bg-surface-container-lowest rounded-xl p-sm shadow-soft lg:sticky lg:top-28">
-                <h3 class="text-label-md text-on-surface-variant uppercase tracking-wider px-md pt-sm pb-xs">Danh mục</h3>
-                <div class="flex lg:flex-col gap-xs overflow-x-auto hide-scrollbar snap-x snap-mandatory touch-pan-x">
-                    <a href="{{ route('menu') }}"
-                       class="flex-none snap-start lg:flex-auto px-md py-sm rounded-full lg:rounded-lg text-body-md transition-all whitespace-nowrap {{ !$activeCategory ? 'bg-primary-container text-on-primary-container font-bold' : 'text-on-surface-variant hover:bg-surface-container' }}">
-                        Tất cả món</a>
-                    @foreach($categories as $cat)
-                        <a href="{{ route('menu', ['category' => $cat->slug]) }}"
-                           class="flex-none snap-start lg:flex-auto px-md py-sm rounded-full lg:rounded-lg text-body-md transition-all whitespace-nowrap {{ $activeCategory && $activeCategory->id === $cat->id ? 'bg-primary-container text-on-primary-container font-bold' : 'text-on-surface-variant hover:bg-surface-container' }}">
-                            {{ $cat->name }}</a>
-                    @endforeach
-                </div>
-            </div>
-        </aside>
-
-        {{-- Products grid --}}
-        <div class="lg:col-span-9">
-            @if($products->isEmpty())
-                <div class="bg-surface-container-low rounded-xl p-xl text-center text-on-surface-variant">
-                    <span class="material-symbols-outlined mb-sm" style="font-size:48px">search_off</span>
-                    <p class="text-body-lg">Không tìm thấy sản phẩm nào.</p>
-                </div>
-            @else
-                <div class="grid grid-cols-2 md:grid-cols-3 gap-md">
-                    @foreach($products as $product)
-                        @include('partials.product-card', ['product' => $product])
-                    @endforeach
-                </div>
-                <div class="mt-lg">{{ $products->links() }}</div>
-            @endif
-        </div>
+<div class="mx-auto max-w-7xl px-4 pb-6 pt-8 lg:px-8 lg:pt-12">
+    <h1 class="text-4xl lg:text-6xl">{{ $activeCategory ? $activeCategory->name : 'Thực đơn' }}</h1>
+</div>
+<div class="sticky top-16 z-30 border-y-[1.5px] border-ink bg-paper">
+    <div class="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-2 md:flex-row md:items-center lg:px-8">
+        <nav class="-mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:px-0" aria-label="Danh mục">
+            <a href="{{ route('menu', array_filter(['q' => request('q')])) }}" @if(! $activeCategory) aria-current="page" @endif class="flex h-11 shrink-0 items-center rounded-lg px-3.5 font-semibold {{ $activeCategory ? 'hover:bg-mist' : 'bg-ink text-white' }}">Tất cả</a>
+            @foreach($categories as $category)
+                @php($on = $activeCategory?->is($category))
+                <a href="{{ route('menu', array_filter(['category' => $category->slug, 'q' => request('q')])) }}" @if($on) aria-current="page" @endif class="flex h-11 shrink-0 items-center rounded-lg px-3.5 font-semibold {{ $on ? 'bg-ink text-white' : 'hover:bg-mist' }}">{{ $category->name }}</a>
+            @endforeach
+        </nav>
+        <form action="{{ route('menu') }}" method="GET" role="search" class="flex gap-2 md:ml-auto">
+            @if($activeCategory)<input type="hidden" name="category" value="{{ $activeCategory->slug }}">@endif
+            <label class="sr-only" for="q">Tìm món</label>
+            <input type="search" name="q" id="q" value="{{ request('q') }}" placeholder="Tìm món, ví dụ: tra sua" class="field md:w-60">
+            <button class="btn btn-line" aria-label="Tìm"><x-icon name="search" /></button>
+        </form>
     </div>
 </div>
+
+@forelse($groups as $group)
+    @php($category = $group->first()->category)
+    <section class="tone-{{ $category->tone }} bg-tone border-b-[1.5px] border-ink">
+        <div class="mx-auto max-w-7xl px-4 py-8 lg:px-8 lg:py-12">
+            @if(! $activeCategory)<h2 class="text-3xl lg:text-4xl">{{ $category->name }}</h2>@endif
+            <div class="-mx-3 mt-2 grid grid-cols-2 gap-y-4 md:grid-cols-3 lg:grid-cols-4">
+                @foreach($group as $product)
+                    @include('partials.product-card', ['tone' => $category->tone, 'badge' => in_array($product->id, $bestIds) ? 'Bán chạy' : null])
+                @endforeach
+            </div>
+        </div>
+    </section>
+@empty
+    <div class="mx-auto max-w-7xl px-4 py-20 text-center">
+        <p class="text-xl font-semibold">Không có món nào khớp{{ request('q') ? ' với “'.request('q').'”' : '' }}.</p>
+        <a href="{{ route('menu') }}" class="btn btn-line mt-5">Xem cả thực đơn</a>
+    </div>
+@endforelse
 @endsection

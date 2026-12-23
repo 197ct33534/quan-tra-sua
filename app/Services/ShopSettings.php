@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Support\Facades\DB;
+
+class ShopSettings
+{
+    public function all(): array
+    {
+        $attributes = request()->attributes;
+        if (! $attributes->has('shop_settings')) {
+            $attributes->set('shop_settings', DB::table('settings')->pluck('value', 'key')->all());
+        }
+
+        return $attributes->get('shop_settings') + [
+            'name' => config('app.name'), 'slogan' => 'Đặt món online, giao tận nơi hoặc nhận tại quán.',
+            'phone' => '', 'address' => '', 'opens_at' => '08:00', 'closes_at' => '22:00', 'mode' => 'always',
+            'shipping_fee' => PricingService::SHIPPING_FEE, 'free_shipping_from' => PricingService::FREE_SHIPPING_FROM,
+            'bank_id' => config('services.vietqr.bank_id'), 'account_no' => config('services.vietqr.account_no'),
+            'account_name' => config('services.vietqr.account_name'), 'facebook' => null, 'zalo' => null,
+        ];
+    }
+
+    public function save(array $values): void
+    {
+        $rows = [];
+        foreach ($values as $key => $value) {
+            $rows[] = compact('key', 'value');
+        }
+        DB::table('settings')->upsert($rows, ['key'], ['value']);
+        request()->attributes->remove('shop_settings');
+    }
+
+    public function isOpen(): bool
+    {
+        $shop = $this->all();
+        $start = $shop['opens_at'];
+        $end = $shop['closes_at'];
+        $time = now()->format('H:i');
+
+        return match ($shop['mode']) {
+            'always' => true,
+            'auto' => $start < $end ? ($time >= $start && $time < $end) : ($time >= $start || $time < $end),
+            default => false,
+        };
+    }
+
+    public function statusText(): string
+    {
+        $shop = $this->all();
+        if (! $this->isOpen()) {
+            return $shop['mode'] === 'paused' ? 'Tạm ngưng nhận đơn' : 'Đã đóng cửa, mở lại '.$shop['opens_at'];
+        }
+
+        return $shop['mode'] === 'always' ? 'Đang nhận đơn' : 'Đang mở cửa, đến '.$shop['closes_at'];
+    }
+
+    public function closedMessage(): string
+    {
+        $shop = $this->all();
+
+        return $shop['mode'] === 'paused'
+            ? 'Quán tạm ngưng nhận đơn. Giờ mở cửa thường lệ là '.$shop['opens_at'].'.'
+            : 'Quán đã đóng cửa, mở lại lúc '.$shop['opens_at'].'.';
+    }
+}

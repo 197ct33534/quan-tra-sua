@@ -15,7 +15,7 @@ class MenuController extends Controller
             ->orderBy('sort_order')
             ->get();
 
-        $query = Product::available()->with('category');
+        $query = Product::available()->with('sizes', 'category');
 
         $activeCategory = null;
         if ($request->filled('category')) {
@@ -26,11 +26,15 @@ class MenuController extends Controller
         }
 
         if ($request->filled('q')) {
-            $query->where('name', 'like', '%' . $request->q . '%');
+            $query->search($request->string('q')->toString());
         }
 
-        $products = $query->orderBy('sort_order')->paginate(12)->withQueryString();
+        $order = $categories->modelKeys();
+        $groups = $query->orderBy('sort_order')->orderBy('id')->get()->groupBy('category_id')
+            ->sortBy(fn ($items, $id) => array_search($id, $order, true));
 
-        return view('menu', compact('categories', 'products', 'activeCategory'));
+        $bestIds = Product::bestSellers()->modelKeys();
+
+        return view('menu', compact('categories', 'groups', 'activeCategory', 'bestIds'));
     }
 }
