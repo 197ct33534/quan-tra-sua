@@ -22,9 +22,10 @@ class DemoSeederTest extends TestCase
         Storage::fake('public');
         $this->travelTo(today()->setTime(0, 1));
         $this->seed(DemoSeeder::class);
-        $this->assertSame(4, Category::count());
+        $this->assertSame(7, Category::count());
         $products = Product::with('sizes')->get()->keyBy('id');
-        $this->assertCount(18, $products);
+        $this->assertCount(50, $products);
+        $this->assertSame([], $products->whereNull('image')->pluck('name')->all());
         $this->assertSame(8, Topping::count());
         $this->assertSame(24, User::where('role', 'customer')->count());
         $this->assertGreaterThan(5, User::whereEmail('khach@trasua.test')->firstOrFail()->orders()->count());

@@ -66,6 +66,10 @@ document.addEventListener('submit', async (event) => {
     }
 });
 
+// Thực đơn trên điện thoại: cuộn ngang tới nhóm đang chọn.
+const tab = document.querySelector('[data-tabs] [aria-current]');
+if (tab) document.fonts.ready.then(() => { tab.parentElement.scrollLeft = tab.offsetLeft - 16; });
+
 document.addEventListener('change', (event) => {
     if ('autosubmit' in event.target.dataset) event.target.form.requestSubmit();
 });

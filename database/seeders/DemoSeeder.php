@@ -72,7 +72,7 @@ class DemoSeeder extends Seeder
         // --- Danh mục + sản phẩm ---
         $data = [
             [
-                'name' => 'Trà sữa',
+                'name' => 'Trà sữa', 'tone' => 'taro',
                 'description' => 'Trà sữa thơm béo, nhiều topping hấp dẫn',
                 'has_options' => true,
                 'products' => [
@@ -82,19 +82,53 @@ class DemoSeeder extends Seeder
                     ['Trà sữa khoai môn', 33000, 'Khoai môn bùi béo, màu tím đẹp mắt.'],
                     ['Hồng trà sữa', 28000, 'Hồng trà đậm vị kết hợp sữa.'],
                     ['Trà sữa ô long nướng', 34000, 'Trà ô long rang thơm cùng sữa.'],
+                    ['Trà sữa lài', 20000, 'Trà lài thơm nhẹ, vị sữa thanh.'],
+                    ['Trà sữa Thái xanh', 20000, 'Trà Thái xanh thơm mùi lá, béo vừa.'],
+                    ['Trà sữa Thái đỏ', 20000, 'Trà Thái đỏ đậm màu, đậm vị.'],
+                    ['Trà sữa tiramisu', 36000, 'Trà sữa phủ kem tiramisu rắc cacao.'],
+                    ['Trà sữa bánh flan', 35000, 'Hai bánh flan mềm trong ly trà sữa.'],
                 ],
             ],
             [
-                'name' => 'Trà trái cây', 'description' => 'Trà pha cùng trái cây.', 'has_options' => true,
+                'name' => 'Sữa tươi và kem trứng', 'description' => 'Sữa tươi đường đen, cacao và kem trứng khè.', 'has_options' => true, 'tone' => 'yolk',
+                'products' => [
+                    ['Sữa tươi trân châu đường đen', 27000, 'Sữa tươi, trân châu nấu đường đen.'],
+                    ['Matcha đường đen', 32000, 'Matcha sữa với đường đen và trân châu.'],
+                    ['Khoai môn đường đen', 32000, 'Khoai môn béo bùi quyện đường đen.'],
+                    ['Chocolate đường đen', 32000, 'Chocolate sữa với trân châu đường đen.'],
+                    ['Cacao sữa kem trứng khè', 35000, 'Cacao sữa phủ kem trứng khè lửa.'],
+                    ['Matcha kem trứng khè', 35000, 'Matcha sữa phủ kem trứng khè lửa.'],
+                    ['Milo dầm trân châu', 25000, 'Milo dầm đá bào với trân châu đen.'],
+                    ['Sữa tươi sốt dâu', 30000, 'Sữa tươi với sốt dâu chua ngọt.'],
+                ],
+            ],
+            [
+                'name' => 'Trà trái cây', 'tone' => 'matcha', 'description' => 'Trà pha cùng trái cây.', 'has_options' => true,
                 'products' => [
                     ['Trà đào cam sả', 32000, 'Trà đào, cam và sả.'],
                     ['Trà vải hoa hồng', 35000, 'Vải ngọt và hương hoa hồng.'],
                     ['Trà chanh dây', 29000, 'Trà chua nhẹ vị chanh dây.'],
                     ['Trà dâu tằm', 32000, 'Trà với dâu tằm ngâm.'],
+                    ['Trà nhãn', 30000, 'Trà thanh với nhãn nguyên trái.'],
+                    ['Lục trà mãng cầu', 30000, 'Lục trà với mãng cầu chua dịu.'],
+                    ['Trà xoài kem cheese', 32000, 'Trà xoài phủ lớp kem cheese mặn nhẹ.'],
+                    ['Trà dưa lưới', 30000, 'Trà với dưa lưới thơm mát.'],
                 ],
             ],
             [
-                'name' => 'Bánh tráng trộn',
+                'name' => 'Cà phê và đá xay', 'description' => 'Cà phê pha phin và các món đá xay.', 'has_options' => true, 'tone' => 'taro',
+                'products' => [
+                    ['Cà phê sữa đá', 25000, 'Cà phê phin đậm với sữa đặc.'],
+                    ['Bạc xỉu đá', 25000, 'Nhiều sữa, thơm nhẹ cà phê.'],
+                    ['Cà phê caramel muối', 30000, 'Cà phê sữa với sốt caramel muối.'],
+                    ['Matcha đá xay', 45000, 'Matcha xay đá mịn, phủ kem tươi.'],
+                    ['Cookie đá xay', 45000, 'Bánh quy xay cùng sữa, phủ kem tươi.'],
+                    ['Chocolate đá xay', 45000, 'Chocolate xay đá, phủ kem và sốt.'],
+                    ['Cà phê đá xay', 45000, 'Cà phê xay đá mịn, phủ kem tươi.'],
+                ],
+            ],
+            [
+                'name' => 'Bánh tráng trộn', 'tone' => 'ember',
                 'description' => 'Bánh tráng trộn chua cay đậm đà vị Sài Gòn',
                 'has_options' => false,
                 'products' => [
@@ -102,10 +136,14 @@ class DemoSeeder extends Seeder
                     ['Bánh tráng trộn sa tế', 20000, 'Cay nồng vị sa tế thơm lừng.'],
                     ['Bánh tráng trộn bơ', 22000, 'Béo ngậy vị bơ hành phi.'],
                     ['Bánh tráng trộn muối tôm', 18000, 'Đậm đà vị muối tôm Tây Ninh.'],
+                    ['Bánh tráng trộn tóp mỡ', 35000, 'Thêm tóp mỡ chiên giòn.'],
+                    ['Bánh tráng trộn tá lả', 30000, 'Mỗi thứ một ít: trứng cút, khô bò, xoài, đậu phộng.'],
+                    ['Bánh tráng tỏi sa tế mỡ hành', 25000, 'Tỏi phi, sa tế và mỡ hành.'],
+                    ['Bánh tráng bò tỏi chua cay', 15000, 'Khô bò, tỏi, ớt và tắc.'],
                 ],
             ],
             [
-                'name' => 'Bánh tráng nướng',
+                'name' => 'Bánh tráng nướng', 'tone' => 'yolk',
                 'description' => 'Bánh tráng nướng giòn rụm kiểu Đà Lạt',
                 'has_options' => false,
                 'products' => [
@@ -113,6 +151,15 @@ class DemoSeeder extends Seeder
                     ['Bánh tráng nướng trứng', 20000, 'Giòn rụm với trứng và hành lá.'],
                     ['Bánh tráng nướng phô mai', 28000, 'Phô mai kéo sợi béo ngậy.'],
                     ['Bánh tráng nướng bò khô', 32000, 'Thêm khô bò đậm đà.'],
+                ],
+            ],
+            [
+                'name' => 'Ăn vặt', 'description' => 'Món ăn kèm cho cả nhóm.', 'has_options' => false, 'tone' => 'matcha',
+                'products' => [
+                    ['Bánh tráng cuốn tôm', 12000, 'Bánh tráng dẻo cuốn tôm và rau thơm.'],
+                    ['Hot dog phô mai kéo sợi', 18000, 'Vỏ giòn, phô mai kéo sợi.'],
+                    ['Trứng nướng phô mai', 30000, 'Trứng nướng phủ phô mai và hành lá.'],
+                    ['Cơm cháy mắm hành', 15000, 'Cơm cháy giòn, mắm hành đậm vị.'],
                 ],
             ],
         ];
@@ -123,7 +170,7 @@ class DemoSeeder extends Seeder
                 [
                     'name' => $cat['name'],
                     'description' => $cat['description'],
-                    'tone' => ['taro', 'matcha', 'ember', 'yolk'][$i],
+                    'tone' => $cat['tone'],
                     'sort_order' => $i,
                     'is_active' => true,
                 ]
@@ -218,7 +265,7 @@ class DemoSeeder extends Seeder
             $subtotal = 0;
             $lines = $random->getInt(1, 3);
             for ($line = 0; $line < $lines; $line++) {
-                $product = $products[$line === 0 && $n % 4 === 0 ? 1 : $random->getInt(0, 17)];
+                $product = $products[$line === 0 && $n % 4 === 0 ? 1 : $random->getInt(0, count($products) - 1)];
                 $size = $product->has_options ? $product->sizes[$random->getInt(0, 2)] : null;
                 $extras = $size && $random->getInt(0, 1) ? [$toppings[$random->getInt(0, 7)]->only('id', 'name', 'price')] : [];
                 $fee = ($size?->price ?? 0) + array_sum(array_column($extras, 'price'));

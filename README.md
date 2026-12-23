@@ -12,7 +12,7 @@ Cần PHP có `pdo_sqlite`, đã có thư mục `vendor` và `node_modules`.
 powershell -ExecutionPolicy Bypass -File .\demo.ps1
 ```
 
-Mở http://127.0.0.1:8088. Lệnh này dùng cơ sở dữ liệu riêng `database/demo.sqlite`, không đụng tới `.env` hay MySQL. Mỗi lần chạy, dữ liệu được tạo lại theo ngày giờ hiện tại: 18 món có ảnh, 600 đơn trong 60 ngày, 8 đơn đang chờ xử lý. Thêm `-KhongReset` để giữ dữ liệu cũ.
+Mở http://127.0.0.1:8088. Lệnh này dùng cơ sở dữ liệu riêng `database/demo.sqlite`, không đụng tới `.env` hay MySQL. Mỗi lần chạy, dữ liệu được tạo lại theo ngày giờ hiện tại: 50 món có ảnh, 600 đơn trong 60 ngày, 8 đơn đang chờ xử lý. Thêm `-KhongReset` để giữ dữ liệu cũ.
 
 | Vai trò | Email | Mật khẩu |
 | --- | --- | --- |
