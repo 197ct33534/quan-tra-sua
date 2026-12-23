@@ -6,7 +6,7 @@
 <section class="relative overflow-hidden bg-[#b5002c] text-white">
     <div class="relative z-10 mx-auto flex max-w-2xl flex-col items-center px-6 pb-64 pt-14 text-center sm:pb-72 lg:min-h-[42rem] lg:max-w-xl lg:justify-center lg:py-20">
         <h1 class="text-[clamp(2.75rem,6.4vw,5rem)] leading-[1.12]">{{ $shop['slogan'] ?: $shop['name'] }}</h1>
-        <p class="mt-5 max-w-md text-lg">{{ $settings->statusText() }}. Pha khi bạn đặt, giao tận nơi hoặc ghé quán lấy.</p>
+        <p class="mt-5 max-w-md text-lg">{{ $settings->statusText() }}. Chỉnh vị theo ý bạn, giao tận nơi hoặc ghé quán lấy.</p>
         <a href="{{ route('menu') }}" class="btn mt-7 bg-white px-7 py-3 text-lg text-[#b5002c] hover:bg-[#ffe9ec]">Xem thực đơn <x-icon name="arrow" /></a>
     </div>
     @if($cups->get(0))<img src="{{ $cups[0]->image_url }}" alt="" width="1024" height="1024" fetchpriority="high" class="absolute {{ $framed ? 'bottom-0 left-[6%] h-56 w-[40%] rounded-t-full object-cover sm:h-64 lg:h-[34rem] lg:w-[24%]' : '-bottom-20 -left-28 w-[22rem] rotate-12 sm:w-96 lg:-bottom-24 lg:-left-40 lg:w-[46rem] xl:-left-24' }}">@endif

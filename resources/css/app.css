@@ -37,8 +37,8 @@ a:hover .pour, .tile:hover .pour { transform: translateY(-6px) scale(1.03); }
 .switcher summary span, .switcher a span { display: flex; }
 .switcher i { width: 1rem; height: 1rem; border-radius: 50%; box-shadow: 0 0 0 1px #0002; margin-left: -.3rem; }
 .switcher i:first-child { margin-left: 0; }
-.switcher > div { position: absolute; bottom: calc(100% + .5rem); left: 0; width: 15rem; padding: .375rem; border-radius: 1rem; background: #fff; box-shadow: 0 6px 30px #0004, 0 0 0 1px #0002; }
-.switcher a { border-radius: .625rem; }
+.switcher > div { max-height: min(34rem, calc(100svh - 11rem)); overflow-y: auto; position: absolute; bottom: calc(100% + .5rem); left: 0; width: 15rem; padding: .375rem; border-radius: 1rem; background: #fff; box-shadow: 0 6px 30px #0004, 0 0 0 1px #0002; }
+.switcher a { border-radius: .625rem; min-height: 2.5rem; }
 .switcher a:hover, .switcher a[aria-current] { background: #f0eeec; }
 .switcher hr { margin: .375rem 0; border-color: #e6e4e2; }
 @media print { .switcher { display: none; } }

@@ -1,0 +1,28 @@
+/* Trân Châu Nổ: tím đậm, chữ to mập, trân châu bay. */
+@import '@fontsource/paytone-one/latin-400.css';
+@import '@fontsource/paytone-one/vietnamese-400.css';
+
+html[data-theme] {
+    --font-display: 'Paytone One', 'Be Vietnam Pro', sans-serif;
+    --display-weight: 400; --display-spacing: -.01em; --stroke: 2px; --radius-btn: .75rem; --radius-field: .75rem; --radius-tem: 1rem; --radius-xl: 1.5rem;
+    --color-ink: #2f0b52; --color-ink-soft: #64517c; --color-line: #ddd2ea; --color-edge: #cdbbe2; --color-paper: #fff; --color-mist: #f0eaf8;
+    --color-taro: #d9c8f2; --color-matcha: #b5e8d9; --color-ember: #ffcbb6; --color-yolk: #ffe59a;
+    --color-sate: #5b129b; --color-sate-ink: #430b75; --field-line: #8d76a8; --placeholder: #6f5b87;
+}
+.site-header { --color-paper: #4b0a7d; --color-ink: #fff; --color-mist: #ffffff24; --color-ink-soft: #e0d0f0; --color-edge: #4b0a7d; --color-line: #ffffff33; color: #fff; }
+.site-header .btn-ink { background: #19b892; color: #1c0633; }
+.site-header .btn-ink:hover { background: #3fd0ad; }
+.site-header [data-cart-count] { background: #1c0633; color: #fff; }
+.site-header a[aria-current] { text-decoration-color: #19b892; }
+.site-footer { background: #360659; }
+.band { background: transparent; border-color: transparent; }
+.band .menu-grid { margin-inline: 0; }
+.menu-grid, .band .menu-grid { gap: 1rem; }
+@media (min-width: 64rem) { .menu-grid, .band .menu-grid { gap: 1.5rem; } }
+.disc { position: relative; }
+.disc::before { content: ''; position: absolute; inset: 13%; border-radius: 50%; background: var(--tone); }
+.disc > img { position: relative; }
+.pearl { position: absolute; border-radius: 50%; background: radial-gradient(circle at 32% 28%, #8a6a5b 0 6%, #3a211a 26%, #120806 72%); animation: float 6s ease-in-out infinite alternate; }
+@keyframes float { to { transform: translateY(-22px); } }
+.wave { display: block; width: 100%; height: clamp(1.5rem, 5vw, 4.5rem); }
+.deep { background: #4b0a7d; color: #fff; }

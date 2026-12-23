@@ -1,0 +1,30 @@
+/* Nét Vẽ: nét bút đen vẽ tay, chữ viết tay, bút dạ quang. */
+@import '@fontsource/patrick-hand/latin-400.css';
+@import '@fontsource/patrick-hand/vietnamese-400.css';
+
+html[data-theme] {
+    --font-display: 'Patrick Hand', 'Be Vietnam Pro', cursive;
+    --display-weight: 400; --display-spacing: 0; --stroke: 2px; --radius-btn: 255px 18px 225px 18px / 18px 225px 18px 255px; --radius-field: 14px 180px 14px 180px / 180px 14px 180px 14px; --radius-tem: .25rem;
+    --radius-xl: 24px 8px 28px 10px / 10px 26px 8px 24px; --radius-lg: 14px 6px 16px 6px / 6px 14px 6px 16px;
+    --color-ink: #111; --color-ink-soft: #565656; --color-line: #dedede; --color-edge: #111; --color-paper: #fff; --color-mist: #fff;
+    --color-taro: #eadfff; --color-matcha: #dff2b4; --color-ember: #ffd9c7; --color-yolk: #fff1a8;
+    --color-sate: #d0121b; --color-sate-ink: #a50c14; --field-line: #111; --placeholder: #6a6a6a;
+}
+h1, h2 { font-size-adjust: .5; }
+.tem-name, .btn, .site-header nav a, .label { font-family: var(--font-display); font-weight: 400; }
+@layer components { .btn { font-size: 1.1875rem; line-height: 1.1; } }
+.site-header > div > a { font-family: var(--font-display); font-weight: 400; }
+.site-header nav a, .site-header > div > a { font-size: 1.1875rem; }
+.label { font-size: 1.25rem; }
+.site-footer { background: #fff; color: #111; border-top: 2px solid #111; }
+.site-footer :focus-visible { outline-color: #111; }
+.band { background: transparent; border-color: transparent; }
+.band .menu-grid { margin-inline: 0; }
+.menu-grid, .band .menu-grid { gap: 2rem 1.25rem; }
+.blob { position: relative; }
+.blob::before { content: ''; position: absolute; inset: 14% 8% 10%; background: var(--tone); border-radius: 58% 42% 47% 53% / 46% 55% 45% 54%; transform: rotate(-5deg); }
+.blob > img { position: relative; }
+.tile:nth-child(even) .blob::before { border-radius: 43% 57% 60% 40% / 56% 42% 58% 44%; transform: rotate(7deg); }
+.marker { background: linear-gradient(transparent 58%, var(--mark, #fff1a8) 58% 92%, transparent 92%); }
+.doodle { mix-blend-mode: multiply; }
+.wob { border: 2px solid #111; border-radius: var(--radius-btn); }

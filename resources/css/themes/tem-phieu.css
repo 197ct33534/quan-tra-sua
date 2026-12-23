@@ -1,0 +1,30 @@
+/* Tem Phiếu: áp phích thời bao cấp, món như con tem răng cưa. */
+@import '@fontsource/alfa-slab-one/latin-400.css';
+@import '@fontsource/alfa-slab-one/vietnamese-400.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
+@import '@fontsource/ibm-plex-mono/vietnamese-500.css';
+@import '@fontsource/ibm-plex-mono/latin-600.css';
+@import '@fontsource/ibm-plex-mono/vietnamese-600.css';
+
+html[data-theme] {
+    --font-display: 'Alfa Slab One', 'Be Vietnam Pro', serif; --mono: 'IBM Plex Mono', ui-monospace, monospace;
+    --display-weight: 400; --display-spacing: .01em; --stroke: 2px; --radius-btn: 0; --radius-field: 0; --radius-tem: 0; --radius-lg: 0; --radius-xl: 0;
+    --color-ink: #2f3d1f; --color-ink-soft: #565c43; --color-line: #d2cab4; --color-edge: #2f3d1f; --color-paper: #f7f2e5; --color-mist: #e9e3d3;
+    --color-taro: #bccbab; --color-matcha: #cdd59b; --color-ember: #ebbd97; --color-yolk: #ecd286;
+    --color-sate: #b0231f; --color-sate-ink: #8a1714; --field-line: #7d7f63; --placeholder: #66694f;
+}
+.btn, .site-header nav, .site-header p, .label, .link, .tem-top { font-family: var(--mono); font-weight: 600; }
+@layer components { .btn { text-transform: uppercase; font-size: .9375rem; } }
+.site-header > div > a:not(:first-child) { font-family: var(--mono); font-weight: 600; }
+.site-header { background: var(--color-mist); border-bottom: 6px solid var(--color-sate); }
+.site-footer { background: #2f3d1f; border-top: 6px solid var(--color-sate); }
+.band { background: transparent; }
+.menu-grid, .band .menu-grid { margin-inline: 0; gap: 1rem; }
+@media (min-width: 64rem) { .menu-grid, .band .menu-grid { gap: 1.5rem; } }
+.stamp { --hole: 5px; --gap: 16px; background: var(--color-paper); padding: 14px;
+    mask: radial-gradient(circle var(--hole), #0000 96%, #000) calc(var(--gap) / -2) calc(var(--gap) / -2) / var(--gap) var(--gap) round, linear-gradient(#000 0 0) center / calc(100% - 14px) calc(100% - 14px) no-repeat; }
+.rays { background: repeating-conic-gradient(from 0deg at 72% 70%, #66814f 0 7.5deg, #738e5c 0 15deg); }
+@media (max-width: 63.99rem) { .rays { background: repeating-conic-gradient(from 0deg at 50% 66%, #66814f 0 7.5deg, #738e5c 0 15deg); } }
+.poster-text { color: #f7f2e5; text-shadow: 3px 3px 0 #2f3d1f, 1px 1px 0 #2f3d1f, 2px 2px 0 #2f3d1f; }
+@media (min-width: 64rem) { .poster-text { text-shadow: 1px 1px 0 #2f3d1f, 2px 2px 0 #2f3d1f, 3px 3px 0 #2f3d1f, 4px 4px 0 #2f3d1f, 5px 5px 0 #2f3d1f, 6px 6px 0 #2f3d1f; } }
+.mono { font-family: var(--mono); }

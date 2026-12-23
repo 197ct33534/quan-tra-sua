@@ -2,7 +2,7 @@
     <div class="order-2 flex items-center px-4 py-12 lg:order-1 lg:pl-[max(2rem,calc((100vw-80rem)/2+2rem))]">
         <div class="w-full max-w-xl">
             <h1 class="text-[clamp(3.25rem,7vw,6rem)] leading-[1.02]">{{ $shop['slogan'] ?: $shop['name'] }}</h1>
-            <p class="mt-5 max-w-md text-lg">{{ $settings->statusText() }}. Ngồi lại hay mang về, bạn chọn món trước ở đây.</p>
+            <p class="mt-5 max-w-md text-lg">{{ $settings->statusText() }}. Chọn món trước ở đây, giao tận nơi hoặc ghé quán lấy.</p>
             <div class="mt-7 flex flex-wrap gap-3">
                 <a href="{{ route('menu') }}" class="btn btn-go px-7 py-3 text-lg">Đặt món</a>
                 <a href="#to-menu" class="btn border-[#d39a69] px-7 py-3 text-lg text-[#edbd93] hover:bg-[#d39a6926]">Xem tờ menu</a>

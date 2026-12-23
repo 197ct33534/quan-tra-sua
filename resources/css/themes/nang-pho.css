@@ -1,0 +1,28 @@
+/* Nắng Phố: món đặt giữa ảnh phố nắng vàng. */
+@import '@fontsource/dela-gothic-one/latin-400.css';
+@import '@fontsource/dela-gothic-one/vietnamese-400.css';
+
+html[data-theme] {
+    --font-display: 'Dela Gothic One', 'Be Vietnam Pro', sans-serif;
+    --display-weight: 400; --display-spacing: -.01em; --stroke: 1px; --radius-btn: .25rem; --radius-field: .25rem; --radius-tem: .25rem; --radius-xl: .5rem;
+    --color-ink: #1d1612; --color-ink-soft: #655950; --color-line: #e8e0d5; --color-edge: #ddd2c3; --color-paper: #fff; --color-mist: #faf8f4;
+    --color-taro: #f3dca6; --color-matcha: #dbe4bd; --color-ember: #f3cba9; --color-yolk: #f7d885;
+    --color-sate: #8a4b1f; --color-sate-ink: #6b3712; --field-line: #96897c; --placeholder: #74685d;
+}
+.site-header { --color-paper: #14100d; --color-ink: #fff; --color-mist: #ffffff24; --color-ink-soft: #d8cfc4; --color-edge: #14100d; --color-line: #ffffff33; color: #fff; }
+.site-header .btn-ink { background: #e2b04a; color: #1d1612; }
+.site-header .btn-ink:hover { background: #efc56c; }
+.site-header [data-cart-count] { background: #1d1612; color: #fff; }
+.site-footer { background: #14100d; }
+.band { background: transparent; }
+.band .menu-grid { margin-inline: 0; }
+.menu-grid, .band .menu-grid { gap: 1.75rem .875rem; }
+@media (min-width: 64rem) { .menu-grid, .band .menu-grid { gap: 2.25rem 1.5rem; } }
+.scene { position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: .5rem; background: #d9a441 url('/images/themes/table-gold.webp') center / cover; }
+.scene.green { background-image: url('/images/themes/table-green.webp'); background-color: #b9cf9a; }
+.scene.top { background-image: url('/images/themes/topdown.webp'); background-color: #c58b4b; }
+.scene > img { position: absolute; left: 0; bottom: 0; }
+.ribbon { position: absolute; top: 0; left: .875rem; background: #8a4b1f; color: #fff; padding: .5rem .625rem 1.125rem; font-size: .8125rem; font-weight: 700; line-height: 1.2; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - .625rem), 0 100%); }
+.street { position: relative; background: #d9a441 url('/images/themes/street.webp') 50% 66% / cover; }
+@media (max-width: 40rem) { .street { background-position: 14% 100%; } }
+.site-header a[aria-current] { text-decoration-color: #e2b04a; }

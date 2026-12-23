@@ -1,0 +1,35 @@
+/* Kem Tuyết: đỏ, trắng, xanh băng, giá thật to. */
+@import '@fontsource/baloo-2/latin-500.css';
+@import '@fontsource/baloo-2/vietnamese-500.css';
+@import '@fontsource/baloo-2/latin-600.css';
+@import '@fontsource/baloo-2/vietnamese-600.css';
+@import '@fontsource/baloo-2/latin-700.css';
+@import '@fontsource/baloo-2/vietnamese-700.css';
+@import '@fontsource/baloo-2/latin-800.css';
+@import '@fontsource/baloo-2/vietnamese-800.css';
+
+html[data-theme] {
+    --font-sans: 'Baloo 2', 'Be Vietnam Pro', sans-serif; --font-display: 'Baloo 2', sans-serif;
+    --display-weight: 800; --display-spacing: -.01em; --stroke: 2px; --radius-btn: 99rem; --radius-field: 1rem; --radius-tem: 1rem; --radius-xl: 1.5rem; --radius-lg: 1rem;
+    --color-ink: #410b0e; --color-ink-soft: #764548; --color-line: #f3d4d5; --color-edge: #f5b9bc; --color-paper: #fff; --color-mist: #e4f4fd;
+    --color-taro: #ffd3d8; --color-matcha: #cdeecb; --color-ember: #ffd3b5; --color-yolk: #fff0a0;
+    --color-sate: #d8141c; --color-sate-ink: #ad0c13; --field-line: #b07a7d; --placeholder: #84585b;
+}
+body { font-weight: 500; font-size: 1.0625rem; line-height: 1.45; }
+.site-header { --color-paper: #d8141c; --color-ink: #fff; --color-mist: #ffffff2e; --color-ink-soft: #ffe1e2; --color-edge: #d8141c; --color-line: #ffffff40; color: #fff; }
+.site-header .btn-ink { background: #fff; color: #d8141c; }
+.site-header .btn-ink:hover { background: #ffecec; }
+.site-header [data-cart-count] { background: #ffe04d; color: #410b0e; }
+.site-header a[aria-current] { text-decoration-color: #ffe04d; }
+.site-header span.bg-\[\#6fae2e\] { background: #ffe04d; }
+.site-footer { background: #ad0c13; }
+.band { background: transparent; border-color: transparent; }
+.band .menu-grid { margin-inline: 0; }
+.menu-grid, .band .menu-grid { gap: 1.25rem .75rem; }
+@media (min-width: 64rem) { .menu-grid, .band .menu-grid { gap: 1.5rem; } }
+.drip { height: 1.75rem; background: radial-gradient(circle at 1.5rem 0, var(--drip, #fff) 1.45rem, #0000 1.5rem) 0 0 / 3rem 1.75rem repeat-x; }
+/* Tuyết chỉ rơi hai bên, chừa giữa cho chữ. */
+.snowfall::before { content: ''; position: absolute; inset: 0; mask: linear-gradient(90deg, #000 8%, #0000 32% 68%, #000 92%); background-image: radial-gradient(circle, #ffffffd9 0 3px, #0000 4px), radial-gradient(circle, #ffffff99 0 5px, #0000 6px), radial-gradient(circle, #ffffff80 0 2px, #0000 3px); background-size: 130px 150px, 210px 230px, 90px 110px; background-position: 10px 20px, 90px 70px, 50px 60px; }
+.mound { position: absolute; inset: auto -10% -7rem; height: 13rem; border-radius: 50%; background: #e4f4fd; }
+.burst { display: grid; place-content: center; text-align: center; background: #ffe04d; color: #410b0e; clip-path: polygon(50% 0, 60% 10%, 73% 5%, 78% 18%, 92% 20%, 90% 34%, 100% 43%, 92% 54%, 98% 67%, 86% 73%, 84% 87%, 70% 87%, 61% 98%, 50% 90%, 39% 98%, 30% 87%, 16% 87%, 14% 73%, 2% 67%, 8% 54%, 0 43%, 10% 34%, 8% 20%, 22% 18%, 27% 5%, 40% 10%); }
+.pricetag { position: absolute; left: .5rem; bottom: .25rem; transform: rotate(-4deg); border-radius: .75rem; background: #ffe04d; padding: .125rem .75rem; font-size: clamp(1.25rem, 2.2vw, 1.625rem); font-weight: 800; line-height: 1.3; box-shadow: 0 0 0 3px #fff; }

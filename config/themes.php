@@ -32,4 +32,29 @@ return [
         'summary' => 'Giống ứng dụng đặt món: chọn nhóm, bấm thêm, giỏ luôn ở dưới tay.',
         'fits' => 'Quán bán mang đi và giao hàng là chính.',
     ],
+    'tem-phieu' => [
+        'name' => 'Tem Phiếu', 'inspired' => 'Cộng Cà Phê', 'color' => '#e9e3d3', 'swatches' => ['#6d8856', '#2f3d1f', '#b0231f', '#e9e3d3'],
+        'summary' => 'Áp phích thời bao cấp, mỗi món là một con tem răng cưa.',
+        'fits' => 'Quán hoài cổ, có câu chuyện, khách thích chụp hình.',
+    ],
+    'net-ve' => [
+        'name' => 'Nét Vẽ', 'inspired' => 'Heytea', 'color' => '#ffffff', 'swatches' => ['#ffffff', '#111111', '#fff1a8', '#d0121b'],
+        'summary' => 'Nét bút đen vẽ tay, chữ viết tay, tô bằng bút dạ quang.',
+        'fits' => 'Quán nhỏ vui tính, khách học sinh, sinh viên.',
+    ],
+    'tran-chau-no' => [
+        'name' => 'Trân Châu Nổ', 'inspired' => 'Chatime', 'color' => '#4b0a7d', 'swatches' => ['#4b0a7d', '#dccdf2', '#19b892', '#ffe7a0'],
+        'summary' => 'Tím đậm, chữ to mập, trân châu bay quanh ly.',
+        'fits' => 'Quán trà sữa năng động, nhiều topping.',
+    ],
+    'nang-pho' => [
+        'name' => 'Nắng Phố', 'inspired' => 'Phê La', 'color' => '#14100d', 'swatches' => ['#e2b04a', '#14100d', '#8a4b1f', '#d5dfb5'],
+        'summary' => 'Món đặt giữa ảnh phố nắng vàng, như chụp ngay tại quán.',
+        'fits' => 'Quán đặc sản, bán bằng hình ảnh, hay đổi món theo mùa.',
+    ],
+    'kem-tuyet' => [
+        'name' => 'Kem Tuyết', 'inspired' => 'Mixue', 'color' => '#d8141c', 'swatches' => ['#d8141c', '#ffffff', '#d5eefc', '#ffe04d'],
+        'summary' => 'Đỏ, trắng, xanh băng, giá in thật to trên từng món.',
+        'fits' => 'Quán giá rẻ, bán nhanh, đông khách nhí.',
+    ],
 ];
