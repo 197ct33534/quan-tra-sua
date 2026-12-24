@@ -14,9 +14,9 @@
         return $percent === 0 ? 'Bằng hôm qua cùng giờ' : ($percent > 0 ? 'Tăng ' : 'Giảm ').abs($percent).'% so với hôm qua cùng giờ';
     };
 @endphp
-<section class="rounded-xl bg-taro p-5 lg:p-7">
+<section class="@container rounded-xl bg-taro p-5 lg:p-7">
     <p class="font-semibold">Doanh thu hôm nay, tính đến {{ now()->format('H:i') }}</p>
-    <p class="money mt-1 font-display text-5xl font-extrabold tracking-tight lg:text-7xl">@vnd($today['revenue'])</p>
+    <p class="revenue mt-1 font-display font-extrabold tracking-tight">@vnd($today['revenue'])</p>
     <p class="mt-2">{{ $delta($today['revenue'], $yesterday['revenue']) }}</p>
     <dl class="mt-6 grid gap-x-8 gap-y-4 border-t-[1.5px] border-dashed border-ink pt-5 sm:grid-cols-3">
         @foreach([['Đơn khách đặt', $placedToday, $placedYesterday, false], ['Đơn hoàn thành', $today['count'], $yesterday['count'], false], ['Trung bình mỗi đơn', $today['average'], $yesterday['average'], true]] as [$label, $value, $before, $isMoney])

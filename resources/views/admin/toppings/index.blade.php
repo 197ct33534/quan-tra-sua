@@ -8,9 +8,9 @@
 @endsection
 
 @section('content')
-<div class="panel max-w-3xl overflow-hidden">
-    <table class="grid-table">
-        <thead><tr><th scope="col">Topping</th><th scope="col" class="text-right">Giá</th><th scope="col">Còn bán</th>@if(auth()->user()->isAdmin())<th scope="col"><span class="sr-only">Thao tác</span></th>@endif</tr></thead>
+<div class="panel max-w-3xl">
+    <table class="grid-table catalog-table">
+        <thead class="max-md:sr-only"><tr><th scope="col">Topping</th><th scope="col" class="text-right">Giá</th><th scope="col">Còn bán</th>@if(auth()->user()->isAdmin())<th scope="col"><span class="sr-only">Thao tác</span></th>@endif</tr></thead>
         <tbody>
             @forelse($toppings as $topping)
                 <tr>
@@ -20,7 +20,7 @@
                         <form action="{{ route('admin.toppings.destroy', $topping) }}" method="POST" data-confirm="Xóa topping {{ $topping->name }}?">@csrf @method('DELETE')<button class="link py-2" aria-label="Xóa {{ $topping->name }}">Xóa</button></form></div></td>@endif
                 </tr>
             @empty
-                <tr><td colspan="4" class="py-10 text-center">Chưa có topping nào.</td></tr>
+                <tr><td colspan="{{ auth()->user()->isAdmin() ? 4 : 3 }}" class="col-span-full py-10 text-center">Chưa có topping nào.</td></tr>
             @endforelse
         </tbody>
     </table>

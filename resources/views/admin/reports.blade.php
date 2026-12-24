@@ -5,13 +5,13 @@
 
 @section('content')
 <div class="flex flex-wrap items-end gap-3">
-    <nav class="flex gap-1" aria-label="Khoảng thời gian">
+    <nav class="flex gap-1 max-sm:w-full max-sm:[&>.btn]:flex-1 max-sm:[&>.btn]:px-1" aria-label="Khoảng thời gian">
         @foreach(['today' => 'Hôm nay', '7' => '7 ngày', '30' => '30 ngày'] as $key => $label)
             @php($on = (string) request('range', '7') === (string) $key)
             <a href="{{ route('admin.reports.index', ['range' => $key]) }}" @if($on) aria-current="page" @endif class="btn {{ $on ? 'btn-ink' : 'btn-line' }}">{{ $label }}</a>
         @endforeach
     </nav>
-    <form method="GET" class="flex flex-wrap items-end gap-2">
+    <form method="GET" class="grid w-full grid-cols-2 items-end gap-2 sm:flex sm:w-auto sm:flex-wrap max-sm:[&_.field]:px-1 max-sm:[&_.btn]:px-1">
         <input type="hidden" name="range" value="custom">
         <label><span class="block text-sm font-medium">Từ ngày</span><input type="date" name="from" value="{{ $from->toDateString() }}" class="field" required></label>
         <label><span class="block text-sm font-medium">Đến ngày</span><input type="date" name="to" value="{{ $to->toDateString() }}" class="field" required></label>
@@ -20,9 +20,9 @@
     </form>
 </div>
 
-<section class="mt-5 rounded-xl bg-taro p-5 lg:p-7">
+<section class="@container mt-5 rounded-xl bg-taro p-5 lg:p-7">
     <p class="font-semibold">Doanh thu {{ $from->isSameDay($to) ? 'ngày '.$from->format('d/m/Y') : 'từ '.$from->format('d/m').' đến '.$to->format('d/m/Y') }}</p>
-    <p class="money mt-1 font-display text-5xl font-extrabold tracking-tight lg:text-7xl">@vnd($revenue)</p>
+    <p class="revenue mt-1 font-display font-extrabold tracking-tight">@vnd($revenue)</p>
     <p class="mt-2">{{ $count }} đơn hoàn thành, trung bình <span class="money">@vnd($average)</span> mỗi đơn</p>
 </section>
 

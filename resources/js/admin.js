@@ -33,13 +33,23 @@ document.addEventListener('change', async (event) => {
 const sidebar = document.getElementById('admin-sidebar');
 const backdrop = document.getElementById('sidebar-backdrop');
 const opener = document.getElementById('sidebar-toggle');
+const closer = document.getElementById('sidebar-close');
+const desktop = window.matchMedia('(min-width: 64rem)');
 function setSidebar(open) {
     sidebar.classList.toggle('is-open', open);
     backdrop.hidden = !open;
     opener.setAttribute('aria-expanded', String(open));
-    (open ? sidebar.querySelector('a') : opener).focus();
+    document.getElementById('admin-content').inert = open;
+    document.querySelector('a[href="#noi-dung"]').inert = open;
+    document.documentElement.classList.toggle('overflow-hidden', open);
+    const returnFocus = desktop.matches ? sidebar.querySelector('[aria-current]') : opener;
+    (open ? closer : returnFocus)?.focus({ preventScroll: true });
 }
 opener?.addEventListener('click', () => setSidebar(!sidebar.classList.contains('is-open')));
+closer?.addEventListener('click', () => setSidebar(false));
+desktop.addEventListener('change', () => {
+    if (sidebar?.classList.contains('is-open')) setSidebar(false);
+});
 backdrop?.addEventListener('click', () => setSidebar(false));
 document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && sidebar?.classList.contains('is-open')) setSidebar(false);

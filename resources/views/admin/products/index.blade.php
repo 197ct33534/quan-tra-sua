@@ -9,19 +9,19 @@
 
 @section('content')
 <form action="{{ route('admin.products.index') }}" method="GET" role="search" class="mb-4 flex max-w-md gap-2">
-    <input type="search" name="q" aria-label="Tìm món" placeholder="Tìm món" value="{{ request('q') }}" class="field"><button class="btn btn-line">Tìm</button>
+    <input type="search" name="q" aria-label="Tìm món" placeholder="Tìm món" value="{{ request('q') }}" class="field"><button class="btn btn-line shrink-0">Tìm</button>
 </form>
-<div class="panel overflow-hidden">
-    <table class="grid-table">
-        <thead><tr><th scope="col">Món</th><th scope="col" class="hidden md:table-cell">Danh mục</th><th scope="col" class="hidden text-right sm:table-cell">Giá</th><th scope="col">Còn bán</th>@if(auth()->user()->isAdmin())<th scope="col"><span class="sr-only">Thao tác</span></th>@endif</tr></thead>
+<div class="panel">
+    <table class="grid-table catalog-table">
+        <thead class="max-md:sr-only"><tr><th scope="col">Món</th><th scope="col">Danh mục</th><th scope="col" class="text-right">Giá</th><th scope="col">Còn bán</th>@if(auth()->user()->isAdmin())<th scope="col"><span class="sr-only">Thao tác</span></th>@endif</tr></thead>
         <tbody>
             @forelse($products as $product)
                 <tr>
-                    <td><div class="flex items-center gap-3"><img src="{{ $product->image_url }}" alt="" width="56" height="56" loading="lazy" class="hidden size-14 rounded-lg object-cover min-[420px]:block">
-                        <div><p class="font-semibold">{{ $product->name }}</p>@if($product->is_featured)<span class="rounded bg-yolk px-1.5 text-sm font-medium">Nổi bật</span>@endif<p class="money sm:hidden">@vnd($product->price)</p></div></div></td>
-                    <td class="hidden md:table-cell">{{ $product->category->name ?? '—' }}</td>
-                    <td class="money hidden text-right sm:table-cell"><b>@vnd($product->price)</b>
-                        @if($product->has_options)<p class="text-sm text-ink-soft">@forelse($product->sizes as $size){{ $size->code }} +@vnd($size->price){{ $loop->last ? '' : ', ' }}@empty<span class="font-semibold text-sate-ink">Chưa có size, khách chưa mua được</span>@endforelse</p>@endif</td>
+                    <td class="col-span-full"><div class="flex items-center gap-3"><img src="{{ $product->image_url }}" alt="" width="56" height="56" loading="lazy" class="size-12 shrink-0 rounded-lg object-cover md:size-14">
+                        <div><p class="font-semibold">{{ $product->name }}</p>@if($product->is_featured)<span class="rounded bg-yolk px-1.5 text-sm font-medium">Nổi bật</span>@endif</div></div></td>
+                    <td class="max-md:text-sm max-md:text-ink-soft">{{ $product->category->name ?? '—' }}</td>
+                    <td class="text-right"><b class="money">@vnd($product->price)</b>
+                        @if($product->has_options)<p class="text-sm text-ink-soft">@forelse($product->sizes as $size)<span class="inline-block">{{ $size->code }} +@vnd($size->price){{ $loop->last ? '' : ',' }}</span> @empty<span class="font-semibold text-sate-ink">Chưa có size, khách chưa mua được</span>@endforelse</p>@endif</td>
                     <td>@include('admin.partials.switch', ['name' => 'Còn bán '.$product->name, 'url' => route('admin.products.availability', $product), 'field' => 'available', 'on' => 'Còn', 'off' => 'Hết', 'checked' => $product->is_available])</td>
                     @if(auth()->user()->isAdmin())
                         <td><div class="flex flex-wrap justify-end gap-x-4"><a href="{{ route('admin.products.edit', $product) }}" class="link py-2" aria-label="Sửa {{ $product->name }}">Sửa</a>
@@ -29,7 +29,7 @@
                     @endif
                 </tr>
             @empty
-                <tr><td colspan="5" class="py-10 text-center">Không có món nào.</td></tr>
+                <tr><td colspan="{{ auth()->user()->isAdmin() ? 5 : 4 }}" class="col-span-full py-10 text-center">Không có món nào.</td></tr>
             @endforelse
         </tbody>
     </table>

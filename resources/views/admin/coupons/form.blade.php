@@ -8,7 +8,7 @@
     @csrf
     @if($coupon->exists) @method('PUT') @endif
     <div class="panel max-w-3xl space-y-5 p-5">
-        <div class="grid gap-5 sm:grid-cols-2">
+        <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <x-input name="code" label="Mã khách nhập" :value="$coupon->code" maxlength="50" autocapitalize="characters" required />
             <x-input name="description" label="Mô tả cho khách" :value="$coupon->description" />
             <div><label class="label" for="type">Kiểu giảm</label><select name="type" id="type" class="field"><option value="percent">Theo phần trăm</option><option value="fixed" @selected(old('type', $coupon->type) === 'fixed')>Số tiền cố định</option></select>@error('type')<p class="field-error">{{ $message }}</p>@enderror</div>

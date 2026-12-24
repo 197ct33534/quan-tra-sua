@@ -2,6 +2,7 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bill {{ $order->order_code }}</title>
     <style>
         * { box-sizing: border-box; }
@@ -26,6 +27,10 @@
         .item { margin-bottom: 2mm; }
         .actions { margin-top: 4mm; text-align: center; }
         button { font: inherit; padding: 2mm 4mm; }
+        @media screen {
+            body { max-width: 100%; overflow-wrap: anywhere; }
+            button { min-height: 44px; font-size: 16px; }
+        }
         @media print {
             @page { size: 80mm auto; margin: 2mm; }
             body { width: 80mm; padding: 0; }

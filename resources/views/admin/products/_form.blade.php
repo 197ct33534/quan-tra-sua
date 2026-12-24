@@ -1,4 +1,4 @@
-<div class="grid items-start gap-5 lg:grid-cols-[1fr_20rem]">
+<div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
     <div class="space-y-5">
         <section class="panel space-y-5 p-5">
             <x-input name="name" label="Tên món" :value="$product->name" required />
@@ -14,7 +14,7 @@
         <section class="panel p-5">
             @include('admin.partials.toggle', ['name' => 'has_options', 'label' => 'Đồ uống: khách chọn size, đường, đá, topping', 'checked' => $product->has_options ?? false])
             <p class="hint">Tắt nếu là đồ ăn, khi đó khách chọn độ cay.</p>
-            <fieldset id="sizes" class="mt-5 space-y-3">
+            <fieldset id="sizes" class="@container mt-5 min-w-0 space-y-3">
                 <legend class="label">Các size</legend>
                 @foreach((array) old('sizes', $product->sizes->toArray()) as $index => $size)
                     @include('admin.products.size')
@@ -24,10 +24,10 @@
             </fieldset>
         </section>
     </div>
-    <div class="space-y-5">
+    <div class="grid items-start gap-5 sm:grid-cols-2 xl:grid-cols-1">
         <section class="panel p-5">
             <label class="label" for="product-image">Ảnh món</label>
-            <img id="product-image-preview" src="{{ $product->image_url }}" alt="Ảnh hiện tại" width="280" height="280" class="aspect-square w-full rounded-lg object-cover">
+            <img id="product-image-preview" src="{{ $product->image_url }}" alt="Ảnh hiện tại" width="280" height="280" class="aspect-square w-full max-w-80 rounded-lg object-cover">
             <input type="file" name="image" id="product-image" accept="image/*" class="mt-3 w-full text-sm file:mr-3 file:min-h-11 file:rounded-lg file:border-0 file:bg-ink file:px-4 file:font-semibold file:text-white">
             @error('image')<p class="field-error">{{ $message }}</p>@enderror
             <p class="hint">Ảnh vuông là đẹp nhất, tối đa 2 MB.</p>

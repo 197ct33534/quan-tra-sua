@@ -24,10 +24,13 @@
 <body class="lg:flex">
     <a href="#noi-dung" class="btn btn-ink sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50">Tới nội dung chính</a>
     <div id="sidebar-backdrop" class="fixed inset-0 z-30 bg-ink/60 lg:hidden" hidden></div>
-    <aside id="admin-sidebar" class="on-ink fixed inset-y-0 left-0 z-40 hidden w-60 shrink-0 flex-col bg-ink p-3 text-white [&.is-open]:flex lg:sticky lg:top-0 lg:flex lg:h-screen">
-        <a href="{{ route($user->isAdmin() ? 'admin.dashboard' : 'admin.orders.index') }}" class="flex min-h-14 items-center gap-2 px-3 font-display text-xl font-extrabold">
-            <x-icon name="dots" class="size-6 shrink-0 fill-taro text-taro" /><span class="truncate">{{ $settings->all()['name'] }}</span>
-        </a>
+    <aside id="admin-sidebar" aria-label="Menu quản trị" class="on-ink fixed inset-y-0 left-0 z-40 hidden w-72 max-w-[90vw] shrink-0 flex-col bg-ink p-3 text-white [&.is-open]:flex lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-60">
+        <div class="flex min-h-14 items-center">
+            <a href="{{ route($user->isAdmin() ? 'admin.dashboard' : 'admin.orders.index') }}" class="flex min-h-11 min-w-0 grow items-center gap-2 px-3 font-display text-xl font-extrabold">
+                <x-icon name="dots" class="size-6 shrink-0 fill-taro text-taro" /><span class="truncate">{{ $settings->all()['name'] }}</span>
+            </a>
+            <button type="button" id="sidebar-close" class="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-white/10 lg:hidden" aria-label="Đóng menu"><x-icon name="x" /></button>
+        </div>
         <nav class="mt-3 grow space-y-1 overflow-y-auto" aria-label="Quản trị">
             @foreach($nav as [$route, $icon, $label, $match])
                 @php($on = request()->routeIs($match))
@@ -41,11 +44,11 @@
         </div>
     </aside>
 
-    <div class="min-w-0 grow">
-        <header class="flex min-h-16 flex-wrap items-center gap-3 border-b-[1.5px] border-line bg-paper px-4 py-2.5 lg:px-6">
+    <div id="admin-content" class="min-w-0 grow wrap-anywhere">
+        <header class="flex min-h-16 flex-wrap items-center gap-2 border-b-[1.5px] border-line bg-paper px-4 py-2.5 lg:px-6">
             <button type="button" id="sidebar-toggle" class="btn btn-line w-11 px-0 lg:hidden" aria-label="Mở menu" aria-expanded="false" aria-controls="admin-sidebar"><x-icon name="menu" /></button>
-            <h1 class="text-2xl">@yield('heading', 'Quản trị')</h1>
-            <div class="ml-auto flex flex-wrap items-center gap-2">@yield('actions')</div>
+            <h1 class="max-w-[calc(100%-3.25rem)] text-xl sm:text-2xl lg:max-w-full">@yield('heading', 'Quản trị')</h1>
+            <div class="admin-actions ml-auto flex flex-wrap items-center gap-2">@yield('actions')</div>
         </header>
         <main id="noi-dung" class="p-4 lg:p-6">
             @if(session('success') || session('error') || $errors->any())

@@ -12,21 +12,30 @@
     <figcaption class="font-display text-lg font-bold">{{ $title }}</figcaption>
     <div class="mt-8 flex gap-2" aria-hidden="true">
         <div class="money flex h-48 flex-col justify-between text-right text-[13px] leading-none text-ink-soft"><span>{{ $short($top) }}</span><span>{{ $short($top / 2) }}</span><span>0</span></div>
-        <div class="min-w-0 grow">
+        <div class="@container min-w-0 grow">
             <div class="relative h-48">
                 <div class="absolute inset-x-0 top-0 border-t border-line"></div><div class="absolute inset-x-0 top-1/2 border-t border-line"></div>
                 <div class="absolute inset-0 flex gap-[2px] border-b-[1.5px] border-ink">
                     @foreach($data as $key => $value)
-                        <div class="bar"><i style="height: {{ round($value * 100 / $top, 2) }}%"></i>
-                            <span style="bottom: {{ round($value * 100 / $top, 2) }}%">{{ $label($key) }}: @vnd($value)</span>
-                            @if($key === $peakKey)<b class="money absolute left-1/2 -translate-x-1/2 -translate-y-1 text-[13px] font-semibold" style="bottom: {{ round($value * 100 / $top, 2) }}%">{{ $short($value) }}</b>@endif
+                        <div class="bar" style="--point: {{ round(($loop->index + 0.5) * 100 / $loop->count, 2) }}%; --value: {{ round($value * 100 / $top, 2) }}%">
+                            <i></i>
+                            <span>{{ $label($key) }}: @vnd($value)</span>
+                            @if($key === $peakKey)<b class="money absolute -translate-y-1 text-[13px] font-semibold">{{ $short($value) }}</b>@endif
                         </div>
                     @endforeach
                 </div>
             </div>
             <div class="mt-1.5 flex gap-[2px] text-[13px] leading-none text-ink-soft">
                 @foreach($keys as $i => $key)
-                    <span class="relative h-4 min-w-0 flex-1">@if($i % $every === 0)<span class="absolute left-1/2 -translate-x-1/2 whitespace-nowrap">{{ $label($key) }}</span>@endif</span>
+                    <span class="relative h-4 min-w-0 flex-1">
+                        @if($i % $every === 0)
+                            <span @class([
+                                'absolute left-1/2 -translate-x-1/2 whitespace-nowrap',
+                                '@max-[23rem]:hidden' => $i % (2 * $every) !== 0,
+                                '@max-[23rem]:left-auto @max-[23rem]:right-0 @max-[23rem]:translate-x-0' => $loop->last,
+                            ])>{{ $label($key) }}</span>
+                        @endif
+                    </span>
                 @endforeach
             </div>
         </div>

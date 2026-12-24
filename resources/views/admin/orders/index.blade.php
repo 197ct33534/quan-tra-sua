@@ -4,14 +4,14 @@
 @section('heading', $list ? 'Danh sách đơn' : 'Bàn đơn')
 
 @section('actions')
-    <a href="{{ $list ? route('admin.orders.index') : route('admin.orders.index', ['view' => 'list']) }}" class="btn btn-line">{{ $list ? 'Bàn đơn' : 'Danh sách, tìm đơn' }}</a>
-    <button type="button" id="bell-toggle" class="btn btn-line"><x-icon name="bell" /><span>Bật chuông thông báo</span></button>
+    <a href="{{ $list ? route('admin.orders.index') : route('admin.orders.index', ['view' => 'list']) }}" class="btn btn-line">{{ $list ? 'Bàn đơn' : 'Danh sách đơn' }}</a>
+    <button type="button" id="bell-toggle" class="btn btn-line"><x-icon name="bell" /><span><span class="sm:hidden" aria-hidden="true">Bật chuông</span><span class="max-sm:sr-only">Bật chuông thông báo</span></span></button>
 @endsection
 
 @section('content')
 <div id="order-desk" data-version="{{ $version }}" data-latest-id="{{ $latestId }}" data-check-url="{{ route('admin.orders.check') }}">
     @if($list)
-        <form action="{{ route('admin.orders.index') }}" method="GET" class="mb-4 grid gap-2 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end">
+        <form action="{{ route('admin.orders.index') }}" method="GET" class="mb-4 grid grid-cols-1 items-end gap-2 sm:grid-cols-2 md:grid-cols-[minmax(0,1fr)_13rem_11rem_auto]">
             <input type="hidden" name="view" value="list">
             <label><span class="block text-sm font-medium">Mã đơn, tên hoặc số điện thoại</span><input type="search" name="q" value="{{ request('q') }}" class="field"></label>
             <label><span class="block text-sm font-medium">Trạng thái</span><select name="status" class="field"><option value="">Tất cả</option>@foreach($statuses as $key => $label)<option value="{{ $key }}" @selected(request('status') === $key)>{{ $label }}</option>@endforeach</select></label>
