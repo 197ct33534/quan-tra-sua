@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/menu', [MenuController::class, 'index'])->name('menu');
 Route::get('/giao-dien', [ThemeController::class, 'index'])->name('themes.index');
+Route::get('/giao-dien/hien-tai', [ThemeController::class, 'current'])->withoutMiddleware('web')->name('themes.current');
 Route::get('/giao-dien/{theme}', [ThemeController::class, 'preview'])->name('themes.preview');
 Route::get('/san-pham/{slug}', [ProductController::class, 'show'])->name('products.show');
 
@@ -87,6 +88,7 @@ Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(fun
         Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
         Route::get('settings', [SettingController::class, 'edit'])->name('settings.edit');
         Route::put('settings', [SettingController::class, 'update'])->name('settings.update');
+        Route::put('settings/theme', [SettingController::class, 'update'])->name('settings.theme');
         Route::resource('coupons', CouponController::class)->except('show');
         Route::post('coupons/{coupon}/toggle', [CouponController::class, 'toggle'])->name('coupons.toggle');
         Route::resource('categories', AdminCategoryController::class)->except('show');

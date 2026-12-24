@@ -1,5 +1,37 @@
 const vnd = (amount) => new Intl.NumberFormat('vi-VN').format(amount) + 'đ';
 
+// Chỉ tự tải lại trang chủ và thực đơn, tránh làm mất lựa chọn món hoặc thông tin thanh toán.
+const theme = document.querySelector('meta[name="shop-theme"]');
+if (theme) {
+    let checking = false;
+    const busy = () => document.hidden || document.querySelector(
+        'input:focus, textarea:focus, [data-quick-add] button:disabled, [data-menu][open]'
+    ) || [...document.querySelectorAll('input[type="search"]')].some(input => input.value !== input.defaultValue);
+
+    async function checkTheme() {
+        if (checking || busy()) return;
+        checking = true;
+        try {
+            const response = await fetch(theme.dataset.url, { cache: 'no-store' });
+            if (!response.ok) return;
+            const { revision } = await response.json();
+            if (revision && revision !== theme.content && !busy()) location.reload();
+        } catch {
+            // Thử lại ở lần kiểm tra kế tiếp khi có mạng.
+        } finally {
+            checking = false;
+        }
+    }
+
+    if ('BroadcastChannel' in window) {
+        const channel = new BroadcastChannel('shop-theme');
+        channel.onmessage = checkTheme;
+    }
+    setInterval(checkTheme, 20000);
+    document.addEventListener('visibilitychange', checkTheme);
+    window.addEventListener('pageshow', event => { if (event.persisted) checkTheme(); });
+}
+
 // Đóng menu khi bấm ra ngoài hoặc nhấn Esc.
 document.addEventListener('click', (event) => {
     document.querySelectorAll('[data-menu][open]').forEach((menu) => { if (!menu.contains(event.target)) menu.open = false; });

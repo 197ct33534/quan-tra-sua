@@ -20,7 +20,9 @@ Mở http://127.0.0.1:8088. Lệnh này dùng cơ sở dữ liệu riêng `datab
 | Nhân viên | `staff@trasua.test` | `password` |
 | Khách | `khach@trasua.test` | `password` |
 
-Có 11 giao diện trang bán hàng. Mở http://127.0.0.1:8088/giao-dien để xem cạnh nhau, hoặc dùng nút **Giao diện** ở góc trái dưới để đổi ngay tại trang đang xem. Gửi thẳng một giao diện bằng link dạng `/giao-dien/doi-tra`. Ở quán thật, chủ quán chọn trong **Cài đặt quán**; khách không thấy nút này.
+Có 11 giao diện trang bán hàng. Trong bản demo, mở http://127.0.0.1:8088/giao-dien để xem cạnh nhau hoặc dùng mục **Giao diện** trong menu. Link dạng `/giao-dien/doi-tra` chỉ đổi bản xem thử trên trình duyệt đang dùng.
+
+Ở quán thật, chủ quán vào **Cài đặt quán → Giao diện trang bán hàng**, chọn mẫu rồi bấm **Áp dụng giao diện**. Có thể áp dụng ngay từ bản xem thử. Trang chủ và thực đơn đang mở kiểm tra thay đổi mỗi 20 giây khi khách đang xem. Các trang chọn món, giỏ hàng và thanh toán dùng giao diện mới khi chuyển trang để giữ thông tin khách đang nhập.
 
 Thêm giao diện mới: khai báo trong `config/themes.php`, tạo `resources/views/themes/{khóa}/home.blade.php` và `card.blade.php`, `resources/css/themes/{khóa}.css`, rồi hai ảnh xem trước trong `public/images/themes/preview`.
 

@@ -26,6 +26,9 @@
     <title>{{ $fullTitle }}</title>
     <meta name="description" content="{{ $metaDescription }}">
     <meta name="theme-color" content="{{ config("themes.$themeKey.color") }}">
+    @if(request()->routeIs('home', 'menu'))
+        <meta name="shop-theme" content="{{ $shop['theme_revision'] }}" data-url="{{ route('themes.current') }}">
+    @endif
     <link rel="canonical" href="{{ url()->current() }}">
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <meta property="og:type" content="@yield('og_type', 'website')">
@@ -96,6 +99,16 @@
             @endguest
         </div>
     </header>
+
+    @if($preview && session()->has('theme') && auth()->user()?->isAdmin() && ! request()->routeIs('themes.index'))
+        <div class="flex flex-wrap items-center justify-center gap-3 bg-mist px-4 py-3">
+            <span>Đang xem thử <strong>{{ config("themes.$themeKey.name") }}</strong></span>
+            <a class="link" href="{{ route('themes.preview', 'thoat') }}">Thoát xem thử</a>
+            @if($themeKey !== $shop['theme'])
+                @include('themes.apply')
+            @endif
+        </div>
+    @endif
 
     @if(! $settings->isOpen())
         <p class="bg-yolk px-4 py-2.5 text-center font-medium">{{ $settings->closedMessage() }} Bạn vẫn xem món và chọn sẵn vào giỏ được.</p>

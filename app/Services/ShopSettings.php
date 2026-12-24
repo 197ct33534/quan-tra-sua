@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class ShopSettings
 {
@@ -14,6 +15,7 @@ class ShopSettings
         }
 
         return $attributes->get('shop_settings') + [
+            'theme_revision' => '0',
             'theme' => 'tem', 'name' => config('app.name'), 'slogan' => 'Đặt món online, giao tận nơi hoặc nhận tại quán.',
             'phone' => config('shop.phone'), 'address' => config('shop.address'), 'opens_at' => '08:00', 'closes_at' => '22:00', 'mode' => 'always',
             'shipping_fee' => PricingService::SHIPPING_FEE, 'free_shipping_from' => PricingService::FREE_SHIPPING_FROM,
@@ -25,6 +27,11 @@ class ShopSettings
 
     public function save(array $values): void
     {
+        // Lưu cùng một lần để các phiên xem thử biết khi nào quán áp dụng giao diện mới.
+        if (isset($values['theme'])) {
+            $values['theme_revision'] = (string) Str::uuid();
+        }
+
         $rows = [];
         foreach ($values as $key => $value) {
             $rows[] = compact('key', 'value');
@@ -33,14 +40,24 @@ class ShopSettings
         request()->attributes->remove('shop_settings');
     }
 
+    public function themeRevision(): string
+    {
+        return DB::table('settings')->where('key', 'theme_revision')->value('value') ?? '0';
+    }
+
     public function theme(): string
     {
-        $theme = $this->all()['theme'];
-        if ($this->canPreviewTheme()) {
-            $theme = session('theme', $theme);
+        $shop = $this->all();
+        $theme = $shop['theme'];
+        if ($this->canPreviewTheme() && session()->has('theme')) {
+            if (session('theme_preview_revision') === $shop['theme_revision']) {
+                $theme = session('theme');
+            } else {
+                session()->forget(['theme', 'theme_preview_revision']);
+            }
         }
 
-        return config()->has("themes.$theme") ? $theme : 'tem';
+        return isset(config('themes')[$theme]) ? $theme : 'tem';
     }
 
     /** Bản demo cho ai cũng thử được giao diện. Quán thật chỉ chủ quán thử được. */

@@ -11,8 +11,13 @@ class SettingsRequest extends FormRequest
 
     public function rules(): array
     {
+        $theme = ['required', 'string', Rule::in(array_keys(config('themes')))];
+        if ($this->routeIs('admin.settings.theme')) {
+            return ['theme' => $theme];
+        }
+
         return [
-            'theme' => ['sometimes', Rule::in(array_keys(config('themes')))],
+            'theme' => ['sometimes', ...$theme],
             'name' => 'required|string|max:255',
             'phone' => 'required|string|regex:/^0[0-9]{9}$/D',
             'address' => 'nullable|string|max:255',

@@ -4,18 +4,8 @@
 @section('heading', 'Cài đặt quán')
 
 @section('content')
-<form method="POST" action="{{ route('admin.settings.update') }}" class="max-w-4xl space-y-5">
+<form method="POST" action="{{ route('admin.settings.theme') }}" class="mb-5 max-w-4xl" @if(session('theme_published')) data-theme-published @endif>
     @csrf @method('PUT')
-    <section class="panel space-y-5 p-5">
-        <h2 class="text-xl">Nhận đơn</h2>
-        <div class="grid gap-5 sm:grid-cols-3">
-            <div><label class="label" for="mode">Trạng thái</label><select name="mode" id="mode" class="field">@foreach(['auto' => 'Theo giờ mở cửa', 'always' => 'Luôn nhận đơn', 'paused' => 'Tạm ngưng'] as $value => $label)<option value="{{ $value }}" @selected(old('mode', $shop['mode']) === $value)>{{ $label }}</option>@endforeach</select>@error('mode')<p class="field-error">{{ $message }}</p>@enderror</div>
-            <x-input name="opens_at" label="Mở cửa" type="time" :value="$shop['opens_at']" required />
-            <x-input name="closes_at" label="Đóng cửa" type="time" :value="$shop['closes_at']" required />
-            <x-input name="shipping_fee" label="Phí giao (đ)" type="number" min="0" step="1000" :value="$shop['shipping_fee']" required />
-            <x-input name="free_shipping_from" label="Miễn phí giao từ (đ)" type="number" min="0" step="1000" :value="$shop['free_shipping_from']" required />
-        </div>
-    </section>
     <section class="panel space-y-5 p-5">
         <div class="flex flex-wrap items-baseline justify-between gap-3"><h2 class="text-xl">Giao diện trang bán hàng</h2><a href="{{ route('themes.index') }}" class="link">Xem thử từng giao diện</a></div>
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -27,6 +17,24 @@
             @endforeach
         </div>
         @error('theme')<p class="field-error">{{ $message }}</p>@enderror
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <p>Khách đang thấy <strong>{{ config('themes')[$shop['theme']]['name'] ?? config('themes.tem.name') }}</strong>.</p>
+            <button class="btn btn-go">Áp dụng giao diện</button>
+        </div>
+    </section>
+</form>
+
+<form method="POST" action="{{ route('admin.settings.update') }}" class="max-w-4xl space-y-5">
+    @csrf @method('PUT')
+    <section class="panel space-y-5 p-5">
+        <h2 class="text-xl">Nhận đơn</h2>
+        <div class="grid gap-5 sm:grid-cols-3">
+            <div><label class="label" for="mode">Trạng thái</label><select name="mode" id="mode" class="field">@foreach(['auto' => 'Theo giờ mở cửa', 'always' => 'Luôn nhận đơn', 'paused' => 'Tạm ngưng'] as $value => $label)<option value="{{ $value }}" @selected(old('mode', $shop['mode']) === $value)>{{ $label }}</option>@endforeach</select>@error('mode')<p class="field-error">{{ $message }}</p>@enderror</div>
+            <x-input name="opens_at" label="Mở cửa" type="time" :value="$shop['opens_at']" required />
+            <x-input name="closes_at" label="Đóng cửa" type="time" :value="$shop['closes_at']" required />
+            <x-input name="shipping_fee" label="Phí giao (đ)" type="number" min="0" step="1000" :value="$shop['shipping_fee']" required />
+            <x-input name="free_shipping_from" label="Miễn phí giao từ (đ)" type="number" min="0" step="1000" :value="$shop['free_shipping_from']" required />
+        </div>
     </section>
     <section class="panel space-y-5 p-5">
         <h2 class="text-xl">Thông tin quán</h2>

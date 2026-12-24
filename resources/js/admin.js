@@ -1,3 +1,9 @@
+if (document.querySelector('[data-theme-published]') && 'BroadcastChannel' in window) {
+    const channel = new BroadcastChannel('shop-theme');
+    channel.postMessage('published');
+    channel.close();
+}
+
 document.addEventListener('submit', (event) => {
     const message = event.target.dataset.confirm;
     if (message && !window.confirm(message)) event.preventDefault();

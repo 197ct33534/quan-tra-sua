@@ -6,7 +6,7 @@
 @section('content')
 <div class="mx-auto max-w-7xl px-4 py-10 lg:px-8 lg:py-14">
     <h1 class="text-4xl lg:text-6xl">Chọn giao diện</h1>
-    <p class="mt-4 max-w-2xl text-lg">Cùng một quán, cùng thực đơn, {{ count($themes) }} cách trình bày. Bấm vào giao diện nào thì cả trang bán hàng đổi theo, bạn cứ đặt thử như khách.</p>
+    <p class="mt-4 max-w-2xl text-lg">Chọn một trong {{ count($themes) }} giao diện để xem thử trên trình duyệt này. @if(auth()->user()?->isAdmin()) Bấm “Áp dụng giao diện” để đổi cho tất cả khách hàng. @endif</p>
     <ul class="mt-10 grid gap-x-8 gap-y-14 md:grid-cols-2">
         @foreach($themes as $key => $theme)
             <li>
@@ -19,7 +19,14 @@
                 </a>
                 <p class="mt-2">{{ $theme['summary'] }}</p>
                 <p class="mt-1 text-ink-soft">Hợp với: {{ $theme['fits'] }}</p>
-                <a href="{{ route('themes.preview', $key) }}" class="btn {{ $settings->theme() === $key ? 'btn-line' : 'btn-go' }} mt-4">{{ $settings->theme() === $key ? 'Đang xem giao diện này' : 'Xem thử' }}</a>
+                <div class="mt-4 flex flex-wrap items-center gap-3">
+                    <a href="{{ route('themes.preview', $key) }}" class="btn btn-line">Xem thử</a>
+                    @if($settings->all()['theme'] === $key)
+                        <strong>Quán đang dùng</strong>
+                    @elseif(auth()->user()?->isAdmin())
+                        @include('themes.apply', ['themeKey' => $key])
+                    @endif
+                </div>
             </li>
         @endforeach
     </ul>

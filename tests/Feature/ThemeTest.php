@@ -98,9 +98,66 @@ class ThemeTest extends TestCase
     public function test_demo_lets_anyone_switch(): void
     {
         $this->app['env'] = 'demo';
-        $this->get('/giao-dien')->assertOk();
+        $this->get('/giao-dien')->assertOk()->assertDontSee(route('admin.settings.theme'));
         $this->get('/giao-dien/giay-trang')->assertRedirect(route('home'));
         $this->get('/')->assertSee('data-theme="giay-trang"', false)->assertSee('class="switcher"', false);
+    }
+
+    public function test_publishing_only_changes_the_theme_even_when_shop_information_is_incomplete(): void
+    {
+        $settings = app(ShopSettings::class);
+        $settings->save(['name' => 'Quán Mây', 'phone' => '']);
+        $this->getJson(route('themes.current'))->assertExactJson(['revision' => '0']);
+
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $this->get('/admin/settings')->assertSee(route('admin.settings.theme'));
+        $this->get('/giao-dien')->assertSee(route('admin.settings.theme'));
+        $this->get('/giao-dien/doi-tra');
+        $this->get('/')->assertSee(route('admin.settings.theme'));
+        $this->put(route('admin.settings.theme'), ['theme' => 'hong-tra', 'name' => 'Khác'])
+            ->assertRedirect(route('admin.settings.edit'))->assertSessionHasNoErrors()
+            ->assertSessionMissing('theme')->assertSessionMissing('theme_preview_revision');
+        $this->get('/admin/settings')->assertSee('data-theme-published');
+        $this->assertSame('Quán Mây', $settings->all()['name']);
+        $this->assertSame('', $settings->all()['phone']);
+        $revision = $settings->all()['theme_revision'];
+        $this->assertNotSame('0', $revision);
+        auth()->logout();
+        $this->getJson(route('themes.current'))->assertExactJson(['revision' => $revision]);
+        foreach (['/', '/menu', '/gio-hang'] as $page) {
+            $this->get($page)->assertSee('data-theme="hong-tra"', false);
+        }
+    }
+
+    public function test_previews_expire_only_when_the_shop_publishes_a_theme(): void
+    {
+        $this->app['env'] = 'demo';
+        $settings = app(ShopSettings::class);
+        $this->get('/giao-dien/doi-tra');
+        $settings->save(['name' => 'Quán Mây']);
+        $this->get('/')->assertSee('data-theme="doi-tra"', false);
+        $settings->save(['theme' => 'dem-pho']);
+        $this->get('/menu')->assertSee('data-theme="dem-pho"', false)->assertSessionMissing('theme');
+        $this->get('/giao-dien/doi-tra');
+        $this->get('/menu')->assertSee('data-theme="doi-tra"', false);
+        $settings->save(['theme' => 'dem-pho']);
+        $this->get('/')->assertSee('data-theme="dem-pho"', false);
+    }
+
+    public function test_only_admins_can_publish_and_only_configured_themes_are_accepted(): void
+    {
+        $url = route('admin.settings.theme');
+        $this->put($url, ['theme' => 'hong-tra'])->assertRedirect(route('login'));
+        foreach (['customer', 'staff'] as $role) {
+            $this->actingAs(User::factory()->create(['role' => $role]))
+                ->put($url, ['theme' => 'hong-tra'])->assertForbidden();
+        }
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        foreach ([[], ['theme' => 'tem.name'], ['theme' => ['tem']]] as $invalid) {
+            $this->put($url, $invalid)->assertSessionHasErrors('theme');
+        }
+        $this->get('/giao-dien/tem.name')->assertNotFound();
+        $this->assertSame('0', app(ShopSettings::class)->themeRevision());
     }
 
     public function test_unknown_saved_theme_falls_back(): void
