@@ -10,6 +10,8 @@ class Order extends Model
 {
     public const CANCELABLE = ['pending', 'confirmed'];
 
+    public const OPEN_STATUSES = ['pending', 'confirmed', 'preparing', 'delivering'];
+
     protected $fillable = [
         'order_code', 'user_id', 'customer_name', 'phone', 'address', 'note',
         'fulfillment', 'subtotal', 'discount', 'coupon_code', 'shipping_fee',

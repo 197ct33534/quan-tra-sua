@@ -64,8 +64,16 @@ class PricingService
             return ['coupon' => null, 'notice' => null];
         }
 
-        $coupon = Coupon::where('code', $code)->when($lock, fn ($q) => $q->lockForUpdate())->first();
-        $coupon?->loadCount('uses');
+        $query = Coupon::where('code', $code);
+        if ($lock) {
+            // Chờ transaction trước giữ mã xong mới đếm lượt dùng.
+            $coupon = $query->lockForUpdate()->first();
+            if ($coupon?->usage_limit !== null) {
+                $coupon->loadCount('uses');
+            }
+        } else {
+            $coupon = $query->withCount('uses')->first();
+        }
         if (! $coupon || ! $coupon->isCurrentlyValid()) {
             return ['coupon' => null, 'notice' => 'Mã giảm giá không còn hiệu lực.'];
         }

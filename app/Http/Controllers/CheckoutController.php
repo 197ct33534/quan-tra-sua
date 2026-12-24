@@ -96,8 +96,9 @@ class CheckoutController extends Controller
 
             $order->logs()->create(['to_status' => 'pending', 'user_id' => Auth::id()]);
 
-            foreach ($items as $item) {
-                OrderItem::create([
+            // fillAndInsert giữ cách mã hóa topping và dấu thời gian của model.
+            foreach (array_chunk($items, 50) as $batch) {
+                OrderItem::query()->fillAndInsert(array_map(fn ($item) => [
                     'order_id' => $order->id,
                     'product_id' => $item['product_id'],
                     'product_name' => $item['name'],
@@ -111,7 +112,7 @@ class CheckoutController extends Controller
                     'toppings' => $item['toppings'],
                     'options_fee' => $item['options_fee'],
                     'line_total' => $item['line_total'],
-                ]);
+                ], $batch));
             }
 
             return $order;
@@ -143,7 +144,6 @@ class CheckoutController extends Controller
 
         $order = Order::where('order_code', $recent['code'] ?? '')
             ->where('phone', $recent['phone'] ?? '')
-            ->with('items.product.category', 'logs')
             ->firstOrFail();
 
         if (request()->expectsJson()) {
@@ -151,7 +151,7 @@ class CheckoutController extends Controller
         }
 
         return view('orders.show', [
-            'order' => $order,
+            'order' => $order->load('items.product.category', 'logs'),
             'placed' => true,
         ]);
     }

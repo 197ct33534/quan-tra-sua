@@ -13,7 +13,7 @@ class ReportController extends Controller
     public function index(ReportRequest $request, SalesReport $report): View|StreamedResponse
     {
         [$from,$to] = $request->dates();
-        $data = $report->breakdown($from, $to) + $report->totals($from, $to) + $report->ratios($from, $to);
+        $data = $report->breakdown($from, $to) + $report->ratios($from, $to);
         if (! $request->boolean('csv')) {
             return view('admin.reports', compact('from', 'to') + $data);
         }

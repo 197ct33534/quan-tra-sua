@@ -164,8 +164,10 @@ class CartService
     public function unavailableMessage(): ?string
     {
         $items = collect($this->items());
-        $products = Product::available()->whereIn('id', $items->pluck('product_id'))->with('sizes')->get()->keyBy('id');
-        $active = Topping::active()->whereIn('id', $items->pluck('toppings')->flatten(1)->pluck('id'))->pluck('id')->flip();
+        $products = Product::available()->whereIn('id', $items->pluck('product_id')->unique())
+            ->with('sizes:product_id,code')->get(['id', 'has_options'])->keyBy('id');
+        $ids = $items->pluck('toppings')->flatten(1)->pluck('id')->unique();
+        $active = $ids->isEmpty() ? collect() : Topping::active()->whereIn('id', $ids)->pluck('id')->flip();
         foreach ($items as $item) {
             if ($item['quantity'] > 50) {
                 return 'Mỗi dòng giỏ hàng chỉ được tối đa 50 phần. Vui lòng giảm số lượng.';

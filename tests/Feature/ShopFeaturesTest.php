@@ -303,6 +303,62 @@ class ShopFeaturesTest extends TestCase
         return $count;
     }
 
+    public function test_order_date_filters_include_both_ends_of_the_day_only(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $this->travelTo(today()->setTime(12, 0));
+        $day = today();
+        $orders = [];
+        foreach ([$day->copy()->subSecond(), $day, $day->copy()->endOfDay(), $day->copy()->addDay()] as $time) {
+            $order = $this->order(['status' => 'completed', 'completed_at' => $time]);
+            $order->forceFill(['created_at' => $time])->saveQuietly();
+            $orders[] = $order->id;
+        }
+        $this->get('/admin/orders?date='.$day->toDateString())->assertOk()
+            ->assertViewHas('orders', fn ($page) => $page->pluck('id')->all() === [$orders[2], $orders[1]]);
+        $this->get('/admin/orders')->assertOk()->assertViewHas('deskCounts', fn ($counts) => $counts['completed_today'] === 2);
+    }
+
+    public function test_polling_tracks_new_orders_and_payment_changes_in_one_query(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $first = $this->order();
+        $second = $this->order(['payment_method' => 'vietqr']);
+        $url = '/admin/orders/check-new?after_id='.$first->id;
+        $this->assertSame(1, $this->queryCount($url));
+        $before = $this->getJson($url)->assertJson(['latest_id' => $second->id, 'pending_count' => 2, 'new_count' => 1])->json('version');
+        $this->put("/admin/orders/$second->id/payment", ['paid' => 1])->assertSessionHas('success');
+        $paid = $this->getJson($url)->json('version');
+        $this->assertNotSame($before, $paid);
+        $this->put("/admin/orders/$second->id/payment", ['paid' => 0])->assertSessionHas('success');
+        $this->assertNotSame($paid, $this->getJson($url)->json('version'));
+    }
+
+    public function test_checkout_batches_items_and_status_check_skips_order_details(): void
+    {
+        $cart = app(CartService::class);
+        $product = $this->product();
+        $topping = Topping::create(['name' => 'Kem', 'price' => 5000, 'is_active' => true]);
+        $cart->add($product, 2, 'M', [$topping->id], ['sugar' => 50]);
+        $cart->add($product, 1, 'S');
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->post('/thanh-toan', $this->checkout())->assertSessionHas('success');
+        $writes = collect(DB::getQueryLog())->filter(fn ($q) => str_starts_with($q['query'], 'insert into') && str_contains($q['query'], 'order_items'));
+        DB::disableQueryLog();
+        $this->assertCount(1, $writes);
+        $items = Order::sole()->items()->orderBy('id')->get();
+        $this->assertCount(2, $items);
+        $this->assertSame('Kem', $items[0]->toppings[0]['name']);
+        $this->assertSame(50, $items[0]->sugar);
+        $this->assertNotNull($items[1]->created_at);
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->getJson(route('checkout.success'))->assertOk()->assertJson(['status' => 'pending']);
+        $this->assertCount(1, DB::getQueryLog());
+        DB::disableQueryLog();
+    }
+
     public function test_menu_board_and_cart_query_counts_do_not_grow_with_rows(): void
     {
         $this->actingAs($this->user('admin'));
@@ -313,7 +369,7 @@ class ShopFeaturesTest extends TestCase
             $this->order()->items()->create(['product_id' => $p->id, 'product_name' => 'Trà', 'quantity' => 1, 'unit_price' => 10000, 'line_total' => 10000]);
         };
         $add();
-        $limits = ['/menu' => 7, '/admin/orders' => 11, '/gio-hang' => 5, '/thanh-toan' => 5];
+        $limits = ['/' => 5, '/menu' => 5, '/admin/orders' => 6, '/admin/orders?view=list&partial=1' => 3, '/gio-hang' => 4, '/thanh-toan' => 5];
         foreach ($limits as $url => $limit) {
             $before[$url] = $this->queryCount($url);
             $this->assertLessThanOrEqual($limit, $before[$url], $url);

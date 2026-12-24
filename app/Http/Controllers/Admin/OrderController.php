@@ -14,6 +14,7 @@ use App\Support\Like;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class OrderController extends Controller
@@ -23,13 +24,18 @@ class OrderController extends Controller
         $list = $request->query('view') === 'list' || $request->anyFilled(['status', 'q', 'date']);
         $statuses = Order::STATUSES;
         $statuses['delivering'] = 'Đang giao / Sẵn sàng lấy';
-        $columns = array_slice($statuses, 0, 4, true);
-        $latestId = (int) Order::max('id');
-        $version = $this->version($latestId);
-        $query = Order::with('items');
+        $columns = array_intersect_key($statuses, array_flip(Order::OPEN_STATUSES));
+        $partial = $request->boolean('partial');
+        $snapshot = $partial ? [] : $this->snapshot();
+        $deskCounts = [];
+        $refunds = collect();
         if ($list) {
-            $orders = $query->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
-                ->when($request->filled('date'), fn ($q) => $q->whereDate('created_at', $request->date))
+            $orders = Order::with('items:id,order_id,product_name,quantity,size')
+                ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
+                ->when($request->filled('date'), function ($q) use ($request) {
+                    $start = $request->date('date', '!Y-m-d');
+                    $q->where('created_at', '>=', $start)->where('created_at', '<', $start->copy()->addDay());
+                })
                 ->when($request->filled('q'), function ($query) use ($request) {
                     $term = Like::contains(trim($request->q));
                     $phone = TrackOrderRequest::normalizePhone($request->q);
@@ -41,32 +47,50 @@ class OrderController extends Controller
                     });
                 })->latest()->orderByDesc('id')->paginate(15)->appends($request->except('partial'));
         } else {
-            $orders = $query->whereIn('status', array_keys($columns))->oldest()->orderBy('id')->get()->groupBy('status');
+            $orders = Order::with('items')->whereIn('status', Order::OPEN_STATUSES)->oldest()->orderBy('id')->get()->groupBy('status');
+            $deskCounts = $orders->map->count()->all() + array_fill_keys(Order::OPEN_STATUSES, 0);
+            $start = today();
+            $deskCounts['completed_today'] = Order::where('status', 'completed')
+                ->where('completed_at', '>=', $start)->where('completed_at', '<', $start->copy()->addDay())->count();
+            $refunds = Order::where('status', 'cancelled')->whereNotNull('paid_at')->oldest()->get(['id', 'order_code', 'total']);
         }
-        $deskCounts = Order::selectRaw('status, count(*) as qty')->groupBy('status')->pluck('qty', 'status')->all() + array_fill_keys(array_keys($columns), 0);
-        $deskCounts['completed_today'] = Order::where('status', 'completed')->whereDate('completed_at', today())->count();
 
-        $refunds = $list ? collect() : Order::where('status', 'cancelled')->whereNotNull('paid_at')->oldest()->get();
-
-        return view($request->boolean('partial') ? 'admin.orders._board' : 'admin.orders.index',
-            compact('list', 'orders', 'columns', 'statuses', 'version', 'latestId', 'deskCounts', 'refunds'));
+        return view($partial ? 'admin.orders._board' : 'admin.orders.index',
+            compact('list', 'orders', 'columns', 'statuses', 'deskCounts', 'refunds') + $snapshot);
     }
 
-    private function version(int $latestId): string
+    /** Đọc cùng một thời điểm, mỗi truy vấn con dùng chỉ mục riêng. */
+    private function snapshot(?int $afterId = null): array
     {
-        return implode(':', [OrderStatusLog::max('id'), $latestId, Order::whereNotNull('paid_at')->count(), today()->toDateString()]);
+        $query = DB::query()
+            ->selectSub(Order::selectRaw('MAX(id)'), 'latest_id')
+            ->selectSub(OrderStatusLog::selectRaw('MAX(id)'), 'log_id')
+            ->selectSub(Order::whereNull('paid_at')->selectRaw('COUNT(*)'), 'unpaid');
+
+        if ($afterId !== null) {
+            $query->selectSub(Order::where('status', 'pending')->selectRaw('COUNT(*)'), 'pending_count')
+                ->selectSub(Order::where('id', '>', $afterId)->selectRaw('COUNT(*)'), 'new_count');
+        }
+
+        $row = $query->first();
+        $latestId = (int) $row->latest_id;
+        $version = implode(':', [$row->log_id, $latestId, $row->unpaid, today()->toDateString()]);
+
+        if ($afterId === null) {
+            return compact('latestId', 'version');
+        }
+
+        return [
+            'pending_count' => (int) $row->pending_count,
+            'latest_id' => $latestId,
+            'new_count' => (int) $row->new_count,
+            'version' => $version,
+        ];
     }
 
     public function checkNew(Request $request): JsonResponse
     {
-        $latestId = (int) Order::max('id');
-
-        return response()->json([
-            'pending_count' => Order::where('status', 'pending')->count(),
-            'latest_id' => $latestId,
-            'new_count' => Order::where('id', '>', $request->integer('after_id'))->count(),
-            'version' => $this->version($latestId),
-        ]);
+        return response()->json($this->snapshot($request->integer('after_id')));
     }
 
     public function labels(Order $order): View

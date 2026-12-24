@@ -13,9 +13,12 @@ class SalesReport
     {
         $result = Order::where('status', 'completed')->whereBetween('completed_at', [$from, $to])
             ->selectRaw('COUNT(*) as qty, SUM(total) as revenue')->first();
-        $revenue = (int) $result->revenue;
-        $count = (int) $result->qty;
 
+        return $this->summary((int) $result->revenue, (int) $result->qty);
+    }
+
+    private function summary(int $revenue, int $count): array
+    {
         return ['revenue' => $revenue, 'count' => $count, 'average' => $count ? intdiv($revenue, $count) : 0];
     }
 
@@ -27,10 +30,12 @@ class SalesReport
         }
         $hourly = array_fill(0, 24, 0);
         // DATETIME có cùng dạng YYYY-MM-DD HH:MM:SS trên SQLite và MySQL.
+        $count = 0;
         $rows = Order::where('status', 'completed')->whereBetween('completed_at', [$from, $to])
-            ->selectRaw('SUBSTR(completed_at,1,13) as slot, SUM(total) as revenue')
-            ->groupBy('slot')->get();
+            ->selectRaw('SUBSTR(completed_at,1,13) as slot, SUM(total) as revenue, COUNT(*) as qty')
+            ->groupBy('slot')->toBase()->get();
         foreach ($rows as $row) {
+            $count += (int) $row->qty;
             $daily[substr($row->slot, 0, 10)] += (int) $row->revenue;
             $hourly[(int) substr($row->slot, 11, 2)] += (int) $row->revenue;
         }
@@ -40,7 +45,7 @@ class SalesReport
             ->groupBy('product_id')->groupByRaw('CASE WHEN product_id IS NULL THEN order_items.product_name ELSE NULL END')
             ->orderByDesc('qty')->orderBy('product_name')->limit(10)->get();
 
-        return compact('daily', 'hourly', 'top');
+        return compact('daily', 'hourly', 'top') + $this->summary(array_sum($daily), $count);
     }
 
     public function ratios(CarbonInterface $from, CarbonInterface $to): array

@@ -20,8 +20,7 @@ class ProductController extends Controller
             ? Topping::active()->orderBy('name')->get()
             : collect();
 
-        $related = Product::available()->with('sizes', 'category')
-            ->where('category_id', $product->category_id)
+        $related = $product->category->products()->where('is_available', true)->with('sizes')->chaperone('category')
             ->where('id', '!=', $product->id)
             ->take(4)
             ->get();

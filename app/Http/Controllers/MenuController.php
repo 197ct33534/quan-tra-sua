@@ -15,15 +15,13 @@ class MenuController extends Controller
             ->orderBy('sort_order')
             ->get();
 
-        $query = Product::available()->with('sizes', 'category');
+        $query = Product::where('is_available', true)->with('sizes');
 
         $activeCategory = null;
         if ($request->filled('category')) {
             $activeCategory = $categories->firstWhere('slug', $request->category);
-            if ($activeCategory) {
-                $query->where('category_id', $activeCategory->id);
-            }
         }
+        $query->whereIn('category_id', $activeCategory ? [$activeCategory->id] : $categories->modelKeys());
 
         if ($request->filled('q')) {
             $query->search($request->string('q')->toString());
@@ -45,11 +43,14 @@ class MenuController extends Controller
             default => $sort = 'default',
         };
 
-        $order = $categories->modelKeys();
-        $groups = $query->orderBy('sort_order')->orderBy('id')->get()->groupBy('category_id')
-            ->sortBy(fn ($items, $id) => array_search($id, $order, true));
-
-        $bestIds = Product::bestSellers()->modelKeys();
+        $byCategory = $query->orderBy('sort_order')->orderBy('id')->get()->groupBy('category_id');
+        $groups = collect();
+        foreach ($categories as $category) {
+            if ($items = $byCategory->get($category->id)) {
+                $groups->put($category->id, $items->each->setRelation('category', $category));
+            }
+        }
+        $bestIds = $groups->isEmpty() ? [] : Product::bestSellerQuery()->pluck('products.id')->all();
 
         return view('menu', compact('categories', 'groups', 'activeCategory', 'bestIds', 'sort'));
     }

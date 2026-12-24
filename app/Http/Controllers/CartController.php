@@ -23,15 +23,27 @@ class CartController extends Controller
 
     public function index(): View
     {
+        $items = $this->cart->items();
+        if (empty($items)) {
+            return view('cart.index', ['items' => [], 'subtotal' => 0]);
+        }
+
         $quote = $this->pricing->quote($this->cart->subtotal());
+        $couponCode = session(PricingService::SESSION_KEY);
+        $now = now();
+        $coupons = $couponCode ? collect() : Coupon::where('is_active', true)
+            ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now))
+            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', $now))
+            ->withCount('uses')->orderBy('min_order_value')->get()->filter->isCurrentlyValid();
 
         return view('cart.index', [
-            'items' => $this->cart->items(),
+            'items' => $items,
             'subtotal' => $quote['subtotal'],
             'discount' => $quote['discount'],
-            'couponCode' => session(PricingService::SESSION_KEY),
-            'coupons' => Coupon::withCount('uses')->orderBy('min_order_value')->get()->filter->isCurrentlyValid(),
-            'products' => Product::available()->with('category')->whereIn('id', array_column($this->cart->items(), 'product_id'))->get()->keyBy('id'),
+            'couponCode' => $couponCode,
+            'coupons' => $coupons,
+            'products' => Product::available()->with('category:id,name,tone')->whereIn('id', array_unique(array_column($items, 'product_id')))
+                ->get(['id', 'category_id', 'slug'])->keyBy('id'),
             'couponNotice' => $quote['notice'],
         ]);
     }

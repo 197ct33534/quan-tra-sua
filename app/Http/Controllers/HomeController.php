@@ -4,24 +4,30 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Product;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\View\View;
 
 class HomeController extends Controller
 {
     public function index(): View
     {
-        $featured = Product::bestSellers();
-        if ($featured->isEmpty()) {
-            $featured = Product::available()->where('is_featured', true)->orderBy('sort_order')->limit(8)->get();
-        }
-
-        $featured->load('sizes', 'category');
         $byCategory = Category::where('is_active', true)
-            ->with(['availableProducts' => fn ($q) => $q->with('sizes')->orderBy('sort_order')])
+            ->with(['availableProducts' => fn ($q) => $q->chaperone('category')->with('sizes')->orderBy('sort_order')])
             ->orderBy('sort_order')
             ->get();
-        // Gắn sẵn danh mục để trang chủ không truy vấn lại theo từng món.
-        $byCategory->each(fn ($category) => $category->availableProducts->each->setRelation('category', $category));
+
+        // Dùng lại món, danh mục và size đã tải, chỉ lấy số phần bán được từ bảng đơn.
+        $products = $byCategory->flatMap->availableProducts->keyBy('id');
+        $featured = new Collection;
+        foreach (Product::bestSellerQuery()->pluck('sales.sold', 'products.id') as $id => $sold) {
+            if ($product = $products->get($id)) {
+                $product->sold = $sold;
+                $featured->push($product);
+            }
+        }
+        if ($featured->isEmpty()) {
+            $featured = new Collection($products->where('is_featured', true)->sortBy('sort_order')->take(8)->values());
+        }
 
         return view('home', compact('featured', 'byCategory'));
     }

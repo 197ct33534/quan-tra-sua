@@ -17,7 +17,7 @@ class OrderController extends Controller
 {
     public function index(): View
     {
-        $orders = Auth::user()->orders()->with('items')->paginate(10);
+        $orders = Auth::user()->orders()->with('items:id,order_id,quantity,product_name')->paginate(10);
 
         return view('orders.index', compact('orders'));
     }
@@ -40,7 +40,8 @@ class OrderController extends Controller
     {
         $order = Auth::user()->orders()->where('order_code', $code)->with('items')->firstOrFail();
         $products = Product::available()->with('sizes')->whereIn('id', $order->items->pluck('product_id'))->get()->keyBy('id');
-        $toppings = Topping::active()->get();
+        $ids = $order->items->pluck('toppings')->flatten(1)->pluck('id')->filter()->unique();
+        $toppings = $ids->isEmpty() ? collect() : Topping::active()->whereIn('id', $ids)->get();
         $skipped = [];
         $added = 0;
         foreach ($order->items as $item) {

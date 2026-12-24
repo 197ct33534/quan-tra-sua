@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\Like;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -119,7 +120,7 @@ class Product extends Model
         });
     }
 
-    public static function bestSellers()
+    public static function bestSellerQuery(): Builder
     {
         $sales = OrderItem::join('orders', 'orders.id', '=', 'order_items.order_id')
             ->whereBetween('orders.created_at', [now()->subDays(30), now()])
@@ -128,6 +129,6 @@ class Product extends Model
             ->groupBy('product_id');
 
         return static::available()->joinSub($sales, 'sales', 'sales.product_id', '=', 'products.id')
-            ->select('products.*', 'sales.sold')->orderByDesc('sold')->orderBy('products.id')->limit(8)->get();
+            ->orderByDesc('sales.sold')->orderBy('products.id')->limit(8);
     }
 }
