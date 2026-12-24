@@ -34,7 +34,7 @@
     @if($item)
         <input type="hidden" name="row_id" value="{{ $rowId }}">
     @endif
-    <div class="grid lg:grid-cols-2">
+    <div class="grid grid-cols-1 lg:grid-cols-2">
         <div class="bg-tone lg:border-r-(length:--stroke) lg:border-edge">
             <div class="mx-auto lg:sticky lg:top-16 lg:flex lg:h-[calc(100vh-4rem)] lg:flex-col lg:items-center lg:justify-center">
                 <nav class="px-4 pt-4 text-sm font-medium lg:absolute lg:left-8 lg:top-2 lg:px-0" aria-label="Đường dẫn">
@@ -42,15 +42,15 @@
                     <span aria-hidden="true">/</span>
                     <a href="{{ route('menu', ['category' => $product->category->slug]) }}" class="inline-flex min-h-11 items-center hover:underline">{{ $product->category->name }}</a>
                 </nav>
-                <img src="{{ $product->image_url }}" alt="{{ $product->name }}" width="1024" height="1024" fetchpriority="high" class="mx-auto aspect-square w-full max-w-sm object-cover lg:max-w-[min(100%,calc(100vh-9rem))]">
+                <img src="{{ $product->image_url }}" alt="{{ $product->name }}" width="1024" height="1024" fetchpriority="high" class="mx-auto aspect-square w-full max-w-[min(38svh,24rem)] object-cover lg:max-w-[min(100%,calc(100dvh-9rem))]">
                 <x-tem class="absolute bottom-8 left-8 hidden w-72 -rotate-2 lg:block" aria-hidden="true" :name="$product->name" :line="OrderItem::variantLine($chosen)" :tone="$tone === 'yolk' ? 'taro' : 'yolk'" :corner="'× '.$quantity" />
             </div>
         </div>
 
-        <div class="px-4 pb-32 pt-6 lg:px-12 lg:pb-16 lg:pt-12">
+        <div class="px-4 pb-10 pt-6 lg:px-8 lg:pb-16 lg:pt-12 xl:px-12">
             <div class="mx-auto max-w-xl space-y-7">
                 <div>
-                    <h1 class="text-4xl lg:text-5xl">{{ $product->name }}</h1>
+                    <h1 class="text-3xl sm:text-4xl lg:text-5xl">{{ $product->name }}</h1>
                     @if($product->description)<p class="mt-3 text-lg">{{ $product->description }}</p>@endif
                     @if($item)<p class="notice mt-4 bg-yolk">Bạn đang sửa món trong giỏ. Giá tính theo thực đơn hiện tại.</p>@endif
                 </div>
@@ -65,7 +65,7 @@
                                 @foreach($product->sizes as $size)
                                     <label class="opt">
                                         <input type="radio" name="size" value="{{ $size->code }}" data-fee="{{ (int) $size->price }}" @checked($chosenSize->is($size))>
-                                        <span class="flex-col gap-0 py-3"><b class="font-semibold">{{ $size->label }}</b><small class="money text-sm">{{ $size->price > 0 ? '+'.number_format($size->price, 0, ',', '.').'đ' : 'Giá gốc' }}</small></span>
+                                        <span class="flex-col gap-0 px-1 py-3"><b class="font-semibold">{{ $size->label }}</b><small class="text-sm">{{ $size->price > 0 ? '+'.number_format($size->price, 0, ',', '.').'đ' : 'Giá gốc' }}</small></span>
                                     </label>
                                 @endforeach
                             </div>
@@ -90,7 +90,7 @@
                     @if($toppings->isNotEmpty())
                         <fieldset>
                             <legend class="label text-lg">Topping <span class="font-normal text-ink-soft">(chọn bao nhiêu cũng được)</span></legend>
-                            <div class="grid gap-2 sm:grid-cols-2">
+                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                                 @foreach($toppings as $topping)
                                     <label class="opt"><input type="checkbox" name="toppings[]" value="{{ $topping->id }}" data-fee="{{ (int) $topping->price }}" data-name="{{ $topping->name }}" @checked(in_array($topping->id, $chosenToppings))><span class="justify-between"><b class="text-left font-semibold">{{ $topping->name }}</b><small class="money text-sm">+@vnd($topping->price)</small></span></label>
                                 @endforeach
@@ -108,7 +108,7 @@
                     </fieldset>
                 @endif
 
-                <div class="grid items-end gap-5 sm:grid-cols-[1fr_auto] lg:block">
+                <div class="grid grid-cols-1 items-end gap-5 sm:grid-cols-[minmax(0,1fr)_auto] lg:block">
                     <x-tem class="lg:hidden" :name="$product->name" :line="OrderItem::variantLine($chosen)" :tone="$tone" :corner="'× '.$quantity" :price="$unit * $quantity" />
                     <div>
                         <label class="label" for="qty">Số lượng</label>
@@ -120,7 +120,7 @@
                     </div>
                 </div>
 
-                <div class="fixed inset-x-0 bottom-0 z-30 border-t-(length:--stroke) border-edge bg-paper p-3 lg:static lg:border-0 lg:bg-transparent lg:p-0">
+                <div class="buy-bar fixed inset-x-0 bottom-0 z-30 border-t-(length:--stroke) border-edge bg-paper p-3 lg:static lg:border-0 lg:bg-transparent lg:p-0">
                     <button class="btn btn-go w-full py-3 text-lg" @disabled(! $canBuy)>{{ $action }}, <span class="money" id="sticky-price" data-total>@vnd($unit * $quantity)</span></button>
                 </div>
             </div>
@@ -129,7 +129,7 @@
 </form>
 
 @if($related->isNotEmpty())
-    <section class="border-t-(length:--stroke) border-edge pb-24 lg:pb-0">
+    <section class="border-t-(length:--stroke) border-edge">
         <div class="mx-auto max-w-7xl px-4 py-12 lg:px-8 lg:py-16">
             <h2 class="text-3xl lg:text-4xl">Cùng nhóm {{ $product->category->name }}</h2>
             <div class="menu-grid mt-6">

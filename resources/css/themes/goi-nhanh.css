@@ -26,6 +26,6 @@ html[data-theme] {
 @media (min-width: 40rem) { .menu-grid, .band .menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 64rem) { .menu-grid, .band .menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; } }
 .sheetcard { background: #fff; border-radius: 1.25rem; box-shadow: 0 1px 10px #0000000d; }
-.dock { position: fixed; z-index: 35; inset: auto .75rem .75rem; }
+.dock { position: fixed; z-index: 35; inset: auto .75rem calc(.75rem + env(safe-area-inset-bottom)); }
 @media (min-width: 64rem) { .dock { display: none; } }
-@media (max-width: 63.99rem) { body:has(.dock) { padding-bottom: 5rem; } }
+@media (max-width: 63.99rem) { body:has(.dock) { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); } }

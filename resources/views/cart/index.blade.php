@@ -14,7 +14,7 @@
             <a href="{{ route('menu') }}" class="btn btn-go mt-5">Chọn món</a>
         </div>
     @else
-        <div class="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_24rem]">
+        <div class="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
             <ul class="space-y-5">
                 @foreach($items as $rowId => $item)
                     @php($product = $products->get($item['product_id']))
@@ -26,10 +26,10 @@
                                 @csrf
                                 <input type="hidden" name="row_id" value="{{ $rowId }}">
                                 <label class="sr-only" for="note-{{ $rowId }}">Ghi chú cho {{ $item['name'] }}</label>
-                                <input type="text" name="note" id="note-{{ $rowId }}" value="{{ $item['note'] ?? '' }}" maxlength="200" autocomplete="off" placeholder="Ghi chú, ví dụ: không ống hút" class="field">
+                                <input type="text" name="note" id="note-{{ $rowId }}" value="{{ $item['note'] ?? '' }}" maxlength="200" autocomplete="off" placeholder="Ghi chú cho món" class="field">
                                 <button class="btn btn-line shrink-0">Lưu</button>
                             </form>
-                            <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                            <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:grid max-sm:grid-cols-[1fr_auto]">
                                 <form action="{{ route('cart.update') }}" method="POST" class="flex items-center gap-1">
                                     @csrf
                                     <input type="hidden" name="row_id" value="{{ $rowId }}">
@@ -38,14 +38,14 @@
                                     <button name="quantity" value="{{ $item['quantity'] + 1 }}" class="btn btn-line w-11 px-0" aria-label="Thêm một {{ $item['name'] }}" @disabled($item['quantity'] >= 50)><x-icon name="plus" /></button>
                                 </form>
                                 @if($product)
-                                    <a href="{{ route('products.show', [$product->slug, 'edit' => $rowId]) }}" class="link py-2">Sửa món</a>
+                                    <a href="{{ route('products.show', [$product->slug, 'edit' => $rowId]) }}" class="link inline-flex min-h-11 items-center justify-self-end">Sửa món</a>
                                 @endif
-                                <form action="{{ route('cart.remove') }}" method="POST">
+                                <form action="{{ route('cart.remove') }}" method="POST" class="max-sm:col-start-2 max-sm:row-start-2 max-sm:justify-self-end">
                                     @csrf
                                     <input type="hidden" name="row_id" value="{{ $rowId }}">
-                                    <button class="link py-2" aria-label="Xóa {{ $item['name'] }}">Xóa</button>
+                                    <button class="link min-h-11 min-w-11 text-right" aria-label="Xóa {{ $item['name'] }}">Xóa</button>
                                 </form>
-                                <p class="money ml-auto text-xl font-bold">@vnd($item['line_total'])</p>
+                                <p class="money text-xl font-bold max-sm:col-start-1 max-sm:row-start-2 sm:ml-auto">@vnd($item['line_total'])</p>
                             </div>
                         </x-tem>
                     </li>
@@ -96,7 +96,7 @@
                 <dl class="space-y-2 border-t border-line pt-5">
                     <div class="flex justify-between"><dt>Tiền món</dt><dd class="money">@vnd($subtotal)</dd></div>
                     @if($discount > 0)<div class="flex justify-between"><dt>Giảm giá</dt><dd class="money">-@vnd($discount)</dd></div>@endif
-                    <div class="flex justify-between text-xl font-bold"><dt>Chưa gồm phí giao</dt><dd class="money">@vnd($subtotal - $discount)</dd></div>
+                    <div class="flex flex-wrap justify-between gap-x-2 text-xl font-bold"><dt>Chưa gồm phí giao</dt><dd class="money ml-auto">@vnd($subtotal - $discount)</dd></div>
                 </dl>
                 @if($settings->isOpen())
                     <a href="{{ route('checkout.index') }}" class="btn btn-go w-full py-3 text-lg">Đặt hàng</a>

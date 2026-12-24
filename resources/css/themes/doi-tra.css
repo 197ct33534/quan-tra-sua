@@ -14,7 +14,7 @@ html[data-theme] {
 .site-header .btn-ink:hover { background: #fff; }
 .site-header [data-cart-count] { background: #0c4a2a; color: #fff; }
 .is-home .site-header { background: linear-gradient(#04200fcc, #04200f66); backdrop-filter: blur(6px); border-color: transparent; position: fixed; inset-inline: 0; }
-.is-home .site-header details > div { background: #0c4a2a; }
+.is-home .site-header [data-menu] > div { background: #0c4a2a; }
 .site-header a[aria-current] { text-decoration-color: #b5d44a; }
 .site-footer { background: #0c4a2a; }
 .band { background: transparent; border-color: var(--color-edge); }

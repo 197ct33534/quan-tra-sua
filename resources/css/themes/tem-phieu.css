@@ -7,6 +7,7 @@
 @import '@fontsource/ibm-plex-mono/vietnamese-600.css';
 
 html[data-theme] {
+    --header-border: 6px;
     --font-display: 'Alfa Slab One', 'Be Vietnam Pro', serif; --mono: 'IBM Plex Mono', ui-monospace, monospace;
     --display-weight: 400; --display-spacing: .01em; --stroke: 2px; --radius-btn: 0; --radius-field: 0; --radius-tem: 0; --radius-lg: 0; --radius-xl: 0;
     --color-ink: #2f3d1f; --color-ink-soft: #565c43; --color-line: #d2cab4; --color-edge: #2f3d1f; --color-paper: #f7f2e5; --color-mist: #e9e3d3;
@@ -16,7 +17,7 @@ html[data-theme] {
 .btn, .site-header nav, .site-header p, .label, .link, .tem-top { font-family: var(--mono); font-weight: 600; }
 @layer components { .btn { text-transform: uppercase; font-size: .9375rem; } }
 .site-header > div > a:not(:first-child) { font-family: var(--mono); font-weight: 600; }
-.site-header { background: var(--color-mist); border-bottom: 6px solid var(--color-sate); }
+.site-header { background: var(--color-mist); border-bottom: var(--header-border) solid var(--color-sate); }
 .site-footer { background: #2f3d1f; border-top: 6px solid var(--color-sate); }
 .band { background: transparent; }
 .menu-grid, .band .menu-grid { margin-inline: 0; gap: 1rem; }

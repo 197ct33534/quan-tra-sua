@@ -5,16 +5,22 @@
 @source '../js/app.js';
 @source not '../views/admin';
 
-/* Ô chọn size, đường, đá, cay, topping: input thật nằm dưới nhãn nên bàn phím và trình đọc màn hình dùng được. */
 @layer components {
+    main, .site-footer, .toast { overflow-wrap: anywhere; }
+    .btn { overflow-wrap: normal; }
+    .field, fieldset { min-width: 0; }
+    .field { max-width: 100%; font-size: 1rem; }
     .site-footer { background: var(--color-ink); color: #fff; }
 
     /* Lưới món. Thẻ món của giao diện gốc không có nền riêng nên kéo ra cho thẳng lề. */
     .menu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem .75rem; }
+    @media (min-width: 40rem) { .menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (min-width: 48rem) { .is-home .menu-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
     @media (min-width: 64rem) { .menu-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem; } }
     .band .menu-grid { margin-inline: -.75rem; gap: 1rem 0; }
 
-    .opt { position: relative; }
+    /* Nhãn chọn size, đường, đá, cay và topping. */
+    .opt { position: relative; min-width: 0; }
     .opt > input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
     .opt > span { display: flex; min-height: 2.75rem; height: 100%; align-items: center; justify-content: center; gap: .5rem; border: var(--stroke) solid var(--field-line); border-radius: var(--radius-field, .625rem); background: var(--color-paper); padding: .5rem .875rem; font-weight: 500; text-align: center; line-height: 1.3; }
     .opt > input:hover + span { border-color: var(--color-ink); }
@@ -24,21 +30,52 @@
     .opt > input:focus-visible + span { outline: 3px solid var(--color-ink); outline-offset: 2px; }
 }
 
+/* Chừa chỗ khi cuộn đến ô nhập liệu và khi thanh mua hàng nằm sát mép màn hình. */
+html { scroll-padding-top: 4.75rem; }
+html:has(.category-bar) { scroll-padding-top: 9rem; }
+.category-bar { top: calc(4rem + var(--header-border, var(--stroke))); }
+.category-bar [data-tabs] { max-height: 8.75rem; }
+@media (width >= 48rem) {
+    .category-bar [data-tabs] { scrollbar-width: thin; }
+}
+.category-bar [data-tabs] a { max-width: 100%; height: auto; min-height: 2.75rem; }
+@media (height < 32rem) {
+    .category-bar { position: static; }
+    html:has(.category-bar) { scroll-padding-top: 4.75rem; }
+}
+@media (width < 64rem) {
+    html:has(.buy-bar, .dock) { scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+    body:has(.buy-bar) { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+    .buy-bar { padding-bottom: calc(.75rem + env(safe-area-inset-bottom)); }
+    body:has(.buy-bar, .dock) .toast { bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+}
+@media (width < 24rem) {
+    .tile .money:not(.absolute, .pricetag) { font-size: .9375rem; }
+    .tile .flex:has(> [data-quick-add]) { gap: .25rem; }
+    .buy-bar .btn { padding-inline: .5rem; font-size: 1rem; }
+    nav[aria-label="Phân trang"] { gap: .25rem; font-size: .875rem; }
+    nav[aria-label="Phân trang"] .btn { padding-inline: .5rem; }
+}
+.tile .flex:has(> [data-quick-add]) { flex-wrap: wrap; }
+.tile [data-quick-add] { flex-shrink: 0; }
+.site-header [data-menu] > div { padding-bottom: max(.5rem, env(safe-area-inset-bottom)); }
+
 .pour { transition: transform .35s cubic-bezier(.2, .8, .3, 1); }
 a:hover .pour, .tile:hover .pour { transform: translateY(-6px) scale(1.03); }
 
-.toast { position: fixed; z-index: 60; right: 1rem; bottom: 1rem; left: 1rem; margin-inline: auto; max-width: 26rem; }
+.toast { position: fixed; z-index: 60; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom)); left: 1rem; margin-inline: auto; max-width: 26rem; pointer-events: none; }
+.toast a { pointer-events: auto; }
 
-/* Nút đổi giao diện, chỉ hiện khi xem thử. Màu cố định để không lẫn vào giao diện đang xem. */
-.switcher { position: fixed; z-index: 45; left: .75rem; bottom: 5.25rem; font: 600 .875rem/1.3 'Be Vietnam Pro', sans-serif; color: #1c1c1c; }
-@media (min-width: 64rem) { .switcher { bottom: 1rem; left: 1rem; } }
+/* Danh sách giao diện trong menu xem thử. */
+.switcher { margin-top: .5rem; border-radius: .625rem; background: #fff; font: 600 .875rem/1.3 'Be Vietnam Pro', sans-serif; color: #1c1c1c; }
 .switcher summary, .switcher a { display: flex; align-items: center; gap: .625rem; min-height: 2.75rem; padding: .375rem .875rem; }
-.switcher summary { border-radius: 99rem; background: #fff; box-shadow: 0 2px 14px #0003, 0 0 0 1px #0002; }
+.switcher summary { border-radius: .625rem; box-shadow: inset 0 0 0 1px #0002; }
+.switcher summary::after { content: '+'; margin-left: auto; }
+.switcher[open] summary::after { content: '−'; }
 .switcher summary span, .switcher a span { display: flex; }
 .switcher i { width: 1rem; height: 1rem; border-radius: 50%; box-shadow: 0 0 0 1px #0002; margin-left: -.3rem; }
 .switcher i:first-child { margin-left: 0; }
-.switcher > div { max-height: min(34rem, calc(100svh - 11rem)); overflow-y: auto; position: absolute; bottom: calc(100% + .5rem); left: 0; width: 15rem; padding: .375rem; border-radius: 1rem; background: #fff; box-shadow: 0 6px 30px #0004, 0 0 0 1px #0002; }
-.switcher a { border-radius: .625rem; min-height: 2.5rem; }
+.switcher a { border-radius: .625rem; }
 .switcher a:hover, .switcher a[aria-current] { background: #f0eeec; }
 .switcher hr { margin: .375rem 0; border-color: #e6e4e2; }
 @media print { .switcher { display: none; } }

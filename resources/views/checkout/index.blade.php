@@ -9,7 +9,7 @@
     <h1 class="text-4xl lg:text-6xl">Đặt hàng</h1>
     @guest<p class="mt-3 text-lg">Không cần tài khoản. Quán gọi vào số bạn để lại khi cần xác nhận.</p>@endguest
 
-    <form action="{{ route('checkout.store') }}" method="POST" id="checkout-form" class="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_26rem]">
+    <form action="{{ route('checkout.store') }}" method="POST" id="checkout-form" class="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_26rem]">
         @csrf
         <div class="space-y-9">
             <fieldset>
@@ -62,7 +62,7 @@
                 <div class="flex justify-between"><dt>Tiền món</dt><dd class="money">@vnd($quote['subtotal'])</dd></div>
                 @if($quote['discount'] > 0)<div class="flex justify-between"><dt>Mã {{ $quote['coupon']->code }}</dt><dd class="money">-@vnd($quote['discount'])</dd></div>@endif
                 <div class="flex justify-between"><dt>Phí giao</dt><dd class="money" id="sum-shipping">@vnd($quote['shipping_fee'])</dd></div>
-                <div class="flex justify-between text-2xl font-bold"><dt>Tổng cộng</dt><dd class="money" id="sum-total">@vnd($quote['total'])</dd></div>
+                <div class="flex flex-wrap justify-between gap-x-2 text-lg font-bold min-[375px]:text-xl sm:text-2xl"><dt>Tổng cộng</dt><dd class="money ml-auto" id="sum-total">@vnd($quote['total'])</dd></div>
             </dl>
             <button class="btn btn-go mt-5 w-full py-3 text-lg">Đặt hàng</button>
         </aside>

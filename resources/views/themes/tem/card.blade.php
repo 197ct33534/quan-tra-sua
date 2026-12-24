@@ -11,7 +11,7 @@
             <p class="mt-1 line-clamp-2 text-sm">{{ $product->description }}</p>
         </div>
     </a>
-    <div class="flex items-center justify-between gap-2 px-3 pb-3 sm:px-4 sm:pb-4">
+    <div class="flex items-center justify-between gap-2 px-2 pb-3 min-[375px]:px-3 sm:px-4 sm:pb-4">
         <p class="money text-lg font-bold">@vnd($price)</p>
         @include('partials.quick-add')
     </div>

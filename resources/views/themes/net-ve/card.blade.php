@@ -5,5 +5,5 @@
         @if($badge ?? null)<p class="font-display text-lg leading-tight text-sate-ink">{{ $badge }}</p>@endif
         <p class="mt-1 line-clamp-2 text-sm text-ink-soft">{{ $product->description }}</p>
     </a>
-    <div class="mt-2 flex items-center justify-between gap-2"><p class="money text-lg font-semibold"><span class="marker px-1">@vnd($price)</span></p>@include('partials.quick-add', ['addClass' => 'btn btn-line w-12 px-0'])</div>
+    <div class="mt-2 flex items-center justify-between gap-2"><p class="money text-lg font-semibold"><span class="marker px-1">@vnd($price)</span></p>@include('partials.quick-add', ['addClass' => 'btn btn-line w-11 px-0 sm:w-12'])</div>
 </article>

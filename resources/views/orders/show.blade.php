@@ -42,7 +42,7 @@
     </div>
 </section>
 
-<div class="mx-auto grid max-w-7xl items-start gap-8 px-4 py-8 lg:grid-cols-[1fr_24rem] lg:px-8 lg:py-12">
+<div class="mx-auto grid max-w-7xl grid-cols-1 items-start gap-8 px-4 py-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:px-8 lg:py-12">
     <div>
         <h2 class="text-2xl">{{ $total }} phần trong đơn</h2>
         <ul class="mt-4 grid gap-5 sm:grid-cols-2">
@@ -60,7 +60,7 @@
                 <div class="flex justify-between"><dt>Tiền món</dt><dd class="money">@vnd($order->subtotal)</dd></div>
                 @if($order->discount > 0)<div class="flex justify-between"><dt>Mã {{ $order->coupon_code }}</dt><dd class="money">-@vnd($order->discount)</dd></div>@endif
                 <div class="flex justify-between"><dt>Phí giao</dt><dd class="money">@vnd($order->shipping_fee)</dd></div>
-                <div class="flex justify-between text-2xl font-bold"><dt>Tổng cộng</dt><dd class="money">@vnd($order->total)</dd></div>
+                <div class="flex flex-wrap justify-between gap-x-2 text-lg font-bold min-[375px]:text-xl sm:text-2xl"><dt>Tổng cộng</dt><dd class="money ml-auto">@vnd($order->total)</dd></div>
             </dl>
             <p class="mt-3 flex items-center gap-2 border-t border-line pt-3 font-semibold"><x-icon :name="$order->payment_method === 'vietqr' ? 'qr' : 'cash'" />{{ $order->payment_method === 'vietqr' ? 'Chuyển khoản' : 'Tiền mặt' }}, {{ mb_strtolower($order->payment_label) }}</p>
         </div>

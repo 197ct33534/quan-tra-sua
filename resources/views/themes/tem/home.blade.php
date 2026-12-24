@@ -1,19 +1,19 @@
 @if($hero)
     @php($size = $hero->has_options ? $hero->sizes->first() : null)
     <section class="tone-{{ $hero->category->tone }} bg-tone overflow-hidden border-b-(length:--stroke) border-edge">
-        <div class="mx-auto grid max-w-7xl items-center px-4 lg:grid-cols-[1.15fr_1fr] lg:px-8">
-            <div class="relative z-10 pt-10 lg:py-20">
-                <p class="text-lg font-semibold">{{ $isBest ? 'Bán chạy nhất 30 ngày qua, '.$hero->sold.' phần' : 'Món quán gợi ý hôm nay' }}</p>
-                <h1 class="mt-3 text-[clamp(2.75rem,8vw,6.25rem)] leading-[1.08] tracking-[-0.035em]">{{ $hero->name }}</h1>
-                <p class="mt-5 max-w-md text-lg">{{ $hero->description }}</p>
-                <div class="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
-                    <a href="{{ route('products.show', $hero->slug) }}" class="btn btn-go px-6 text-lg">Chọn món này, <span class="money">@vnd($hero->price + ($size?->price ?? 0))</span></a>
+        <div class="mx-auto grid max-w-7xl grid-cols-1 items-center px-4 md:grid-cols-[1.15fr_1fr] lg:px-8">
+            <div class="relative z-10 pt-6 md:py-12 lg:py-20">
+                <p class="font-semibold lg:text-lg">{{ $isBest ? 'Bán chạy nhất 30 ngày qua, '.$hero->sold.' phần' : 'Món quán gợi ý hôm nay' }}</p>
+                <h1 class="mt-3 text-[clamp(2.25rem,8vw,6.25rem)] leading-[1.08] tracking-[-0.035em]">{{ $hero->name }}</h1>
+                <p class="mt-4 max-w-md sm:text-lg">{{ $hero->description }}</p>
+                <div class="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 lg:mt-7">
+                    <a href="{{ route('products.show', $hero->slug) }}" class="btn btn-go px-4 text-lg sm:px-6">Chọn món này, <span class="money">@vnd($hero->price + ($size?->price ?? 0))</span></a>
                     <a href="{{ route('menu') }}" class="link py-2 text-lg">Xem cả thực đơn</a>
                 </div>
             </div>
-            <a href="{{ route('products.show', $hero->slug) }}" class="relative mx-auto block w-full max-w-md lg:max-w-none" tabindex="-1" aria-hidden="true">
+            <a href="{{ route('products.show', $hero->slug) }}" class="relative mx-auto block w-full max-w-sm pb-8 md:max-w-none md:pb-12 lg:pb-0" tabindex="-1" aria-hidden="true">
                 <img src="{{ $hero->image_url }}" alt="" width="1024" height="1024" fetchpriority="high" class="pour aspect-square w-full object-cover lg:scale-110">
-                <x-tem class="absolute bottom-6 left-0 w-56 -rotate-3 sm:w-64 lg:bottom-14 lg:-left-10" :tone="'yolk'" :name="$hero->name" corner="1/1"
+                <x-tem class="relative -mt-20 w-56 -rotate-3 md:absolute md:bottom-0 md:left-5 md:mt-0 lg:bottom-14 lg:-left-6 lg:w-64" :tone="'yolk'" :name="$hero->name" corner="1/1"
                        :line="\App\Models\OrderItem::variantLine($hero->has_options ? ['size' => $size?->code, 'sugar' => 100, 'ice' => 100] : ['spice' => 'none'])" />
             </a>
         </div>

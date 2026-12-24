@@ -6,6 +6,7 @@
     @php
         $shop = $settings->all();
         $themeKey = $settings->theme();
+        $preview = $settings->canPreviewTheme() && (app()->environment('demo') || session()->has('theme'));
         $pageTitle = trim($__env->yieldContent('title', $shop['slogan'] ?: 'Đặt món online'));
         $fullTitle = $pageTitle.' — '.$shop['name'];
         $metaDescription = trim($__env->yieldContent('meta_description', $shop['name'].'. '.$shop['slogan']));
@@ -41,32 +42,32 @@
 <body class="flex min-h-screen flex-col{{ request()->routeIs('home') ? ' is-home' : '' }}">
     <a href="#noi-dung" class="btn btn-ink sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50">Tới nội dung chính</a>
     <header class="site-header sticky top-0 z-40 border-b-(length:--stroke) border-edge bg-paper">
-        <div class="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 lg:px-8">
-            <a href="{{ route('home') }}" class="flex h-11 min-w-0 items-center gap-2 font-display text-xl font-extrabold tracking-tight">
-                <x-icon name="dots" class="size-6 shrink-0 fill-ink" />
+        <div class="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:px-4 lg:gap-3 lg:px-8">
+            <a href="{{ route('home') }}" class="flex h-11 min-w-0 items-center gap-2 font-display text-lg font-extrabold tracking-tight sm:text-xl">
+                <x-icon name="dots" class="hidden size-6 shrink-0 fill-ink min-[360px]:block" />
                 <span class="truncate">{{ $shop['name'] }}</span>
             </a>
             <p class="ml-2 hidden items-center gap-2 text-sm lg:flex">
                 <span class="size-2.5 rounded-full {{ $settings->isOpen() ? 'bg-[#6fae2e]' : 'bg-sate' }}" aria-hidden="true"></span>
                 {{ $settings->statusText() }}
             </p>
-            <nav class="ml-auto hidden items-center gap-1 md:flex" aria-label="Chính">
+            <nav class="ml-auto hidden shrink-0 items-center gap-1 md:flex" aria-label="Chính">
                 @foreach($nav as [$route, $label, $active])
                     <a href="{{ route($route) }}" @if($active) aria-current="page" @endif
                        class="flex h-11 items-center rounded-lg px-3 font-semibold hover:bg-mist {{ $active ? 'underline decoration-sate decoration-[3px] underline-offset-8' : '' }}">{{ $label }}</a>
                 @endforeach
             </nav>
-            <a href="{{ route('cart.index') }}" class="btn btn-ink ml-auto px-3.5 md:ml-2" aria-label="Giỏ hàng">
+            <a href="{{ route('cart.index') }}" class="btn btn-ink ml-auto min-w-11 shrink-0 px-2 sm:px-3.5 md:ml-2" aria-label="Giỏ hàng">
                 <x-icon name="cart" />
-                <span class="hidden sm:inline">Giỏ hàng</span>
+                <span class="hidden lg:inline">Giỏ hàng</span>
                 <span data-cart-count class="money min-w-6 rounded bg-yolk px-1.5 text-center text-sm font-bold leading-6 text-ink" @if($cartCount === 0) hidden @endif>{{ $cartCount }}</span>
             </a>
-            <details class="relative" data-menu>
-                <summary class="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-mist {{ auth()->check() ? '' : 'md:hidden' }}" aria-label="Mở menu">
+            <details class="relative {{ auth()->check() || $preview ? '' : 'md:hidden' }}" data-menu>
+                <summary class="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-mist" aria-label="Mở menu">
                     <x-icon name="menu" class="size-6 {{ auth()->check() ? 'md:hidden' : '' }}" />
                     @auth<x-icon name="user" class="hidden size-6 md:block" />@endauth
                 </summary>
-                <div class="absolute right-0 top-13 w-64 rounded-lg border-(length:--stroke) border-edge bg-paper p-2">
+                <div class="absolute right-0 top-13 max-h-[calc(100dvh-5rem)] w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-lg border-(length:--stroke) border-edge bg-paper p-2 shadow-lg">
                     <div class="md:hidden">
                         @foreach($nav as [$route, $label, $active])
                             <a href="{{ route($route) }}" class="flex min-h-11 items-center rounded px-3 font-semibold hover:bg-mist">{{ $label }}</a>
@@ -87,10 +88,11 @@
                         <a href="{{ route('login') }}" class="flex min-h-11 items-center rounded px-3 font-semibold hover:bg-mist">Đăng nhập</a>
                         <a href="{{ route('register') }}" class="flex min-h-11 items-center rounded px-3 font-semibold hover:bg-mist">Tạo tài khoản</a>
                     @endauth
+                    @includeWhen($preview, 'themes.switcher')
                 </div>
             </details>
             @guest
-                <a href="{{ route('login') }}" class="hidden h-11 items-center rounded-lg px-3 font-semibold hover:bg-mist md:flex">Đăng nhập</a>
+                @unless($preview)<a href="{{ route('login') }}" class="hidden h-11 shrink-0 items-center rounded-lg px-3 font-semibold hover:bg-mist md:flex">Đăng nhập</a>@endunless
             @endguest
         </div>
     </header>
@@ -125,7 +127,6 @@
         </div>
     </footer>
     @includeWhen(request()->routeIs('home', 'menu') && view()->exists("themes.$themeKey.dock"), "themes.$themeKey.dock")
-    @include('themes.switcher')
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
     @stack('scripts')
 </body>
