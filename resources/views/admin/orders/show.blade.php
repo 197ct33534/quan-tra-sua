@@ -30,19 +30,12 @@
                 <div class="flex justify-between text-2xl font-bold"><dt>Tổng cộng</dt><dd class="money">@vnd($order->total)</dd></div>
             </dl>
         </section>
-        <section class="panel p-5">
-            <h2 class="text-xl">Lịch sử</h2>
-            <ol class="mt-3">
-                @foreach($order->logs as $log)
-                    <li class="flex flex-wrap gap-x-4 border-t border-line py-2.5"><time class="money w-24 text-ink-soft" datetime="{{ $log->created_at->toIso8601String() }}">{{ $log->created_at->format('H:i d/m') }}</time><b>{{ $order->labelFor($log->to_status) }}</b><span>{{ $log->user?->name ?? 'Khách' }}@if($log->note), {{ $log->note }}@endif</span></li>
-                @endforeach
-            </ol>
-        </section>
     </div>
 
-    <aside class="space-y-5">
+    <aside class="space-y-5 xl:row-span-2">
         <section class="panel space-y-4 p-5">
             <h2 class="text-xl">Xử lý đơn</h2>
+            <p class="text-sm font-medium">{{ $order->fulfillment === 'takeaway' ? 'Nhận tại quán' : 'Giao hàng' }} · {{ $order->payment_method === 'vietqr' ? 'VietQR' : 'Tiền mặt' }} · {{ $order->payment_label }}</p>
             @include('admin.partials.refund')
             @if($order->cancel_reason)<p>Lý do hủy: {{ $order->cancel_reason }}</p>@endif
             @include('admin.orders.advance')
@@ -55,11 +48,11 @@
             @if($order->canBeCancelled())
                 <details @if($errors->has('cancel_reason')) open @endif>
                     <summary class="link inline-flex min-h-11 items-center">Hủy đơn này</summary>
-                    <form action="{{ route('admin.orders.update', $order) }}" method="POST" class="mt-2 space-y-3">
+                    <form action="{{ route('admin.orders.update', $order) }}" method="POST" class="mt-2 space-y-3" data-confirm="Hủy đơn {{ $order->order_code }}? Khách sẽ thấy lý do hủy.">
                         @csrf @method('PUT')
                         <input type="hidden" name="expected_status" value="{{ $order->status }}">
                         <x-input name="cancel_reason" label="Lý do hủy, khách sẽ thấy" maxlength="255" required />
-                        <button name="status" value="cancelled" class="btn btn-go w-full">Hủy đơn</button>
+                        <button name="status" value="cancelled" class="btn btn-danger w-full">Hủy đơn</button>
                     </form>
                 </details>
             @elseif(! $order->nextStatuses())
@@ -75,5 +68,13 @@
             <p class="mt-3 border-t border-line pt-3">{{ $order->payment_method === 'vietqr' ? 'Chuyển khoản VietQR' : 'Tiền mặt' }}, {{ mb_strtolower($order->payment_label) }}@if($order->paid_at) lúc {{ $order->paid_at->format('H:i d/m') }}@endif</p>
         </section>
     </aside>
+    <section class="panel p-5 xl:col-start-1">
+        <h2 class="text-xl">Lịch sử</h2>
+        <ol class="mt-3">
+            @foreach($order->logs as $log)
+                <li class="flex flex-wrap gap-x-4 border-t border-line py-2.5"><time class="money w-24 text-ink-soft" datetime="{{ $log->created_at->toIso8601String() }}">{{ $log->created_at->format('H:i d/m') }}</time><b>{{ $order->labelFor($log->to_status) }}</b><span>{{ $log->user?->name ?? 'Khách' }}@if($log->note), {{ $log->note }}@endif</span></li>
+            @endforeach
+        </ol>
+    </section>
 </div>
 @endsection

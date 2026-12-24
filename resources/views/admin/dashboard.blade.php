@@ -3,6 +3,10 @@
 @section('title', 'Tổng quan')
 @section('heading', 'Tổng quan')
 
+@section('actions')
+    <a href="{{ route('admin.orders.index') }}" class="btn btn-ink"><x-icon name="receipt" />{{ $openCount }} đơn cần xử lý</a>
+@endsection
+
 @section('content')
 @php
     $delta = function (int $now, int $before): string {
@@ -14,7 +18,7 @@
         return $percent === 0 ? 'Bằng hôm qua cùng giờ' : ($percent > 0 ? 'Tăng ' : 'Giảm ').abs($percent).'% so với hôm qua cùng giờ';
     };
 @endphp
-<section class="@container rounded-xl bg-taro p-5 lg:p-7">
+<section class="daily-summary @container rounded-xl bg-taro p-5 lg:p-7">
     <p class="font-semibold">Doanh thu hôm nay, tính đến {{ now()->format('H:i') }}</p>
     <p class="revenue mt-1 font-display font-extrabold tracking-tight">@vnd($today['revenue'])</p>
     <p class="mt-2">{{ $delta($today['revenue'], $yesterday['revenue']) }}</p>

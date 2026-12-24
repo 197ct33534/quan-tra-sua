@@ -35,6 +35,16 @@ class CartServiceTest extends TestCase
         ], $attrs));
     }
 
+    public function test_quick_add_returns_cart_quantity_and_subtotal(): void
+    {
+        $product = $this->product();
+        foreach ([1, 2] as $quantity) {
+            $this->postJson(route('cart.add'), ['product_id' => $product->id, 'quantity' => 1])
+                ->assertOk()->assertJson(['count' => $quantity, 'subtotal' => $quantity * 25000]);
+        }
+        $this->get(route('menu'))->assertOk()->assertSee('data-subtotal', false)->assertSee('50.000đ');
+    }
+
     public function test_gio_hang_ban_dau_rong(): void
     {
         $this->assertTrue($this->cart->isEmpty());

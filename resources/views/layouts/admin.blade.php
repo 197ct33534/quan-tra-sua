@@ -44,6 +44,13 @@
         </div>
     </aside>
 
+    <nav class="admin-shortcuts lg:hidden" aria-label="Truy cập nhanh">
+        @foreach($nav as [$route, $icon, $label, $match])
+            @if(in_array($icon, ['home','receipt','cup','dots']))
+                <a href="{{ route($route) }}" @if(request()->routeIs($match)) aria-current="page" @endif><x-icon :name="$icon" />{{ $label }}</a>
+            @endif
+        @endforeach
+    </nav>
     <div id="admin-content" class="min-w-0 grow wrap-anywhere">
         <header class="flex min-h-16 flex-wrap items-center gap-2 border-b-[1.5px] border-line bg-paper px-4 py-2.5 lg:px-6">
             <button type="button" id="sidebar-toggle" class="btn btn-line w-11 px-0 lg:hidden" aria-label="Mở menu" aria-expanded="false" aria-controls="admin-sidebar"><x-icon name="menu" /></button>

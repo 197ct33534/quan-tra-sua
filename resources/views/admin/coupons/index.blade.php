@@ -23,7 +23,7 @@
             <p class="mt-2">Giảm <b>@if($coupon->type === 'percent'){{ $coupon->value }}%@else @vnd($coupon->value)@endif</b>{{ $coupon->min_order_value > 0 ? ' cho đơn từ '.number_format($coupon->min_order_value, 0, ',', '.').'đ' : ' cho mọi đơn' }}</p>
             <p class="text-ink-soft">{{ $coupon->starts_at ? 'Từ '.$coupon->starts_at->format('H:i d/m/Y') : 'Áp dụng ngay' }}, {{ $coupon->expires_at ? 'đến '.$coupon->expires_at->format('H:i d/m/Y') : 'không hết hạn' }}</p>
             <p class="text-ink-soft">Đã dùng {{ $coupon->uses_count }}{{ $coupon->usage_limit ? '/'.$coupon->usage_limit : '' }} lượt</p>
-            <div class="mt-auto flex flex-wrap gap-x-5 pt-3">
+            <div class="entry-actions mt-auto flex flex-wrap gap-x-5 pt-3">
                 <a href="{{ route('admin.coupons.edit', $coupon) }}" class="link py-2" aria-label="Sửa mã {{ $coupon->code }}">Sửa</a>
                 <form action="{{ route('admin.coupons.toggle', $coupon) }}" method="POST">@csrf<button class="link py-2" aria-label="{{ $coupon->is_active ? 'Tắt' : 'Bật' }} mã {{ $coupon->code }}">{{ $coupon->is_active ? 'Tắt' : 'Bật' }}</button></form>
                 <form action="{{ route('admin.coupons.destroy', $coupon) }}" method="POST" data-confirm="Xóa mã {{ $coupon->code }}?">@csrf @method('DELETE')<button class="link py-2" aria-label="Xóa mã {{ $coupon->code }}">Xóa</button></form>

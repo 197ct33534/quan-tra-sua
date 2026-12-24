@@ -86,6 +86,11 @@ document.addEventListener('submit', async (event) => {
         const data = await response.json();
         notify(response.status === 404 ? 'Món này quán vừa ngừng bán.' : data.message, response.ok);
         if (response.ok) {
+            const strip = document.querySelector('.basket-strip');
+            if (strip) {
+                strip.hidden = false;
+                strip.querySelector('[data-subtotal]').textContent = vnd(data.subtotal);
+            }
             document.querySelectorAll('[data-cart-count]').forEach((el) => {
                 el.hidden = false;
                 el.textContent = data.count;
@@ -220,3 +225,15 @@ document.addEventListener('click', async (event) => {
     }
     setTimeout(() => { button.textContent = label; }, 2000);
 });
+
+const phone = document.querySelector('[data-check-phone]');
+if (phone) {
+    const checkPhone = () => {
+        const digits = phone.value.replace(/[\s.-]/g, '').replace(/^\+?84/, '0');
+        phone.setCustomValidity(phone.value && !/^0[0-9]{9}$/.test(digits)
+            ? 'Nhập số điện thoại 10 chữ số bắt đầu bằng 0 hoặc dùng đầu số +84.' : '');
+    };
+    phone.addEventListener('input', checkPhone);
+    phone.addEventListener('change', checkPhone);
+    checkPhone();
+}

@@ -101,7 +101,7 @@ class CartController extends Controller
         }
 
         if ($request->expectsJson()) {
-            return response()->json(['count' => $this->cart->count(), 'message' => 'Đã thêm '.$product->name.' vào giỏ.']);
+            return response()->json(['count' => $this->cart->count(), 'subtotal' => $this->cart->subtotal(), 'message' => 'Đã thêm '.$product->name.' vào giỏ.']);
         }
         if (isset($data['row_id'])) {
             return redirect()->route('cart.index')->with('success', 'Đã sửa món trong giỏ.');

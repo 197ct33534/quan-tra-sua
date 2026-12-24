@@ -8,7 +8,7 @@
                     <p class="mt-1">@include('admin.partials.status-pill')</p>
                 </div>
                 <div class="min-w-0 sm:col-start-1 sm:row-start-2 xl:col-auto xl:row-auto">
-                    <p class="font-semibold">{{ $order->customer_name }}, {{ $order->phone }}</p>
+                    <p class="font-semibold">{{ $order->customer_name }} <a class="link inline-flex min-h-11 items-center" href="tel:{{ $order->phone }}">{{ $order->phone }}</a></p>
                     <p>{{ $order->items->map(fn ($item) => $item->quantity.' '.$item->product_name.($item->size ? ' '.$item->size : ''))->join(', ') }}</p>
                     <p class="text-sm text-ink-soft">{{ $order->fulfillment === 'takeaway' ? 'Nhận tại quán' : 'Giao hàng' }}</p>
                 </div>

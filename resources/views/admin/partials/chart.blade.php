@@ -10,6 +10,9 @@
 @endphp
 <figure>
     <figcaption class="font-display text-lg font-bold">{{ $title }}</figcaption>
+    @if($peakKey === null)
+        <p class="my-5 rounded-lg bg-mist px-4 py-6 text-center text-sm text-ink-soft">Chưa ghi nhận doanh thu trong khoảng này.</p>
+    @else
     <div class="mt-8 flex gap-2" aria-hidden="true">
         <div class="money flex h-48 flex-col justify-between text-right text-[13px] leading-none text-ink-soft"><span>{{ $short($top) }}</span><span>{{ $short($top / 2) }}</span><span>0</span></div>
         <div class="@container min-w-0 grow">
@@ -40,6 +43,7 @@
             </div>
         </div>
     </div>
+    @endif
     <details class="mt-3">
         <summary class="link inline-flex min-h-11 items-center text-sm">Xem bảng số</summary>
         <div class="max-h-72 overflow-y-auto"><table class="grid-table">

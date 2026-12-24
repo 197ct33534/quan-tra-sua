@@ -39,4 +39,4 @@
         </section>
     </div>
 </div>
-<div class="mt-5 flex gap-2"><button class="btn btn-go">{{ $submit }}</button><a href="{{ route('admin.products.index') }}" class="btn btn-line">Hủy</a></div>
+<div class="save-actions mt-5 flex gap-2"><button class="btn btn-go">{{ $submit }}</button><a href="{{ route('admin.products.index') }}" class="btn btn-line">Hủy</a></div>

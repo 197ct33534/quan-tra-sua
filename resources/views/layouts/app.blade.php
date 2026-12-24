@@ -165,6 +165,13 @@
         </div>
     </footer>
     @includeWhen(request()->routeIs('home', 'menu') && view()->exists("themes.$themeKey.dock"), "themes.$themeKey.dock")
+    @if(request()->routeIs('home', 'menu') && !view()->exists("themes.$themeKey.dock"))
+        <a class="basket-strip" href="{{ route('cart.index') }}" @if(!$cartCount) hidden @endif>
+            <x-icon name="cart" />
+            <span>Xem giỏ <span data-cart-count>{{ $cartCount }}</span></span>
+            <span class="ml-auto text-right"><small class="block font-normal">Tiền món</small><b data-subtotal>@vnd(app(\App\Services\CartService::class)->subtotal())</b></span>
+        </a>
+    @endif
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
     @stack('scripts')
 </body>

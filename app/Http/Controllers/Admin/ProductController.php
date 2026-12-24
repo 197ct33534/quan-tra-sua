@@ -21,11 +21,16 @@ class ProductController extends Controller
     {
         $products = Product::with(['category', 'sizes'])
             ->when($request->filled('q'), fn ($q) => $q->search($request->string('q')->toString()))
+            ->when($request->filled('category'), fn ($q) => $q->where('category_id', $request->integer('category')))
+            ->when(in_array($request->query('available'), ['0', '1'], true),
+                fn ($q) => $q->where('is_available', $request->boolean('available')))
             ->orderByDesc('id')
             ->paginate(15)
             ->withQueryString();
 
-        return view('admin.products.index', compact('products'));
+        $categories = Category::orderBy('sort_order')->get(['id', 'name']);
+
+        return view('admin.products.index', compact('products', 'categories'));
     }
 
     public function availability(AvailabilityRequest $request, Product $product): JsonResponse

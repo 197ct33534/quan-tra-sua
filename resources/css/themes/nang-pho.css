@@ -26,3 +26,21 @@ html[data-theme] {
 .street { position: relative; background: #d9a441 url('/images/themes/street.webp') 50% 66% / cover; }
 @media (max-width: 40rem) { .street { background-position: 14% 100%; } }
 .site-header a[aria-current] { text-decoration-color: #e2b04a; }
+
+html[data-theme] { --radius-btn: .8rem; --radius-field: .8rem; }
+.street-product { border: 1px solid #ede6dc; border-radius: 1rem; padding: .75rem; background: white; box-shadow: 0 3px 12px #532b0807; }
+.street-product .scene { aspect-ratio: 1; border-radius: .75rem; }
+.street-product h3 { font: 700 1.1rem/1.35 var(--font-sans); }
+.street-product .link { color: var(--color-sate); }
+.street-product .btn { border-radius: 50%; }
+.category-bar a { border-radius: 2rem; }
+.basket-strip { background: #352319; }
+@media (max-width: 639px) {
+    .menu-grid, .band .menu-grid { grid-template-columns: 1fr; gap: .8rem; }
+    .street-product { position: relative; padding-left: clamp(7.25rem, 33vw, 9rem); min-height: 9.5rem; }
+    .street-product .scene { position: absolute; inset: .65rem auto .65rem .65rem; width: clamp(6rem, 27vw, 7.75rem); aspect-ratio: auto; }
+    .street-product .ribbon { left: .4rem; font-size: .68rem; padding: .3rem .4rem .9rem; }
+    .street-product h3 { margin-top: 0; font-size: 1rem; }
+    .street-product .link { font-size: .75rem; }
+    .street-product .money { font-size: .94rem; }
+}

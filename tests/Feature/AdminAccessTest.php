@@ -23,6 +23,32 @@ class AdminAccessTest extends TestCase
         ]);
     }
 
+    public function test_report_highlight_matches_the_period_used_for_revenue(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $url = route('admin.reports.index');
+        foreach (['today', '7', '30'] as $range) {
+            $html = $this->get($range === 'today' ? $url : $url.'?range='.$range)->assertOk()->getContent();
+            $this->assertMatchesRegularExpression('/\?range='.$range.'"\s+aria-current="page"/', $html);
+        }
+        $html = $this->get($url.'?from=2026-05-01&to=2026-05-02')->assertOk()
+            ->assertSee('Chưa ghi nhận doanh thu')->getContent();
+        $this->assertDoesNotMatchRegularExpression('/\?range=\w+"\s+aria-current="page"/', $html);
+    }
+
+    public function test_staff_can_filter_unavailable_products_by_category(): void
+    {
+        $this->actingAs($this->user('staff'));
+        $tea = Category::create(['name' => 'Trà', 'slug' => 'tra']);
+        $coffee = Category::create(['name' => 'Cà phê', 'slug' => 'ca-phe']);
+        foreach ([['Oolong', $tea, false], ['Matcha', $tea, true], ['Latte', $coffee, false]] as [$name, $category, $available]) {
+            Product::create(['name' => $name, 'slug' => strtolower($name), 'category_id' => $category->id,
+                'price' => 25000, 'is_available' => $available]);
+        }
+        $this->get(route('admin.products.index', ['available' => '0', 'category' => $tea->id]))
+            ->assertOk()->assertSee('Oolong')->assertDontSee('Matcha')->assertDontSee('Latte')->assertSee('Xóa bộ lọc');
+    }
+
     public function test_khach_chua_dang_nhap_bi_chuyen_ve_login(): void
     {
         $this->get('/admin')->assertRedirect(route('login'));

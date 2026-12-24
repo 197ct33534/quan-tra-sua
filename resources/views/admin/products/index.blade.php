@@ -8,9 +8,27 @@
 @endsection
 
 @section('content')
-<form action="{{ route('admin.products.index') }}" method="GET" role="search" class="mb-4 flex max-w-md gap-2">
-    <input type="search" name="q" aria-label="Tìm món" placeholder="Tìm món" value="{{ request('q') }}" class="field"><button class="btn btn-line shrink-0">Tìm</button>
+<form action="{{ route('admin.products.index') }}" method="GET" role="search" class="mb-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-[1fr_15rem_11rem_auto]">
+    <input type="search" name="q" aria-label="Tìm món" placeholder="Tìm món" value="{{ request('q') }}" class="field">
+    <select name="category" class="field" aria-label="Danh mục">
+        <option value="">Tất cả danh mục</option>
+        @foreach($categories as $category)
+            <option value="{{ $category->id }}" @selected(request()->integer('category') === $category->id)>{{ $category->name }}</option>
+        @endforeach
+    </select>
+    <select name="available" class="field" aria-label="Tình trạng bán">
+        <option value="">Mọi tình trạng</option>
+        <option value="1" @selected(request('available') === '1')>Còn bán</option>
+        <option value="0" @selected(request('available') === '0')>Hết món</option>
+    </select>
+    <button class="btn btn-line shrink-0">Tìm</button>
 </form>
+<div class="mb-3 flex items-center gap-4 text-sm">
+    <span>{{ $products->total() }} món</span>
+    @if(request()->anyFilled(['q', 'category', 'available']))
+        <a class="link" href="{{ route('admin.products.index') }}">Xóa bộ lọc</a>
+    @endif
+</div>
 <div class="panel">
     <table class="grid-table catalog-table">
         <thead class="max-md:sr-only"><tr><th scope="col">Món</th><th scope="col">Danh mục</th><th scope="col" class="text-right">Giá</th><th scope="col">Còn bán</th>@if(auth()->user()->isAdmin())<th scope="col"><span class="sr-only">Thao tác</span></th>@endif</tr></thead>

@@ -3,12 +3,12 @@
 @section('title', $activeCategory ? $activeCategory->name : 'Thực đơn')
 
 @section('content')
-<div class="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-5 md:flex-row md:items-end md:justify-between lg:px-8 lg:pb-6 lg:pt-12">
-    <h1 class="text-3xl sm:text-4xl lg:text-6xl">{{ $activeCategory ? $activeCategory->name : 'Thực đơn' }}</h1>
+<div class="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-5 md:flex-row md:items-end md:justify-between lg:px-8 lg:pb-6 lg:pt-7">
+    <h1 class="text-3xl sm:text-4xl lg:text-4xl">{{ $activeCategory ? $activeCategory->name : 'Thực đơn' }}</h1>
     <form action="{{ route('menu') }}" method="GET" role="search" class="flex shrink-0 gap-2">
         @if($activeCategory)<input type="hidden" name="category" value="{{ $activeCategory->slug }}">@endif
         <label class="sr-only" for="q">Tìm món</label>
-        <input type="search" name="q" id="q" value="{{ request('q') }}" placeholder="Tìm món" class="field px-2 sm:px-3 md:w-60">
+        <input type="search" name="q" id="q" value="{{ request('q') }}" placeholder="Tìm món…" class="field px-2 sm:px-3 md:w-60">
         <label class="sr-only" for="sort">Sắp xếp</label>
         <select name="sort" id="sort" class="field w-28 shrink-0 px-1 sm:w-34 sm:px-3" data-autosubmit>
             @foreach(['default' => 'Phổ biến', 'price_asc' => 'Giá tăng', 'price_desc' => 'Giá giảm', 'newest' => 'Mới nhất'] as $value => $label)
@@ -33,6 +33,12 @@
     </div>
 </div>
 
+@if(request()->filled('q') && $groups->isNotEmpty())
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 lg:px-8">
+        <span>{{ $groups->sum(fn($group) => $group->count()) }} món khớp với “{{ request('q') }}”</span>
+        <a class="link shrink-0 py-3" href="{{ request()->fullUrlWithoutQuery('q') }}">Xóa tìm kiếm</a>
+    </div>
+@endif
 @forelse($groups as $group)
     @php($category = $group->first()->category)
     <section class="band tone-{{ $category->tone }} bg-tone border-b-(length:--stroke) border-edge">

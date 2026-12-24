@@ -26,7 +26,7 @@
                 <h2 class="text-2xl">Thông tin người nhận</h2>
                 <div class="grid gap-4 sm:grid-cols-2">
                     <x-input name="customer_name" label="Tên người nhận" :value="$user?->name" autocomplete="name" required />
-                    <x-input name="phone" label="Số điện thoại" type="tel" :value="$user?->phone" autocomplete="tel" inputmode="tel" required />
+                    <x-input name="phone" label="Số điện thoại" type="tel" :value="$user?->phone" autocomplete="tel" inputmode="tel" data-check-phone required />
                 </div>
                 <div id="address-field"><x-input name="address" label="Địa chỉ giao" :value="$user?->address" autocomplete="street-address" /></div>
                 <div>
