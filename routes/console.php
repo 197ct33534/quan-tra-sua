@@ -54,4 +54,4 @@ Artisan::command('demo:prepare {--keep}', function () {
     }
 
     return $this->call('migrate:fresh', $options + ['--seed' => true, '--seeder' => DemoSeeder::class]);
-})->purpose('Chuẩn bị SQLite cho Tiệm Nắng');
+})->purpose('Chuẩn bị SQLite cho bản demo');

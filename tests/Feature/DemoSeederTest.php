@@ -33,7 +33,7 @@ class DemoSeederTest extends TestCase
         $this->assertCount(5, $coupons);
         $this->assertCount(3, $coupons->filter->isCurrentlyValid());
         $this->assertSame(1, $coupons['HETLUOT']->uses_count);
-        $this->get('/')->assertSee('Tiệm Nắng')->assertSee('Bán chạy');
+        $this->get('/')->assertSee(config('app.name'))->assertSee('Bán chạy');
         $orders = Order::with('items', 'logs')->get();
         $this->assertCount(600, $orders);
         foreach (['pending', 'confirmed', 'preparing', 'delivering'] as $status) {

@@ -1,4 +1,4 @@
-# Quán trà sữa: bán hàng online cho một quán
+# Trà Sữa Bố Gìa
 
 Khách xem món, chọn size, đường, đá, topping rồi đặt giao hoặc tới lấy, không cần tài khoản. Quán nhận đơn trên một bàn đơn, in tem dán ly và bill K80, xem doanh thu.
 

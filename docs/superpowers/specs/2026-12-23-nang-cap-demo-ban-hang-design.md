@@ -60,7 +60,7 @@ Blade không SPA, không thêm UI kit, công thức tính tiền không đổi. 
 ### A3. Data mẫu
 
 - `DemoSeeder` tất định (seed ngẫu nhiên cố định), mốc thời gian tương đối theo `now()`, không có đơn ở tương lai.
-- Quán demo hư cấu "Tiệm Nắng". Chế độ nhận đơn `always` để demo được mọi giờ. SĐT dạng `0900000xxx`, email `@trasua.test`. VietQR để trống tài khoản và giao diện nói rõ là chưa cấu hình.
+- Quán demo hư cấu "Trà Sữa Bố Gìa". Chế độ nhận đơn `always` để demo được mọi giờ. SĐT dạng `0900000xxx`, email `@trasua.test`. VietQR để trống tài khoản và giao diện nói rõ là chưa cấu hình.
 - 4 danh mục, 18 món (danh sách ở phần C), 8 topping, 5 mã giảm giá (có 1 hết hạn, 1 hết lượt), khoảng 24 khách, khoảng 600 đơn trong 60 ngày:
   cuối tuần đông hơn, cao điểm 11–13h và 17–21h, khoảng 5% hủy có lý do, có khách quen. Đơn đang xử lý hôm nay có đủ mọi trạng thái, cả giao và tại quán.
 - Tiền trong từng đơn phải khớp công thức; có test kiểm tra điều đó.

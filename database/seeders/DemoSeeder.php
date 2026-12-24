@@ -28,7 +28,7 @@ class DemoSeeder extends Seeder
         }
         DB::transaction(function () {
             app(ShopSettings::class)->save([
-                'name' => 'Tiệm Nắng', 'slogan' => 'Trà sữa và bánh tráng', 'phone' => '0900000000', 'facebook' => null, 'instagram' => null, 'zalo' => null,
+                'name' => config('app.name'), 'slogan' => 'Trà sữa và bánh tráng', 'phone' => '0900000000', 'facebook' => null, 'instagram' => null, 'zalo' => null,
                 'address' => '18 Đường Nắng Mai, TP.HCM', 'mode' => 'always', 'opens_at' => '08:00', 'closes_at' => '22:00',
                 'bank_id' => '', 'account_no' => '', 'account_name' => '', 'shipping_fee' => 15000, 'free_shipping_from' => 150000,
             ]);
