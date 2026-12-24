@@ -7,7 +7,7 @@
 
     $shareImage = $product->image_url;
     $shareImage = str_starts_with($shareImage, 'http') ? $shareImage : url($shareImage);
-    $sharePrice = number_format((int) $product->price, 0, ',', '.').'đ';
+    $sharePrice = number_format($product->price + ($product->has_options ? (int) $product->sizes->first()?->price : 0), 0, ',', '.').'đ';
     $tone = $product->category->tone;
     $quantity = (int) old('quantity', $item['quantity'] ?? 1);
     $chosenSize = $product->sizes->firstWhere('code', old('size', $item['size'] ?? null)) ?? $product->sizes->first();

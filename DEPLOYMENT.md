@@ -124,3 +124,10 @@ sudo certbot renew --dry-run
 ```
 
 Sau khi có HTTPS, xác nhận `APP_URL` trong `.env` là `https://example.com`, rồi chạy lại `./deploy.sh` để nạp `config:cache`.
+
+## Mở tìm kiếm Google cho quán
+
+- Giữ `SHOP_INDEXABLE=false` khi còn dùng dữ liệu mẫu. Sitemap tại `/sitemap.xml` dùng để kiểm tra danh sách món và danh mục. Khi chưa mở, ứng dụng trả về `X-Robots-Tag: noindex, nofollow` và không quảng bá sitemap trong `/robots.txt`.
+- Khi có menu, hình ảnh và giá thật, kiểm tra tên, địa chỉ và số điện thoại trong Cài đặt quán. Chỉ sau khi chủ quán quyết định công khai, cấu hình `SHOP_INDEXABLE=true` trong môi trường production. Có thể đặt `GOOGLE_SITE_VERIFICATION` bằng giá trị content của thẻ xác minh Search Console. Nạp lại cấu hình bằng `php artisan config:cache`.
+- Nếu Nginx cũng đặt `X-Robots-Tag` toàn miền, bỏ riêng dòng chặn này trong cấu hình của quán khi mở bán, kiểm tra `nginx -t` rồi reload. Kiểm tra phản hồi HTTPS từ bên ngoài trên trang chủ, thực đơn, danh mục và một trang món. Giỏ hàng, đăng nhập và trang tìm kiếm vẫn phải có `noindex`.
+- Khi đã xác minh quyền quản lý, gửi `/sitemap.xml` của tên miền quán trong Google Search Console. Kiểm tra lại URL bằng công cụ Kiểm tra URL.

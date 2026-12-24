@@ -7,6 +7,17 @@ use Illuminate\Support\Str;
 
 class ShopSettings
 {
+    public function indexable(): bool
+    {
+        if (!config('shop.indexable') || app()->environment('demo', 'local')) {
+            return false;
+        }
+
+        $shop = $this->all();
+
+        return filled($shop['name']) && filled($shop['phone']) && filled($shop['address']);
+    }
+
     public function all(): array
     {
         $attributes = request()->attributes;

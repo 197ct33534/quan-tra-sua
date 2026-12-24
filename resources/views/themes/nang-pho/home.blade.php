@@ -13,7 +13,7 @@
                 <img src="{{ $cups[0]->image_url }}" alt="" width="1024" height="1024" fetchpriority="high" class="absolute -bottom-6 left-1/2 w-72 -translate-x-1/2 sm:w-[26rem] lg:-bottom-8 lg:left-auto lg:right-[10%] lg:w-[33rem] lg:translate-x-0">
             </div>
         @elseif($hero)
-            <img src="{{ $hero->image_url }}" alt="" width="1024" height="1024" fetchpriority="high" class="mx-auto mb-8 mt-8 aspect-square w-64 rotate-2 border-8 border-white object-cover shadow-xl lg:absolute lg:bottom-14 lg:right-20 lg:m-0 lg:w-[27rem]">
+            <img src="{{ $hero->image_url }}" alt="{{ $hero->name }}" width="1024" height="1024" fetchpriority="high" class="mx-auto mb-8 mt-8 aspect-square w-64 rotate-2 border-8 border-white object-cover shadow-xl lg:absolute lg:bottom-14 lg:right-20 lg:m-0 lg:w-[27rem]">
         @endif
     </div>
 </section>

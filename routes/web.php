@@ -18,9 +18,12 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ThemeController;
 use App\Http\Controllers\TrackOrderController;
+use App\Http\Controllers\SearchController;
 use Illuminate\Support\Facades\Route;
 
 // ---------------- Public / Storefront ----------------
+Route::get('/robots.txt', [SearchController::class, 'robots'])->name('seo.robots');
+Route::get('/sitemap.xml', [SearchController::class, 'sitemap'])->name('seo.sitemap');
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/menu', [MenuController::class, 'index'])->name('menu');
 Route::get('/giao-dien', [ThemeController::class, 'index'])->name('themes.index');

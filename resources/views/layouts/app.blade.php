@@ -7,9 +7,24 @@
         $shop = $settings->all();
         $themeKey = $settings->theme();
         $preview = $settings->canPreviewTheme() && (app()->environment('demo') || session()->has('theme'));
-        $pageTitle = trim($__env->yieldContent('title', $shop['slogan'] ?: 'Đặt món online'));
+        $canonical = isset($activeCategory) ? route('menu', ['category' => $activeCategory->slug]) : url()->current();
+        $pageTitle = request()->routeIs('home') ? 'Trà sữa và đồ ăn vặt | Đặt món online'
+            : html_entity_decode(trim($__env->yieldContent('title', 'Đặt món online')), ENT_QUOTES, 'UTF-8');
         $fullTitle = $pageTitle.' — '.$shop['name'];
-        $metaDescription = trim($__env->yieldContent('meta_description', $shop['name'].'. '.$shop['slogan']));
+        $metaDescription = $shop['name'].'. '.$shop['slogan'];
+        if (request()->routeIs('home')) {
+            $metaDescription = 'Khám phá thực đơn trà sữa và đồ ăn vặt tại '.$shop['name'].'. Chọn món, tùy chỉnh topping và đặt giao hoặc nhận tại quán.';
+            if (filled($shop['address'])) {
+                $metaDescription .= ' Địa chỉ: '.$shop['address'].'.';
+            }
+        } elseif (request()->routeIs('menu')) {
+            $metaDescription = isset($activeCategory)
+                ? $activeCategory->name.' tại '.$shop['name'].'. '.($activeCategory->description ?: 'Xem giá từng món và chọn món để đặt online.')
+                : 'Thực đơn '.$shop['name'].' kèm giá từng món. Lọc theo nhóm, tìm món yêu thích và thêm vào giỏ hàng.';
+        } elseif ($__env->hasSection('meta_description')) {
+            $metaDescription = html_entity_decode(trim($__env->yieldContent('meta_description')), ENT_QUOTES, 'UTF-8');
+        }
+        $metaDescription = Str::limit(Str::squish(strip_tags($metaDescription)), 165);
         $ogTitle = trim($__env->yieldContent('og_title', $fullTitle));
         $ogImage = trim($__env->yieldContent('og_image', asset('images/og-default.jpg')));
         if ($ogImage !== '' && ! str_starts_with($ogImage, 'http')) {
@@ -24,21 +39,31 @@
         }
     @endphp
     <title>{{ $fullTitle }}</title>
+    @if(config('shop.google_verification'))
+        <meta name="google-site-verification" content="{{ config('shop.google_verification') }}">
+    @endif
+    @if(request()->routeIs('home', 'menu', 'products.show'))
+        @include('layouts.search-schema')
+    @endif
     <meta name="description" content="{{ $metaDescription }}">
     <meta name="theme-color" content="{{ config("themes.$themeKey.color") }}">
     @if(request()->routeIs('home', 'menu'))
         <meta name="shop-theme" content="{{ $shop['theme_revision'] }}" data-url="{{ route('themes.current') }}">
     @endif
-    <link rel="canonical" href="{{ url()->current() }}">
+    <link rel="canonical" href="{{ $canonical }}">
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <meta property="og:type" content="@yield('og_type', 'website')">
     <meta property="og:site_name" content="{{ $shop['name'] }}">
     <meta property="og:locale" content="vi_VN">
-    <meta property="og:url" content="{{ url()->current() }}">
+    <meta property="og:url" content="{{ $canonical }}">
     <meta property="og:title" content="{{ $ogTitle }}">
     <meta property="og:description" content="{{ $metaDescription }}">
     <meta property="og:image" content="{{ $ogImage }}">
     <meta property="og:image:alt" content="{{ $ogTitle }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ $ogTitle }}">
+    <meta name="twitter:description" content="{{ $metaDescription }}">
+    <meta name="twitter:image" content="{{ $ogImage }}">
     @vite(array_merge(['resources/css/app.css'], $themeKey === 'tem' ? [] : ["resources/css/themes/$themeKey.css"], ['resources/js/app.js']))
     @stack('head')
 </head>

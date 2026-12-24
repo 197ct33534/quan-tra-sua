@@ -50,6 +50,9 @@ class MenuController extends Controller
                 $groups->put($category->id, $items->each->setRelation('category', $category));
             }
         }
+        if ($request->has('category') && (!$activeCategory || $groups->isEmpty())) {
+            $request->attributes->set('empty_category', true);
+        }
         $bestIds = $groups->isEmpty() ? [] : Product::bestSellerQuery()->pluck('products.id')->all();
 
         return view('menu', compact('categories', 'groups', 'activeCategory', 'bestIds', 'sort'));
