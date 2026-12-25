@@ -50,6 +50,6 @@
         <label class="flex min-h-11 cursor-pointer items-center gap-2" data-default><input type="radio" name="{{ $field('default') }}" value="" class="size-5 accent-ink" data-no-default @checked($default === false)>Không chọn sẵn, để khách tự chọn</label>
         @error($dot.'default')<p class="field-error">{{ $message }}</p>@enderror
         @error($dot.'options')<p class="field-error">{{ $message }}</p>@enderror
-        <p class="hint">Để trống "Chữ in trên tem" thì tem in tên lựa chọn. Tắt "Còn bán" thì khách không thấy lựa chọn đó.</p>
+        <p class="hint">Để trống "Chữ in trên tem" thì tem in tên lựa chọn. Khách cũng thấy chữ này trong giỏ hàng, nên viết gọn mà vẫn hiểu được. Tắt "Còn bán" thì khách không thấy lựa chọn đó.</p>
     </fieldset>
 </div>

@@ -16,7 +16,7 @@
     // Form vừa báo lỗi hoặc đang sửa món: giữ đúng những gì khách đã chọn, chỗ thiếu để trống chứ không điền mặc định.
     $chosenIds = match (true) {
         old('product_id') == $product->id => array_map('intval', array_filter(Arr::flatten((array) old('options')), is_scalar(...))),
-        isset($item['options']) => array_column($item['options'], 'id'),
+        $item !== null => array_column($item['options'] ?? [], 'id'),
         default => array_column($product->defaultSelection(), 'id'),
     };
     $chosen = $groups->flatMap(fn ($group) => $group->availableOptions()->whereIn('id', $chosenIds)->map->snapshot($group))->all();
@@ -44,6 +44,7 @@
 <form id="product-form" action="{{ route('cart.add') }}" method="POST" class="tone-{{ $tone }}" data-product data-price="{{ (int) $product->price }}">
     @csrf
     <input type="hidden" name="product_id" value="{{ $product->id }}">
+    <input type="hidden" name="menu" value="{{ $product->pageDigest() }}" autocomplete="off">
     @if($item)
         <input type="hidden" name="row_id" value="{{ $rowId }}">
     @endif

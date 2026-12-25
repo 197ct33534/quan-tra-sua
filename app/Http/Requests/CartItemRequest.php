@@ -35,6 +35,7 @@ class CartItemRequest extends FormRequest
             'options' => 'nullable|array|max:1000',
             'options.*' => 'integer|distinct',
             'defaults' => 'nullable|string|size:64',
+            'menu' => 'nullable|string|size:64',
         ];
     }
 
@@ -47,6 +48,7 @@ class CartItemRequest extends FormRequest
             'options' => 'lựa chọn',
             'options.*' => 'lựa chọn',
             'defaults' => 'lựa chọn mặc định',
+            'menu' => 'thực đơn đang xem',
         ];
     }
 }

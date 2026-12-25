@@ -155,7 +155,8 @@ class ProductController extends Controller
     private function saveGroups(Product $product, array $shared, array $own): void
     {
         $shared = array_filter($shared, fn ($row) => $row['on'] ?? false);
-        $attach = OptionGroup::shared()->findMany(array_keys($shared))->keyBy('id')
+        // Khóa chia sẻ để nhóm không bị xóa giữa lúc gắn.
+        $attach = OptionGroup::shared()->sharedLock()->findMany(array_keys($shared))->keyBy('id')
             ->map(fn (OptionGroup $group) => ['sort_order' => $shared[$group->id]['sort_order'] ?? $group->sort_order])->all();
         $current = $product->ownGroups()->keyBy('id');
         foreach ($own as $row) {

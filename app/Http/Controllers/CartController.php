@@ -110,7 +110,12 @@ class CartController extends Controller
         }
         $message = isset($data['row_id']) ? 'Đã sửa món trong giỏ.' : 'Đã thêm "'.$product->name.'" vào giỏ hàng.';
 
-        return redirect()->route('cart.index')->with('success', CartService::withChanges($message, $changes));
+        $response = redirect()->route('cart.index')->with('success', CartService::withChanges($message, $changes));
+
+        // Trang món mở từ trước có thể còn tên và giá cũ. Vẫn thêm món, nhưng nói để khách xem lại.
+        return isset($data['menu']) && ! hash_equals($product->pageDigest(), $data['menu'])
+            ? $response->with('error', 'Thực đơn vừa thay đổi lúc bạn đang chọn. Bạn xem lại món trong giỏ trước khi đặt nhé.')
+            : $response;
     }
 
     public function update(CartRowRequest $request): RedirectResponse

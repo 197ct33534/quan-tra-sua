@@ -20,7 +20,7 @@
                     @php($product = $products->get($item['product_id']))
                     @php($tone = $product?->category->tone ?? 'taro')
                     <li>
-                        <x-tem :name="$item['name']" heading="h2" :line="\App\Models\OrderItem::variantLine($item)" :tone="$tone" :top="$product?->category->name ?? 'Món đã ngừng bán'" :corner="'× '.$item['quantity']">
+                        <x-tem :name="$item['name']" heading="h2" :line="\App\Services\CartService::rowLine($item)" :tone="$tone" :top="$product?->category->name ?? 'Món đã ngừng bán'" :corner="'× '.$item['quantity']">
                             @if(isset($rowErrors[$rowId]))<p class="field-error">{{ $rowErrors[$rowId] }}</p>@endif
                             <form action="{{ route('cart.note') }}" method="POST" class="mt-3 flex gap-2" data-note>
                                 @csrf

@@ -85,7 +85,7 @@ Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/products/{product}/availability', [AdminProductController::class, 'availability'])->name('products.availability');
     Route::get('/option-groups', [OptionGroupController::class, 'index'])->name('option-groups.index');
     Route::post('/options/{option}/availability', [OptionGroupController::class, 'availability'])->name('options.availability');
-    Route::permanentRedirect('/toppings', '/admin/option-groups');
+    Route::get('/toppings', fn () => redirect()->route('admin.option-groups.index', status: 301));
 
     Route::middleware('admin')->group(function () {
         Route::get('reports', [ReportController::class, 'index'])->name('reports.index');

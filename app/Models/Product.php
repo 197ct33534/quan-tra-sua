@@ -99,6 +99,15 @@ class Product extends Model
         return ($this->hasFromPrice() && ! $this->blockedGroup() ? $prefix : '').number_format($this->displayPrice(), 0, ',', '.').'đ';
     }
 
+    /** Mã của mọi thứ trang món đang hiện, để biết thực đơn có đổi lúc khách đang chọn không. */
+    public function pageDigest(): string
+    {
+        return Digest::of([$this->name, $this->price, $this->optionGroups->map(fn (OptionGroup $group) => [
+            $group->id, $group->name, $group->is_multiple, $group->is_required, $group->max_select,
+            $group->availableOptions()->map(fn (Option $option) => [$option->id, $option->name, $option->printLabel(), $option->price])->values()->all(),
+        ])->values()->all()]);
+    }
+
     /** Mã của những gì khách sẽ nhận khi thêm nhanh. Null khi không thêm nhanh được. */
     public function quickAddDigest(): ?string
     {
@@ -124,7 +133,11 @@ class Product extends Model
             return asset($demo);
         }
 
-        return asset('images/product.svg');
+        return asset(match ($this->image_style) {
+            'plate' => 'images/product-plate.svg',
+            'default' => 'images/product-default.svg',
+            default => 'images/product.svg',
+        });
     }
 
     /** Ảnh đã tách nền thì giao diện cho ly nổi tự do, ảnh chụp thường thì đặt trong khung. */

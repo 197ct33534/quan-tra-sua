@@ -122,7 +122,10 @@ class OptionGroupController extends Controller
         DB::transaction(function () use ($id, $request, $data, $chosen) {
             // Khóa hết rồi mới đọc, để mọi câu đọc sau đó thấy dữ liệu mới nhất.
             $group = $id ? OptionGroup::lockForUpdate()->findOrFail($id) : new OptionGroup;
-            Product::whereKey($chosen)->orderBy('id')->lockForUpdate()->pluck('id');
+            $locked = Product::whereKey($chosen)->orderBy('id')->lockForUpdate()->pluck('id')->all();
+            if (array_diff($chosen, $locked)) {
+                throw ValidationException::withMessages(['products' => 'Có món vừa bị xóa. Bạn xem lại danh sách món nhé.']);
+            }
             if ($id) {
                 $request->assertFresh(OptionGroupWriter::version($group));
             }

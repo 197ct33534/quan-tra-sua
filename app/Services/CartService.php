@@ -118,6 +118,17 @@ class CartService
         return (int) collect($this->items())->sum('quantity');
     }
 
+    /** Chữ của một dòng trong giỏ. Dòng tạo trước khi có nhóm lựa chọn thì ghép từ chữ cũ, để khách nhớ mình đã chọn gì. */
+    public static function rowLine(array $item): string
+    {
+        if (isset($item['options'])) {
+            return OrderItem::variantLine($item);
+        }
+
+        return collect([$item['size_label'] ?? null, $item['sugar_label'] ?? null, $item['ice_label'] ?? null, $item['spice_label'] ?? null,
+            implode(', ', array_column($item['toppings'] ?? [], 'name'))])->filter()->join(' | ');
+    }
+
     public function isEmpty(): bool
     {
         return empty($this->items());

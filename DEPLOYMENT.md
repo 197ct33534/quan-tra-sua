@@ -180,13 +180,22 @@ TEP=~/sao-luu/quan-tra-sua/tra_sua_shop-$(date +%Y%m%d-%H%M%S).sql.gz
 
 Phải thấy dòng `-- Dump completed` và dòng **Bản sao lưu**, chép lại dòng sau. Thấy `SAO LƯU LỖI` thì không làm khối 3, sửa lỗi rồi làm lại khối này.
 
-**3. Cập nhật bằng script cũ.** Site vẫn ở chế độ bảo trì sau khi chạy xong:
+**3. Đưa lên đúng bản `add5ecf`, không dùng `./deploy.sh` cũ.** Script cũ kéo thẳng bản mới nhất, trong đó có bản chuyển dữ liệu cần thử trước. `add5ecf` là bản có script mới nhưng chưa chuyển gì. Site vẫn ở chế độ bảo trì sau khi chạy xong:
 
 ```bash
-./deploy.sh
+cd /var/www/quan-tra-sua \
+  && git fetch \
+  && git -c core.fileMode=false merge --ff-only add5ecf \
+  && composer install --no-dev --optimize-autoloader --no-interaction \
+  && npm ci && npm run build \
+  && php artisan migrate --force \
+  && php artisan config:cache && php artisan route:cache && php artisan view:cache \
+  && sudo chown -R www-data:www-data storage bootstrap/cache \
+  && sudo chmod -R ug+rwx storage bootstrap/cache \
+  && echo "Đã lên bản $(git rev-parse --short HEAD)" || echo "LỖI, chưa mở bán"
 ```
 
-Lỗi ở khối này thì sửa rồi chạy lại bằng `./deploy.sh --kiem-tra`, vì lúc đó có thể script mới đã về và chạy thiếu cờ sẽ tự mở bán. Vẫn giữ **Bản code lúc bắt đầu** và **Bản sao lưu** của lần đầu.
+Phải thấy `Đã lên bản add5ecf`. Báo lỗi thì sửa rồi chạy lại đúng khối này. Máy chủ đã ở bản mới hơn `add5ecf` thì không cần mục này. Vẫn giữ **Bản code lúc bắt đầu** và **Bản sao lưu** của lần đầu.
 
 **4. Kiểm tra trước khi mở bán.** Vào site bằng link bí mật, đặt thử một đơn, xem tem và bill, rồi hủy đơn thử. Đúng rồi thì mở bán:
 
@@ -196,7 +205,7 @@ php artisan up
 
 Có lỗi thì làm theo mục **Quay lui**, dùng **Bản code lúc bắt đầu** và **Bản sao lưu** đã chép ở trên.
 
-Phải làm xong bước này trước khi đưa lên bất kỳ bản nào có migration `@can-kiem-tra`: script cũ không biết dấu đó nên sẽ chạy luôn. Từ lần sau chỉ cần `./deploy.sh`.
+Từ lần sau dùng `./deploy.sh`. Lần kế tiếp có bản chuyển dữ liệu nên script sẽ đòi `--kiem-tra`: làm theo mục **Nâng cấp lên bản có nhóm lựa chọn**, gồm cả bước chạy thử trên bản sao.
 
 ### Nâng cấp lên bản có nhóm lựa chọn
 
@@ -206,7 +215,7 @@ Khách đang có món trong giỏ sẽ phải chọn lại món đó, giỏ hàn
 
 **1. Trước ngày nâng cấp**, phải có đủ hai điều:
 
-- Máy chủ đã chạy bản có bảo trì và sao lưu (mục ở trên). Kiểm tra bằng `grep -c can-kiem-tra deploy.sh`, ra số lớn hơn 0 là được. Script cũ không biết dấu `@can-kiem-tra` nên sẽ chuyển dữ liệu rồi mở bán luôn.
+- Máy chủ đã chạy bản có bảo trì và sao lưu (mục ở trên). Kiểm tra bằng `grep -c can-kiem-tra deploy.sh`, ra số lớn hơn 0 là được. Ra 0 thì **không chạy `./deploy.sh`**, làm mục ở trên trước. Script cũ không biết dấu `@can-kiem-tra` nên sẽ chuyển dữ liệu rồi mở bán luôn.
 - Đã tập khôi phục một lần trên bản demo, theo mục **Quay lui**.
 
 **2. Chạy thử trên một bản sao cơ sở dữ liệu.** Quán vẫn bán bình thường trong lúc thử. Tạo cơ sở dữ liệu tạm và sao lưu, dòng cuối in ra là đường dẫn tệp sao lưu:
@@ -220,21 +229,23 @@ php artisan shop:backup ~/sao-luu/quan-tra-sua
 Tải bản mới vào một thư mục riêng và trỏ nó vào cơ sở dữ liệu tạm:
 
 ```bash
-git clone "$(git remote get-url origin)" ~/thu-nang-cap
-chmod 700 ~/thu-nang-cap
-cp .env ~/thu-nang-cap/.env
-cd ~/thu-nang-cap
-sed -i 's/^DB_DATABASE=.*/DB_DATABASE=tra_sua_thu/' .env
-composer install --no-dev --no-interaction
-php artisan config:show database.connections.mysql.database
-php artisan config:show database.connections.mysql.url
+cd /var/www/quan-tra-sua \
+  && git clone "$(git remote get-url origin)" ~/thu-nang-cap \
+  && chmod 700 ~/thu-nang-cap \
+  && cp .env ~/thu-nang-cap/.env \
+  && sed -i 's/^DB_DATABASE=.*/DB_DATABASE=tra_sua_thu/' ~/thu-nang-cap/.env \
+  && cd ~/thu-nang-cap \
+  && composer install --no-dev --no-interaction \
+  && php artisan config:show database.connections.mysql.database \
+  && php artisan config:show database.connections.mysql.url
 ```
 
 Dòng trước phải hiện `tra_sua_thu`, dòng sau phải là `null`. **Khác thì dừng lại**, vì lệnh tiếp theo sẽ đụng tới dữ liệu thật. Đúng rồi thì nạp bản sao lưu và chuyển thử, thay `TEP_SAO_LUU` bằng đường dẫn ở trên:
 
 ```bash
-gunzip -c TEP_SAO_LUU | mysql -u trasua -p tra_sua_thu
-php artisan migrate --force
+cd ~/thu-nang-cap \
+  && gunzip -c TEP_SAO_LUU | mysql -u trasua -p tra_sua_thu \
+  && php artisan migrate --force
 ```
 
 Chạy xong, migration in bảng đối chiếu. Chép lại để so với lần chạy thật:
@@ -246,12 +257,19 @@ Chạy xong, migration in bảng đối chiếu. Chép lại để so với lầ
 | Dòng đơn có lựa chọn không còn tồn tại | Đơn cũ có size, topping hoặc món đã xóa. Đơn vẫn xem và in đủ chữ, chỉ là không đặt lại được món đó |
 | Dòng đơn có topping thiếu giá | Đơn đời đầu không ghi giá topping, mà tiền phụ thu đã khớp nên tính topping đó 0đ |
 
-**Migration báo lỗi và liệt kê các dòng đơn** thì chưa có gì được chuyển, tất cả đã hoàn tác. Migration không đoán khi số tiền hay topping của đơn cũ không rõ ràng. Mỗi lần chỉ liệt kê tối đa 50 dòng, và mỗi dòng chỉ nêu lỗi đầu tiên, nên sửa xong có thể còn lỗi khác. Sửa các dòng đó trong bảng `order_items` của cơ sở dữ liệu thật, sao lưu lại, rồi thử lại từ đầu trong `~/thu-nang-cap`:
+**Migration báo lỗi và liệt kê các dòng đơn** thì chưa có gì được chuyển, tất cả đã hoàn tác. Migration không đoán khi số tiền hay topping của đơn cũ không rõ ràng. Mỗi lần chỉ liệt kê tối đa 50 dòng, và mỗi dòng chỉ nêu lỗi đầu tiên, nên sửa xong có thể còn lỗi khác. Sửa các dòng đó trong bảng `order_items` của cơ sở dữ liệu thật, rồi sao lưu lại **từ thư mục của quán**:
 
 ```bash
-php artisan db:wipe --force
-gunzip -c TEP_SAO_LUU_MOI | mysql -u trasua -p tra_sua_thu
-php artisan migrate --force
+cd /var/www/quan-tra-sua && php artisan shop:backup ~/sao-luu/quan-tra-sua
+```
+
+Thử lại từ đầu. Khối này chỉ xóa cơ sở dữ liệu tạm: tên `tra_sua_thu` ghi thẳng trong lệnh, không phụ thuộc bạn đang đứng ở thư mục nào. Thay `TEP_SAO_LUU_MOI` bằng đường dẫn vừa in ra:
+
+```bash
+sudo mysql -e "DROP DATABASE tra_sua_thu; CREATE DATABASE tra_sua_thu CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" \
+  && cd ~/thu-nang-cap \
+  && gunzip -c TEP_SAO_LUU_MOI | mysql -u trasua -p tra_sua_thu \
+  && php artisan migrate --force
 ```
 
 Thử xong thì xóa bản tạm, vì nó có thông tin khách và mật khẩu:
@@ -387,8 +405,10 @@ php artisan config:clear
 **3. Xóa dữ liệu hiện tại và nạp bản sao lưu.** Lệnh đầu xóa mọi bảng, kể cả bảng do bản mới tạo thêm, và không hoàn tác được. Chỉ chạy khi khối 1 không báo lỗi. `mysql` hỏi mật khẩu trong `DB_PASSWORD`:
 
 ```bash
-php artisan db:wipe --force
-gunzip -c TEP_SAO_LUU | mysql -u trasua -p tra_sua_shop
+cd /var/www/quan-tra-sua \
+  && gunzip -t TEP_SAO_LUU \
+  && php artisan db:wipe --force \
+  && gunzip -c TEP_SAO_LUU | mysql -u trasua -p tra_sua_shop
 ```
 
 **4. Nạp lại cache và quyền thư mục:**
