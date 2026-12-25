@@ -428,7 +428,8 @@ class MenuTemplateApplyTest extends TestCase
         $spicy->options()->where('is_default', true)->update(['is_available' => false]);
         $this->as('admin')->apply(['open' => '1'] + $this->templateForm())
             ->assertSessionHas('success', 'Đã tạo 3 món, 1 danh mục và 2 nhóm lựa chọn từ mẫu Phở, bún.')
-            ->assertSessionHas('warning', 'Bún riêu chưa bán được: danh mục Bún đang ẩn.');
+            ->assertSessionHas('warning', '1 món chưa bán được. Bạn xem lý do ở khung bên dưới nhé.');
+        $this->get(route('admin.products.index'))->assertSeeText('Bún riêu chưa bán được: danh mục Bún đang ẩn.');
         $this->assertSame(['Phở bò' => true, 'Phở gà' => true, 'Bún riêu' => false], Product::orderBy('id')->pluck('is_available', 'name')->all());
 
         [$beef, $chicken] = Product::orderBy('id')->take(2)->get()->all();
@@ -438,13 +439,14 @@ class MenuTemplateApplyTest extends TestCase
         $this->get(route('cart.index'))->assertSeeTextInOrder(['Phở bò', 'Phở gà'])->assertSeeText('95.000đ');
     }
 
-    public function test_the_warning_names_every_blocked_product_even_when_not_selling_yet(): void
+    public function test_blocked_products_are_counted_and_explained_even_when_not_selling_yet(): void
     {
         $spicy = $this->existing('do-cay');
         $spicy->options()->update(['is_available' => false]);
         $this->category('Phở', active: false);
 
-        $this->as('admin')->apply()->assertSessionHas('warning', 'Phở bò chưa bán được: nhóm Độ cay đã hết mọi lựa chọn. Phở gà chưa bán được: danh mục Phở đang ẩn.');
+        $this->as('admin')->apply()->assertSessionHas('warning', '2 món chưa bán được. Bạn xem lý do ở khung bên dưới nhé.');
+        $this->get(route('admin.products.index'))->assertSeeTextInOrder(['Phở bò chưa bán được: nhóm Độ cay đã hết mọi lựa chọn.', 'Phở gà chưa bán được: danh mục Phở đang ẩn.']);
     }
 
     public function test_a_failure_halfway_leaves_nothing_behind(): void

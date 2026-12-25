@@ -41,7 +41,7 @@ Nhóm lựa chọn
 │     Tô thường [0]đ (chọn sẵn)    Tô lớn [10.000]đ          │
 │ [✓] Món thêm    Chọn nhiều · dùng chung                    │
 │     Trứng chần [5.000]đ   Quẩy [5.000]đ   Bò viên [10.000]đ│
-│ Không lấy       Quán đã có nhóm cùng tên, nội dung khác    │
+│ Không lấy       Quán đã có nhóm cùng tên, khác mẫu         │
 │     ( ) Dùng nhóm đang có: Hành, Ngò, Đồ chua (hết)        │
 │     ( ) Tạo nhóm mới, tên [Không lấy (Phở, bún)     ]      │
 │     ( ) Không dùng                                         │
@@ -71,7 +71,7 @@ Bún   Quán đã có danh mục này, đang ẩn    [✓] Chọn cả danh mụ
 - Bỏ một nhóm thì các món được tạo không có nhóm đó. Bỏ một món thì không tạo món đó. Bỏ hết món của một danh mục thì không tạo danh mục đó. Nhóm dùng chung mà không món nào được chọn dùng tới thì không tạo. Không chọn món nào thì báo `Bạn chưa chọn món nào.`
 - **"Bán ngay" mặc định tắt.** Giá trong mẫu chỉ là ví dụ và món chưa có ảnh, nên món mới ở trạng thái tắt bán, khách chưa thấy. Bật ô này thì chỉ món xanh và vàng được bán; món đỏ vẫn tắt, để không tự lên bán khi có người mở lại danh mục hay bật lại lựa chọn.
 
-**Sau khi tạo** về trang Món, câu báo `Đã tạo 6 món, 1 danh mục và 4 nhóm lựa chọn từ mẫu Phở, bún.` Có món đỏ thì thêm cảnh báo nổi bật, nêu tên món và lý do.
+**Sau khi tạo** về trang Món, câu báo `Đã tạo 6 món, 1 danh mục và 4 nhóm lựa chọn từ mẫu Phở, bún.` Có món đỏ thì thêm cảnh báo nổi bật `2 món chưa bán được. Bạn xem lý do ở khung bên dưới nhé.`; tên món và lý do nằm trong khung bật bán ngay dưới đó.
 
 **Bật bán cùng lúc.** Còn món vừa tạo đang tắt thì đầu trang Món có khung:
 

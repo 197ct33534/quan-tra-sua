@@ -47,7 +47,7 @@ class MenuTemplateApplyController extends Controller
         $created = collect($parts)->map(fn (int $count, string $unit) => "$count $unit")->join(', ', ' và ');
         $response = redirect()->route('admin.products.index')->with('success', "Đã tạo $created từ mẫu {$template['name']}.");
 
-        return $result['blocked'] ? $response->with('warning', implode(' ', $result['blocked'])) : $response;
+        return $result['blocked'] ? $response->with('warning', "{$result['blocked']} món chưa bán được. Bạn xem lý do ở khung bên dưới nhé.") : $response;
     }
 
     /** Bật bán các món trong khung ở trang Món, hoặc "Để sau". Món nào được bật là do máy chủ nhớ, trình duyệt không gửi id. */

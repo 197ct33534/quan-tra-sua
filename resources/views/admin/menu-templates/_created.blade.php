@@ -1,6 +1,6 @@
 {{-- Không đặt ô `form_end` ở đây: admin.js nhận form nhóm và form món bằng ô đó. --}}
 <section class="panel mb-4 space-y-3 p-5" aria-label="Món vừa tạo từ mẫu">
-    <p><b>{{ $pending['products']->count() }} món vừa tạo từ mẫu {{ $pending['template'] }} đang tắt bán:</b> {{ \App\Support\Text::names($pending['products']->map(fn ($row) => $row['product']->name.' '.$row['product']->priceLabel())) }}.</p>
+    <p><b>{{ $pending['products']->count() }} món vừa tạo từ mẫu {{ $pending['template'] }} đang tắt bán:</b> {{ \App\Support\Text::names($pending['products']->map(fn ($row) => $row['product']->name.' '.$row['product']->priceLabel('từ '))) }}.</p>
     @foreach(\App\Services\PendingProducts::reasons($pending['products']) as $reason)
         <p class="font-semibold text-sate-ink">{{ $reason }}</p>
     @endforeach

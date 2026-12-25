@@ -30,11 +30,11 @@ class MenuTemplateWriter
      * Gọi trong giao dịch, với bản nháp dựng sau lockReused() và đã qua MenuTemplateRequest.
      *
      * - `groups`: số nhóm trong mẫu đã tạo, nhóm riêng của nhiều món tính là một.
-     * - `blocked`: các câu nêu món chưa bán được. Những món đó luôn tắt, kể cả khi `$open`, để không tự lên bán khi có người
-     *   mở lại danh mục hay lựa chọn.
+     * - `blocked`: số món chưa bán được. Những món đó luôn tắt, kể cả khi `$open`, để không tự lên bán khi có người mở lại
+     *   danh mục hay lựa chọn; tên và lý do nằm trong khung ở trang Món.
      *
      * @param  bool  $open  Bán ngay.
-     * @return array{products: int, categories: int, groups: int, blocked: list<string>}
+     * @return array{products: int, categories: int, groups: int, blocked: int}
      */
     public function save(MenuDraft $draft, array $template, bool $open): array
     {
@@ -84,6 +84,6 @@ class MenuTemplateWriter
             $this->pending->add($template['name'], $off);
         }
 
-        return ['products' => $rows->count(), 'categories' => $categories, 'groups' => count($created), 'blocked' => PendingProducts::reasons($rows)];
+        return ['products' => $rows->count(), 'categories' => $categories, 'groups' => count($created), 'blocked' => $rows->where('state', 'blocked')->count()];
     }
 }
