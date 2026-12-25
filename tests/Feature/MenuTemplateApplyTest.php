@@ -218,6 +218,8 @@ class MenuTemplateApplyTest extends TestCase
         $this->apply($form)->assertRedirect(route('admin.menu-templates.show', 'pho'))->assertSessionHasErrors($error);
         $form['groups']['mon-them']['use'] = '999999';
         $this->apply($form)->assertSessionHasErrors($error);
+        // Báo cùng lúc với lỗi khác, để chủ quán không phải sửa từng lượt.
+        $this->apply(array_replace_recursive($form, ['products' => ['pho-ga' => ['price' => 'x']]]))->assertSessionHasErrors([...array_keys($error), 'products.pho-ga.price']);
         $this->assertSame(0, Product::count());
 
         $form['products']['pho-bo']['on'] = $form['products']['bun-rieu']['on'] = '0';
@@ -370,6 +372,7 @@ class MenuTemplateApplyTest extends TestCase
         $form['products']['pho-bo']['price'] = '61000';
         $form['products']['bun-rieu']['on'] = '0';
         $form['groups']['mon-them']['prices']['quay'] = '7000';
+        $form['products']['pho-ga']['price'] = 'x'; // xem lại danh sách trước đã, sửa giá sau
         $change($this, $form);
         $before = $this->rows();
 
@@ -380,7 +383,9 @@ class MenuTemplateApplyTest extends TestCase
         $this->assertSame([$form['version'] ?? null, '61000', '0', '7000', '1'],
             [$old['version'] ?? null, $old['products']['pho-bo']['price'], $old['products']['bun-rieu']['on'], $old['groups']['mon-them']['prices']['quay'], $old['form_end']]);
 
-        $this->apply($this->templateForm(old: $old))->assertSessionHasNoErrors()->assertSessionHas('success');
+        $again = $this->templateForm(old: $old);
+        $again['products'] = ['pho-ga' => ['on' => '0']] + $again['products'];
+        $this->apply($again)->assertSessionHasNoErrors()->assertSessionHas('success');
         $this->assertSame(61000, Product::firstWhere('name', 'Phở bò')->price);
         $this->assertFalse(Product::where('name', 'Bún riêu')->exists());
     }

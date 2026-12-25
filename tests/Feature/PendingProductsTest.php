@@ -214,6 +214,16 @@ class PendingProductsTest extends TestCase
         $this->assertSame(['Phở bò' => false, 'Phở gà' => true, 'Bún riêu' => true], $this->states());
     }
 
+    /** Bật thẳng trong cơ sở dữ liệu thì không ai gỡ món khỏi danh sách. */
+    public function test_products_already_on_sale_are_not_counted(): void
+    {
+        $this->as('admin')->apply();
+        $this->product('Phở bò')->update(['is_available' => true]);
+
+        $this->get(route('admin.products.index'))->assertSeeText('2 món vừa tạo từ mẫu Phở, bún đang tắt bán: Phở gà 45.000đ, Bún riêu 40.000đ.');
+        $this->open($this->version())->assertSessionHas('success', 'Đã bật bán 2 món: Phở gà, Bún riêu.');
+    }
+
     public function test_editing_a_product_without_switching_it_on_keeps_it_in_the_offer(): void
     {
         $this->as('admin')->apply();

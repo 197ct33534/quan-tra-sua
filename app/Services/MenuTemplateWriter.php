@@ -29,9 +29,12 @@ class MenuTemplateWriter
     /**
      * Gọi trong giao dịch, với bản nháp dựng sau lockReused() và đã qua MenuTemplateRequest.
      *
-     * @param  bool  $open  Bán ngay. Món chưa bán được thì vẫn tắt, để không tự lên bán khi có người mở lại danh mục hay lựa chọn.
-     * @return array{products: int, categories: int, groups: int, blocked: list<string>} `groups` tính theo nhóm trong mẫu: nhóm riêng
-     *                                                                                   của nhiều món là một. `blocked` là các câu nêu món chưa bán được.
+     * - `groups`: số nhóm trong mẫu đã tạo, nhóm riêng của nhiều món tính là một.
+     * - `blocked`: các câu nêu món chưa bán được. Những món đó luôn tắt, kể cả khi `$open`, để không tự lên bán khi có người
+     *   mở lại danh mục hay lựa chọn.
+     *
+     * @param  bool  $open  Bán ngay.
+     * @return array{products: int, categories: int, groups: int, blocked: list<string>}
      */
     public function save(MenuDraft $draft, array $template, bool $open): array
     {

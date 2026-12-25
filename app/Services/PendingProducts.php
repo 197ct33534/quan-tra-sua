@@ -69,14 +69,15 @@ class PendingProducts
 
         return DB::transaction(function () use ($ids, $version) {
             Product::whereKey($ids)->orderBy('id')->lockForUpdate()->pluck('id');
+            // Danh sách có thêm món chưa khóa ở trên thì mã phiên bản cũng đã khác.
             $pending = $this->read(lock: true);
-            $panel = $pending['ids'] === $ids ? $this->describe($pending) : null;
+            $panel = $this->describe($pending);
             if (! $panel || $panel['version'] !== $version) {
                 return new Collection;
             }
             $open = $panel['products']->where('state', '!=', 'blocked')->pluck('product');
             Product::whereKey($open->pluck('id'))->update(['is_available' => true]);
-            $this->write($pending['names'], array_diff($ids, $open->pluck('id')->all()));
+            $this->write($pending['names'], array_diff($pending['ids'], $open->pluck('id')->all()));
 
             return $open;
         }, 3);
@@ -108,7 +109,7 @@ class PendingProducts
             'products' => $rows,
             'ready' => $rows->where('state', '!=', 'blocked')->count(),
             'version' => Digest::of($rows->map(fn (array $row) => [
-                $row['product']->only(['id', 'name', 'price', 'category_id']), $row['product']->priceLabel(), $row['state'], $row['reason'],
+                $row['product']->only(['id', 'name', 'category_id']), $row['product']->priceLabel(), $row['state'], $row['reason'],
             ])->all()),
         ];
     }
