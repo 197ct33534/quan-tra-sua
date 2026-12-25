@@ -188,7 +188,7 @@ Mã xác nhận đi theo đúng những gì khách đọc:
 
 ### Bật tắt lựa chọn riêng của nhiều món
 
-- Trang "Lựa chọn món" có phần dưới gộp lựa chọn riêng theo đúng tên nhóm và tên lựa chọn: `Size · Lớn (L)   còn ở 38/40 món   [Bật, tắt]`. So tên phân biệt hoa thường và dấu, không để MySQL gộp `Đá` với `Da`.
+- Trang "Lựa chọn món" có phần dưới gộp lựa chọn riêng theo đúng tên nhóm và tên lựa chọn: `Size · Lớn (L)   còn ở 38/40 món   [Bật, tắt]`. So tên phân biệt hoa thường và dấu, không để MySQL gộp `Đá` với `Đa`.
 - Nút mở trang danh sách món có lựa chọn đó, chia theo danh mục, ghi rõ món nào đang còn, món nào đang hết. Có ô chọn cả danh mục và lọc theo danh mục.
 - Lựa chọn nằm trong một danh mục thì chọn sẵn mọi món. Nằm ở nhiều danh mục thì **không chọn sẵn gì**, vì đó chính là trường hợp ly L và pizza L.
 - Hai nút: `Tắt ở 32 món`, `Bật ở 32 món`, số là số món đang được chọn.

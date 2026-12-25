@@ -26,7 +26,7 @@
 1. Lựa chọn có tên chứa tên nhóm hoặc trùng tên nhóm, tên có `: `, ` | `, dấu phẩy hay thẻ HTML: chữ do script vẽ phải giống hệt chữ server in. (Task 1)
 2. Chủ quán đổi chữ in từ "BV" sang "GB" khi khách đang đặt: không hỏi lại khách, đơn mới in "GB", đơn cũ vẫn in "BV". (Task 1)
 3. Món gốc bị sửa hoặc xóa trong lúc form "món giống" đang mở: món mới vẫn lưu được và không kéo theo id của món gốc. (Task 2)
-4. Hai lựa chọn chỉ khác dấu hoặc hoa thường (`Đá`, `Da`, `đá`): không gộp chung, không bật tắt nhầm, kể cả trên MySQL. (Task 3)
+4. Hai lựa chọn chỉ khác dấu hoặc hoa thường (`Đá`, `Đa`, `đá`): không gộp chung, không bật tắt nhầm, kể cả trên MySQL. (Task 3)
 5. Chủ quán đang mở form món thì nhân viên tắt hàng loạt: form cũ bị từ chối như khi tắt từng món. (Task 3)
 6. Chủ quán đổi tên nhóm "Đường" thành "Đá" khi khách đang thấy `Đường: 50%`: khách phải xác nhận lại ở cả đặt hàng, thêm nhanh và trang món. (Task 1)
 7. Nhân viên A mở danh sách 40 món, nhân viên B tắt một món, A bấm bật cả 40: không món nào đổi. (Task 3)
@@ -104,7 +104,7 @@ Ba nhánh chạy song song, mỗi nhánh một worktree; Task 4 làm sau khi gh�
 
 **Interfaces:**
 - `GET /admin/own-options?nhom={tên nhóm}&lua_chon={tên lựa chọn}&danh_muc={id}` (`admin.own-options.show`) và `PUT /admin/own-options` (`admin.own-options.update`) nhận `group, option, danh_muc, available, ids[], version, form_end`.
-- `OwnOptions::summary(): list<{group, option, available, total}>`; `OwnOptions::find(string $group, string $option, ?int $category = null): Collection<Option>` kèm nhóm, món và danh mục, xếp theo id; `OwnOptions::version(Collection $options): string` là `Digest` của mọi lựa chọn trong danh sách, mỗi cái gồm id, tên lựa chọn, tên nhóm, id và tên món, id danh mục, còn hay hết. Lấy dữ liệu bằng một truy vấn rồi gộp và so tên trong PHP bằng `===`, vì collation của MySQL coi `Đá` và `Da` là một.
+- `OwnOptions::summary(): list<{group, option, available, total}>`; `OwnOptions::find(string $group, string $option, ?int $category = null): Collection<Option>` kèm nhóm, món và danh mục, xếp theo id; `OwnOptions::version(Collection $options): string` là `Digest` của mọi lựa chọn trong danh sách, mỗi cái gồm id, tên lựa chọn, tên nhóm, id và tên món, id danh mục, còn hay hết. Lấy dữ liệu bằng một truy vấn rồi gộp và so tên trong PHP bằng `===`, vì collation của MySQL coi `Đá` và `Đa` là một.
 
 - [ ] **Step 1: Viết `OwnOptionTest`**
 
