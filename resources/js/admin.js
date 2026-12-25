@@ -1,3 +1,5 @@
+import './coupon-form.js';
+
 import { saveWarning, tickCategory } from './option-form.js';
 
 if (document.querySelector('[data-theme-published]') && 'BroadcastChannel' in window) {
