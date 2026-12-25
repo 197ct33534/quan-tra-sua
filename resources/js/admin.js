@@ -73,21 +73,85 @@ image?.addEventListener('change', () => {
     if (image.files[0]) document.getElementById('product-image-preview').src = URL.createObjectURL(image.files[0]);
 });
 
-const sizes = document.getElementById('sizes');
-if (sizes) {
-    const options = document.getElementById('has_options');
-    const sync = () => { sizes.disabled = sizes.hidden = !options.checked; };
-    options.addEventListener('change', sync);
-    sync();
+// Form nhóm lựa chọn và form món. Không có script thì vẫn sửa và lưu được các dòng đang có.
+const optionForm = document.querySelector('input[name="form_end"]')?.form;
+if (optionForm) {
     let next = Date.now();
-    sizes.addEventListener('click', (event) => {
-        if (event.target.closest('[data-remove-size]')) event.target.closest('[data-size]').remove();
-        const add = event.target.closest('#add-size');
-        if (add) {
-            add.insertAdjacentHTML('beforebegin', sizes.querySelector('template').innerHTML.replaceAll('INDEX', String(next++)));
-            add.previousElementSibling.querySelector('input').focus();
+    const insert = (button, template, placeholder) => {
+        button.insertAdjacentHTML('beforebegin', template.innerHTML.replaceAll(placeholder, String(next++)));
+        const added = button.previousElementSibling;
+        added.querySelector('input:not([type="hidden"])').focus();
+
+        return added;
+    };
+
+    // Bỏ thứ đã lưu mà món đang dùng thì hỏi lại lúc bấm Lưu.
+    const removed = [];
+    const remove = (node) => {
+        const saved = node.dataset.saved;
+        if (saved && 'inUse' in optionForm.dataset) {
+            removed.push(saved);
+            optionForm.dataset.confirm = `Bạn vừa bỏ: ${removed.join(', ')}. Lưu xong khách sẽ không chọn được nữa. Lưu chứ?`;
+        }
+        node.remove();
+    };
+
+    const price = document.getElementById('price');
+    const money = new Intl.NumberFormat('vi-VN');
+    const showTotals = () => optionForm.querySelectorAll('[data-total]').forEach((output) => {
+        const extra = output.closest('[data-option]').querySelector('[data-extra]');
+        const total = price.valueAsNumber + extra.valueAsNumber;
+        output.textContent = Number.isFinite(total) && price.validity.valid && extra.validity.valid
+            ? `Giá bán ${money.format(total)}đ` : '';
+    });
+
+    optionForm.addEventListener('click', (event) => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        if ('addOption' in button.dataset) {
+            const list = button.closest('[data-options]');
+            const last = Math.max(0, ...[...list.querySelectorAll('[data-order]')].map((input) => Number(input.value)));
+            insert(button, list.querySelector('template'), 'OPTION_KEY').querySelector('[data-order]').value = last + 10;
+        } else if ('addGroup' in button.dataset) {
+            insert(button, button.parentElement.querySelector(':scope > template'), 'GROUP_KEY');
+        } else if ('removeOption' in button.dataset) {
+            const row = button.closest('[data-option]');
+            // Bỏ dòng đang chọn sẵn thì để khách tự chọn, và cho thấy điều đó.
+            if (row.querySelector('[data-default] input').checked) {
+                row.closest('[data-options]').querySelector('[data-no-default]').checked = true;
+            }
+            remove(row);
+        } else if ('removeGroup' in button.dataset) {
+            remove(button.closest('[data-own-group]'));
+        } else {
+            return;
+        }
+        optionForm.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    const checkAll = (category) => {
+        const boxes = [...category.querySelectorAll('[name="products[]"]')];
+        const all = category.querySelector('[data-check-all]');
+        const count = boxes.filter((box) => box.checked).length;
+        all.checked = count === boxes.length;
+        all.indeterminate = count > 0 && count < boxes.length;
+    };
+    optionForm.querySelectorAll('[data-category]').forEach(checkAll);
+    optionForm.addEventListener('change', (event) => {
+        const category = event.target.closest('[data-category]');
+        if (category) {
+            if ('checkAll' in event.target.dataset) {
+                category.querySelectorAll('[name="products[]"]').forEach((box) => { box.checked = event.target.checked; });
+            }
+            checkAll(category);
+        }
+        // Ô "Tối đa" bị ẩn khi chọn một, còn số cũ thì máy chủ từ chối.
+        if ('single' in event.target.dataset) {
+            event.target.closest('[data-editor]').querySelector('[name$="max_select]"], [name="max_select"]').value = '';
         }
     });
+    optionForm.addEventListener('input', showTotals);
+    showTotals();
 }
 
 // Bàn đơn: hỏi máy chủ mỗi 20 giây, chỉ vẽ lại khi có thay đổi. Chuông chỉ kêu sau khi người dùng bật.
@@ -227,21 +291,4 @@ if (discountType) {
     discountType.addEventListener('change', syncDiscount);
     amount.addEventListener('input', syncDiscount);
     syncDiscount();
-}
-
-if (sizes) {
-    const price = document.getElementById('price');
-    const format = new Intl.NumberFormat('vi-VN');
-    const updatePrices = () => {
-        sizes.querySelectorAll('[data-size]').forEach(row => {
-            const extra = row.querySelector('input[name$="[price]"]');
-            const total = price.valueAsNumber + extra.valueAsNumber;
-            row.querySelector('[data-size-total]').textContent = Number.isFinite(total) && price.validity.valid && extra.validity.valid
-                ? 'Giá bán ' + format.format(total) + 'đ' : '';
-        });
-    };
-    price.addEventListener('input', updatePrices);
-    sizes.addEventListener('input', updatePrices);
-    sizes.addEventListener('click', updatePrices);
-    updatePrices();
 }

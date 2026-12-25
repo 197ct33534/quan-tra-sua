@@ -3,11 +3,11 @@
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\OptionGroupController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SettingController;
-use App\Http\Controllers\Admin\ToppingController as AdminToppingController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
@@ -83,8 +83,9 @@ Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(fun
 
     Route::get('/products', [AdminProductController::class, 'index'])->name('products.index');
     Route::post('/products/{product}/availability', [AdminProductController::class, 'availability'])->name('products.availability');
-    Route::get('/toppings', [AdminToppingController::class, 'index'])->name('toppings.index');
-    Route::post('/toppings/{topping}/availability', [AdminToppingController::class, 'availability'])->name('toppings.availability');
+    Route::get('/option-groups', [OptionGroupController::class, 'index'])->name('option-groups.index');
+    Route::post('/options/{option}/availability', [OptionGroupController::class, 'availability'])->name('options.availability');
+    Route::permanentRedirect('/toppings', '/admin/option-groups');
 
     Route::middleware('admin')->group(function () {
         Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
@@ -95,6 +96,6 @@ Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(fun
         Route::post('coupons/{coupon}/toggle', [CouponController::class, 'toggle'])->name('coupons.toggle');
         Route::resource('categories', AdminCategoryController::class)->except('show');
         Route::resource('products', AdminProductController::class)->except(['index', 'show']);
-        Route::resource('toppings', AdminToppingController::class)->except(['index', 'show']);
+        Route::resource('option-groups', OptionGroupController::class)->except(['index', 'show']);
     });
 });

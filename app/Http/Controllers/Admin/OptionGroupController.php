@@ -1,0 +1,154 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\AvailabilityRequest;
+use App\Http\Requests\OptionGroupRequest;
+use App\Models\Category;
+use App\Models\Option;
+use App\Models\OptionGroup;
+use App\Services\OptionGroupWriter;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+
+/** Nhóm lựa chọn dùng chung. Nhóm riêng của món sửa trong form món. */
+class OptionGroupController extends Controller
+{
+    public function __construct(private OptionGroupWriter $writer) {}
+
+    public function index(): View
+    {
+        return view('admin.option-groups.index', [
+            'groups' => OptionGroup::shared()->with('options')->withCount('products')->orderBy('sort_order')->orderBy('id')->get(),
+            'presets' => array_map(fn ($preset) => $preset['name'], config('option_presets')),
+        ]);
+    }
+
+    public function availability(AvailabilityRequest $request, Option $option): JsonResponse
+    {
+        $option = DB::transaction(function () use ($request, $option) {
+            // Khóa nhóm để không chen vào giữa lúc chủ quán đang lưu form của nhóm đó.
+            $group = OptionGroup::lockForUpdate()->findOrFail($option->option_group_id);
+            abort_unless($group->product_id === null || $request->user()->isAdmin(), 403);
+            $option = $group->options()->findOrFail($option->id);
+            $option->update(['is_available' => $request->boolean('available')]);
+
+            return $option;
+        });
+
+        return response()->json(['is_available' => $option->is_available]);
+    }
+
+    public function create(Request $request): View
+    {
+        $key = $request->query('mau');
+        $preset = is_string($key) ? config('option_presets')[$key] ?? null : null;
+
+        return $this->form(new OptionGroup, OptionGroupWriter::draft($preset ? $this->presetInput($preset) : [
+            'sort_order' => OptionGroup::shared()->max('sort_order') + 10,
+            'options' => [['is_available' => true, 'sort_order' => 10]],
+        ]));
+    }
+
+    public function edit(OptionGroup $optionGroup): View
+    {
+        $this->assertShared($optionGroup);
+
+        return $this->form($optionGroup, $optionGroup);
+    }
+
+    public function store(OptionGroupRequest $request): RedirectResponse
+    {
+        $this->save(new OptionGroup, $request);
+
+        return redirect()->route('admin.option-groups.index')->with('success', 'Đã thêm nhóm lựa chọn.');
+    }
+
+    public function update(OptionGroupRequest $request, OptionGroup $optionGroup): RedirectResponse
+    {
+        $this->save($optionGroup, $request);
+
+        return redirect()->route('admin.option-groups.index')->with('success', 'Đã lưu nhóm lựa chọn.');
+    }
+
+    public function destroy(OptionGroup $optionGroup): RedirectResponse
+    {
+        $this->assertShared($optionGroup);
+        $used = DB::transaction(function () use ($optionGroup) {
+            $group = OptionGroup::lockForUpdate()->findOrFail($optionGroup->id);
+            $used = $group->products()->count();
+            if ($used === 0) {
+                $group->delete();
+            }
+
+            return $used;
+        });
+        if ($used) {
+            return redirect()->route('admin.option-groups.index')
+                ->with('error', "Nhóm {$optionGroup->name} đang dùng cho $used món nên chưa xóa được. Bạn bấm Sửa, bỏ chọn các món đó rồi xóa lại nhé.");
+        }
+
+        return redirect()->route('admin.option-groups.index')->with('success', 'Đã xóa nhóm lựa chọn.');
+    }
+
+    private function save(OptionGroup $group, OptionGroupRequest $request): void
+    {
+        DB::transaction(function () use ($group, $request) {
+            if ($group->exists) {
+                $group = OptionGroup::lockForUpdate()->findOrFail($group->id);
+                $request->assertFresh(OptionGroupWriter::version($group));
+            }
+            $data = $request->validated();
+            $this->writer->save($group, $data);
+
+            // Món đã gắn giữ thứ tự riêng của nó, chỉ món mới gắn nhận thứ tự của nhóm.
+            $chosen = array_map('intval', $data['products'] ?? []);
+            $attached = $group->products()->pluck('products.id')->all();
+            $group->products()->detach(array_diff($attached, $chosen));
+            $group->products()->attach(array_diff(array_unique($chosen), $attached), ['sort_order' => $group->sort_order]);
+        });
+    }
+
+    /** @param  OptionGroup  $values  Dữ liệu điền vào form khi chưa có gì nhập dở. */
+    private function form(OptionGroup $group, OptionGroup $values): View
+    {
+        $request = request();
+        // Chỉ dùng lại dữ liệu của chính form này, không lấy nhầm của form khác vừa báo lỗi ở tab bên cạnh.
+        $old = $request->old('form_end') === null ? null : $request->old();
+        $version = $old ? ($old['version'] ?? null) : ($group->exists ? OptionGroupWriter::version($group) : null);
+        $attached = $group->exists ? $group->products()->pluck('products.id')->all() : [];
+        $values = $old ? OptionGroupWriter::draft($old) : $values->setRelation('options', $values->exists ? $values->options->keyBy('id') : $values->options);
+        if (! $old && $request->boolean('them')) {
+            $values->options->put('moi', new Option(['sort_order' => $values->options->max('sort_order') + 10]));
+        }
+
+        return view($group->exists ? 'admin.option-groups.edit' : 'admin.option-groups.create', [
+            'group' => $group,
+            'values' => $values,
+            'version' => $version,
+            'attached' => $attached,
+            'chosen' => $old ? (array) ($old['products'] ?? []) : $attached,
+            'categories' => Category::with(['products' => fn ($query) => $query->orderBy('sort_order')->orderBy('name')->select('id', 'category_id', 'name')])
+                ->has('products')->orderBy('sort_order')->orderBy('id')->get(),
+        ]);
+    }
+
+    private function presetInput(array $preset): array
+    {
+        $options = [];
+        foreach ($preset['options'] as $i => $option) {
+            $options[$i] = $option + ['is_available' => true, 'sort_order' => ($i + 1) * 10];
+        }
+
+        return ['options' => $options, 'default' => array_search(true, array_column($options, 'is_default'), true)] + $preset;
+    }
+
+    private function assertShared(OptionGroup $group): void
+    {
+        abort_if($group->product_id !== null, 404);
+    }
+}

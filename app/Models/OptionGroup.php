@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** Một câu hỏi cho khách: size, topping, cốt bánh... `product_id` null là nhóm dùng chung cho nhiều món. */
 class OptionGroup extends Model
 {
+    public const MAX_PER_PRODUCT = 10;
+
     protected $attributes = ['is_multiple' => false, 'is_required' => false, 'sort_order' => 0];
 
     protected $fillable = [

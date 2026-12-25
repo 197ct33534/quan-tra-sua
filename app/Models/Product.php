@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use App\Services\OptionGroupWriter;
 use App\Support\Digest;
 use App\Support\Like;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -14,6 +16,9 @@ use Illuminate\Support\Str;
 
 class Product extends Model
 {
+    /** Cách giao diện bày ảnh món. */
+    public const IMAGE_STYLES = ['cup' => 'Ly', 'plate' => 'Đĩa', 'default' => 'Ảnh thường'];
+
     protected $attributes = ['image_style' => 'default'];
 
     protected $fillable = [
@@ -46,6 +51,22 @@ class Product extends Model
     public function optionGroups(): BelongsToMany
     {
         return $this->belongsToMany(OptionGroup::class)->withPivot('sort_order')->orderByPivot('sort_order')->orderBy('option_groups.id');
+    }
+
+    /** Nhóm chỉ món này có, sửa ngay trong form món. */
+    public function ownGroups(): Collection
+    {
+        return $this->optionGroups->loadMissing('options')->whereNotNull('product_id');
+    }
+
+    /** Mã của mọi thứ form món ghi đè. Gửi kèm form để biết có ai sửa trong lúc form đang mở. */
+    public function formVersion(): string
+    {
+        return Digest::of([
+            $this->only(['id', 'category_id', 'name', 'description', 'price', 'image', 'image_style', 'is_featured', 'is_available', 'sort_order']),
+            $this->optionGroups->map(fn (OptionGroup $group) => [$group->id, (int) $group->pivot->sort_order])->all(),
+            $this->ownGroups()->map(fn (OptionGroup $group) => OptionGroupWriter::version($group))->values()->all(),
+        ]);
     }
 
     /**
