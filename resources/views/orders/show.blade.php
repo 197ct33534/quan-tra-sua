@@ -9,14 +9,6 @@
     $times = $order->logs->keyBy('to_status');
     $steps = ['pending', 'confirmed', 'preparing', 'delivering', 'completed'];
     $current = array_search($order->status, $steps, true);
-    $headline = match ($order->status) {
-        'pending' => 'Quán đang xem đơn',
-        'confirmed' => 'Quán đã nhận đơn',
-        'preparing' => 'Đang làm món cho bạn',
-        'delivering' => $order->fulfillment === 'takeaway' ? 'Món đã sẵn sàng, mời bạn ghé lấy' : 'Món đang trên đường giao',
-        'completed' => 'Đơn đã hoàn thành',
-        'cancelled' => 'Đơn đã hủy',
-    };
     $total = $order->items->sum('quantity');
     $guest = ! empty($tracking) || ! empty($placed);
 @endphp
@@ -25,7 +17,7 @@
 <section class="border-b-(length:--stroke) border-edge {{ $order->status === 'cancelled' ? 'bg-[#ffe1d9] text-[#3b1109]' : 'bg-taro' }}" @if(! $done) data-order="{{ $order->order_code }}" data-status="{{ $order->status }}" data-paid="{{ (int) (bool) $order->paid_at }}" @endif>
     <div class="mx-auto max-w-7xl px-4 py-8 lg:px-8 lg:py-12">
         <p class="font-semibold">Đơn {{ $order->order_code }}, đặt lúc {{ $order->created_at->format('H:i d/m/Y') }}</p>
-        <h1 class="mt-2 text-4xl lg:text-6xl">{{ $headline }}</h1>
+        <h1 class="mt-2 text-4xl lg:text-6xl">{{ $order->headline() }}</h1>
         @if($order->cancel_reason)<p class="mt-3 text-lg">Lý do: {{ $order->cancel_reason }}</p>@endif
         @if($order->status !== 'cancelled')
             <ol class="mt-8 grid gap-3 sm:grid-cols-5">
@@ -71,7 +63,11 @@
         </div>
         <div class="flex flex-wrap items-center gap-3">
             @if(auth()->check() && auth()->id() === $order->user_id)
-                @include('partials.reorder')
+                <div @class(['w-full' => $done])>
+                    @include('partials.reorder', ['look' => $done ? 'btn-go w-full py-3 text-lg' : 'btn-line'])
+                    @if(! $order->canReorder())<p class="hint">Quán đang không bán món nào trong đơn này.</p>
+                    @elseif($done)<p class="hint">Món vào giỏ theo giá hiện tại, bạn xem lại rồi mới đặt.</p>@endif
+                </div>
             @endif
             @if($order->canBeCancelled() && ($guest || auth()->id() === $order->user_id))
                 <form action="{{ $guest ? route('track.cancel') : route('orders.cancel', $order->order_code) }}" method="POST" data-confirm="Hủy đơn {{ $order->order_code }}?">
