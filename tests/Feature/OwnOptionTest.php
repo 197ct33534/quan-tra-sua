@@ -8,6 +8,7 @@ use App\Models\OptionGroup;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\OwnOptions;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\Schema\Blueprint;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\BuildsOptions;
 use Tests\Concerns\ReadsForms;
 use Tests\TestCase;
@@ -57,7 +59,15 @@ class OwnOptionTest extends TestCase
 
     private function option(Product $product, string $name = 'Lớn (L)'): Option
     {
-        return Option::where('name', $name)->whereIn('option_group_id', OptionGroup::where('product_id', $product->id)->select('id'))->sole();
+        return $this->ownOptions($name)->where('product_id', $product->id)->sole();
+    }
+
+    /** Lựa chọn riêng có đúng tên này. So bằng PHP, vì MySQL trả về cả tên chỉ khác dấu hoặc hoa thường. */
+    private function ownOptions(string $name): Collection
+    {
+        return Option::join('option_groups', 'option_groups.id', 'options.option_group_id')->join('products', 'products.id', 'option_groups.product_id')
+            ->orderBy('options.id')->get(['options.*', 'option_groups.name as group_name', 'products.id as product_id', 'products.name as product_name'])
+            ->whereStrict('name', $name);
     }
 
     private function url(array $query = self::L): string
@@ -86,8 +96,7 @@ class OwnOptionTest extends TestCase
     /** @return array<string, bool> Tên món => còn hay hết. */
     private function states(string $option = 'Lớn (L)'): array
     {
-        return Option::join('option_groups', 'option_groups.id', 'options.option_group_id')->join('products', 'products.id', 'option_groups.product_id')
-            ->where('options.name', $option)->orderBy('options.id')->pluck('options.is_available', 'products.name')->map(fn ($on) => (bool) $on)->all();
+        return $this->ownOptions($option)->pluck('is_available', 'product_name')->all();
     }
 
     private function plain(string $sql): string
@@ -214,37 +223,65 @@ class OwnOptionTest extends TestCase
         $this->press(true, $this->open())->assertSessionMissing('warning');
     }
 
-    public function test_a_list_changed_by_someone_else_is_refused_until_it_is_opened_again(): void
+    /** Mỗi trường hợp chỉ có đúng một thay đổi, để không trường hợp nào bị từ chối nhờ lý do của trường hợp khác. */
+    public static function changesBySomeoneElse(): array
+    {
+        return [
+            'tắt từng món' => [fn (self $test, Product $peach) => $test->postJson(route('admin.options.availability', $test->option($peach)), ['available' => false])->assertOk()],
+            'tắt hàng loạt' => [fn (self $test, Product $peach) => $test->press(false, $test->open(), [$peach])->assertSessionHas('success')],
+            'lưu form món' => [function (self $test, Product $peach) {
+                $form = $test->formFields($test->get(route('admin.products.edit', $peach))->getContent());
+                unset($form['own'][array_key_first($form['own'])]['options'][$test->option($peach)->id]['is_available']);
+                $test->put(route('admin.products.update', $peach), $form)->assertSessionHas('success');
+            }],
+            'món mới có cùng lựa chọn' => [fn (self $test) => $test->item('Trà mới')],
+            'món đổi tên' => [fn (self $test, Product $peach, Product $lychee) => $lychee->update(['name' => 'Trà vải thiều'])],
+            'món đổi danh mục' => [fn (self $test, Product $peach, Product $lychee) => $lychee->update(['category_id' => Category::create(['name' => 'Khác', 'slug' => 'khac'])->id])],
+            'nhóm đổi tên' => [fn (self $test, Product $peach, Product $lychee) => $lychee->optionGroups()->first()->update(['name' => 'Cỡ ly'])],
+            'lựa chọn đổi tên' => [fn (self $test, Product $peach, Product $lychee) => $test->option($lychee)->update(['name' => 'Lớn'])],
+        ];
+    }
+
+    #[DataProvider('changesBySomeoneElse')]
+    public function test_a_list_changed_by_someone_else_is_refused_until_it_is_opened_again(\Closure $change): void
     {
         [$peach, $lychee] = [$this->item('Trà đào'), $this->item('Trà vải')];
-        $this->item('Trà chanh', options: ['Vừa (M)' => true, 'Lớn (L)' => false]);
-        $other = Category::create(['name' => 'Khác', 'slug' => 'khac']);
+        $lemon = $this->item('Trà chanh', options: ['Vừa (M)' => true, 'Lớn (L)' => false]);
         $this->as('admin');
-        $off = fn () => $this->postJson(route('admin.options.availability', $this->option($peach)), ['available' => false])->assertOk();
-        $changes = [
-            'tắt từng món' => $off,
-            'tắt hàng loạt' => fn () => $this->press(false, $this->open(), [$peach])->assertSessionHas('success'),
-            'lưu form món' => function () use ($peach) {
-                $form = $this->formFields($this->get(route('admin.products.edit', $peach))->getContent());
-                $group = array_key_first($form['own']);
-                unset($form['own'][$group]['options'][$this->option($peach)->id]['is_available']);
-                $this->put(route('admin.products.update', $peach), $form)->assertSessionHas('success');
-            },
-            'món mới có cùng lựa chọn' => fn () => $off() && $this->item('Trà mới'),
-            'món đổi tên' => fn () => $off() && $lychee->update(['name' => 'Trà vải thiều']),
-            'món đổi danh mục' => fn () => $off() && $lychee->update(['category_id' => $other->id]),
-        ];
-        foreach ($changes as $case => $change) {
-            Option::whereKey($this->option($peach)->id)->update(['is_available' => true]);
-            $form = $this->open();
-            $change();
-            $before = $this->states();
-            $this->assertFalse($before['Trà đào'], $case);
+        $form = $this->open();
+        $change($this, $peach, $lychee);
+        $before = Option::orderBy('id')->get()->toArray();
 
-            $this->press(true, $form, Product::has('optionGroups')->get()->all())->assertRedirect($this->url())->assertSessionHas('error', self::STALE);
-            $this->assertSame($before, $this->states(), $case);
+        // Không chọn Trà vải: id gửi lên đều còn trong danh sách, nên chỉ mã phiên bản mới phát hiện được.
+        $this->press(true, $form, [$peach, $lemon])->assertRedirect($this->url())->assertSessionHas('error', self::STALE);
+        $this->assertSame($before, Option::orderBy('id')->get()->toArray());
 
-            $this->press(true, $this->open(), [$peach])->assertSessionHas('success', 'Đã bật Lớn (L) ở 1 món: Trà đào.');
+        $this->press(true, $this->open(), [$lemon])->assertSessionHas('success', 'Đã bật Lớn (L) ở 1 món: Trà chanh.');
+    }
+
+    /**
+     * Câu đọc thường đầu tiên trong transaction chốt ảnh chụp dữ liệu của MySQL. Đọc trước khi khóa thì danh sách đọc lại
+     * sau đó thiếu những gì người khác vừa lưu, và SQLite không cho thấy lỗi này.
+     */
+    public function test_the_first_query_of_the_transaction_locks_the_groups(): void
+    {
+        $this->item('Trà đào');
+        $this->as('staff');
+        $form = $this->open();
+        $first = $started = null;
+        Event::listen(TransactionBeginning::class, function () use (&$started) {
+            $started = true;
+        });
+        DB::listen(function (QueryExecuted $query) use (&$first, &$started) {
+            if ($started) {
+                $first ??= $this->plain($query->sql);
+            }
+        });
+
+        $this->press(false, $form)->assertSessionHas('success');
+        $this->assertStringStartsWith('select id from option_groups where option_groups.id in', (string) $first);
+        if (DB::getDriverName() === 'mysql') { // SQLite không có khóa dòng nên bỏ phần này của câu SQL
+            $this->assertStringEndsWith('order by id asc for update', $first);
         }
     }
 
@@ -278,8 +315,7 @@ class OwnOptionTest extends TestCase
         $this->as('staff');
         $filtered = self::L + ['danh_muc' => $peach->category_id];
         $snapshot = fn () => Option::orderBy('id')->get()->toArray();
-        $id = fn (string $name, string $group = 'Size') => Option::where('name', $name)
-            ->whereIn('option_group_id', OptionGroup::where('name', $group)->whereNotNull('product_id')->select('id'))->value('id');
+        $id = fn (string $name, string $group = 'Size') => $this->ownOptions($name)->whereStrict('group_name', $group)->first()->id;
 
         $before = $snapshot();
         foreach ([
@@ -402,23 +438,35 @@ class OwnOptionTest extends TestCase
         $this->get($this->url(['nhom' => $group, 'lua_chon' => $option]))->assertSee('Bánh <u>dâu</u>')->assertDontSee('<u>', false);
     }
 
-    /** MySQL coi `Đá`, `Da`, `đá` là một. SQLite bỏ qua được hoa thường thì đủ để thấy PHP có so lại hay không. */
+    /**
+     * Collation mặc định của MySQL coi `Đá`, `Đa`, `đá` là một. SQLite so đúng từng chữ, nên phải cho nó bỏ qua hoa thường
+     * thì mới thấy PHP có so lại hay không.
+     */
     public function test_names_are_compared_exactly_even_when_the_database_is_not_strict(): void
     {
-        Schema::table('options', fn (Blueprint $table) => $table->string('name')->collation('nocase')->change());
-        $upper = $this->item('Trà đào', options: ['Size L' => true]);
-        $lower = $this->item('Trà vải', options: ['size l' => true]);
+        $sqlite = DB::getDriverName() === 'sqlite';
+        if ($sqlite) {
+            Schema::table('options', fn (Blueprint $table) => $table->string('name')->collation('nocase')->change());
+        }
+        $names = ['Size L', 'size l', 'Đá', 'Đa', 'Da'];
+        foreach ($names as $name) {
+            $this->item("Món $name", options: [$name => true]);
+        }
         $this->assertSame(2, Option::where('name', 'Size L')->count());
+        $this->assertSame($sqlite ? 1 : 2, Option::where('name', 'Đá')->count());
         $this->as('staff');
+        $this->assertEqualsCanonicalizing($names, array_column(app(OwnOptions::class)->summary(), 'option'));
 
-        $form = $this->open($query = ['nhom' => 'Size', 'lua_chon' => 'Size L']);
-        $this->assertCount(1, $form['ids']);
-        $form['ids'][] = $lower->optionGroups()->first()->options()->value('id');
-        $this->press(false, $form)->assertRedirect($this->url($query))->assertSessionHas('error', self::STALE);
-        $this->press(false, $this->open($query))->assertSessionHas('success', 'Đã tắt Size L ở 1 món: Trà đào.');
-        $this->assertFalse($upper->optionGroups()->first()->options()->first()->is_available);
-        $this->assertTrue($lower->optionGroups()->first()->options()->first()->is_available);
-        $this->assertCount(2, app(OwnOptions::class)->summary());
+        $off = [];
+        foreach (['Size L' => 'size l', 'Đá' => 'Đa'] as $name => $similar) {
+            $form = $this->open($query = ['nhom' => 'Size', 'lua_chon' => $name]);
+            $this->assertCount(1, $form['ids']);
+            $form['ids'][] = $this->ownOptions($similar)->sole()->id;
+            $this->press(false, $form)->assertRedirect($this->url($query))->assertSessionHas('error', self::STALE);
+            $this->press(false, $this->open($query))->assertSessionHas('success', "Đã tắt $name ở 1 món: Món $name.");
+            $off[] = $name;
+            $this->assertSame($off, Option::where('is_available', false)->orderBy('id')->pluck('name')->all());
+        }
     }
 
     /** Không có quy tắc nào cấm một món có hai nhóm riêng trùng tên. */
