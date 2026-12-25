@@ -44,6 +44,22 @@ class OptionGroupWriter
         return $group->setRelation('options', $options);
     }
 
+    /**
+     * Chuyển mẫu trong config thành dữ liệu mà save() và draft() nhận. Đưa thẳng mẫu vào đó thì mọi lựa chọn thành hết hàng
+     * và không có mặc định, vì mẫu ghi `is_default` ở từng lựa chọn và không ghi `is_available`.
+     */
+    public static function fromPreset(array $preset): array
+    {
+        $options = [];
+        $default = null;
+        foreach ($preset['options'] as $i => $option) {
+            $options[$i] = $option + ['is_available' => true, 'sort_order' => ($i + 1) * 10];
+            $default ??= ($option['is_default'] ?? false) ? $i : null;
+        }
+
+        return ['options' => $options, 'default' => $default] + $preset;
+    }
+
     /** Bản nháp chép từ nhóm đã lưu, không mang id nào: lưu nó là tạo nhóm và lựa chọn mới. */
     public static function copy(OptionGroup $group): OptionGroup
     {

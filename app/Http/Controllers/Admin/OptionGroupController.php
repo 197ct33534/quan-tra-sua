@@ -61,7 +61,7 @@ class OptionGroupController extends Controller
         $key = $request->query('mau');
         $preset = is_string($key) ? config('option_presets')[$key] ?? null : null;
 
-        return $this->form(new OptionGroup, OptionGroupWriter::draft($preset ? $this->presetInput($preset) : [
+        return $this->form(new OptionGroup, OptionGroupWriter::draft($preset ? OptionGroupWriter::fromPreset($preset) : [
             'sort_order' => OptionGroup::shared()->max('sort_order') + 10,
             'options' => [['is_available' => true, 'sort_order' => 10]],
         ]));
@@ -188,16 +188,6 @@ class OptionGroupController extends Controller
         $copy->name = rtrim(mb_substr($group->name, 0, 60 - mb_strlen($suffix))).$suffix;
 
         return $copy;
-    }
-
-    private function presetInput(array $preset): array
-    {
-        $options = [];
-        foreach ($preset['options'] as $i => $option) {
-            $options[$i] = $option + ['is_available' => true, 'sort_order' => ($i + 1) * 10];
-        }
-
-        return ['options' => $options, 'default' => array_search(true, array_column($options, 'is_default'), true)] + $preset;
     }
 
     private function assertShared(OptionGroup $group): void
