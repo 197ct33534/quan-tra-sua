@@ -1,6 +1,6 @@
 # Trà Sữa Bố Gìa
 
-Khách xem món, chọn size, đường, đá, topping rồi đặt giao hoặc tới lấy, không cần tài khoản. Quán nhận đơn trên một bàn đơn, in tem dán ly và bill K80, xem doanh thu.
+Khách xem món, chọn size, đường, đá, topping hay bất kỳ câu hỏi nào quán tự đặt ra, rồi đặt giao hoặc tới lấy, không cần tài khoản. Quán nhận đơn trên một bàn đơn, in tem dán ly và bill K80, xem doanh thu.
 
 Laravel 12, PHP 8.2 trở lên, Blade, Tailwind 4, MySQL 8.
 
@@ -28,15 +28,26 @@ Thêm giao diện mới: khai báo trong `config/themes.php`, tạo `resources/v
 
 Muốn trình diễn VietQR, vào **Cài đặt quán** nhập ngân hàng và số tài khoản. Khi chưa nhập, trang đặt hàng khóa lựa chọn chuyển khoản.
 
+## Lựa chọn món
+
+Mỗi câu hỏi cho khách (size, topping, cốt bánh...) là một **nhóm lựa chọn**. Chủ quán tự tạo, không cần sửa code:
+
+- **Nhóm dùng chung** nằm ở trang **Lựa chọn món**, gắn vào nhiều món. Hết trân châu thì tắt một lần cho mọi món. Có sẵn mẫu Size, Đường, Đá, Độ cay.
+- **Nhóm riêng** nằm trong form của từng món, dùng khi phụ thu mỗi món một khác, ví dụ size.
+- Nhóm có thể chọn một hoặc chọn nhiều, bắt buộc hoặc không, giới hạn số lượng tối đa. Nhóm chọn một, bắt buộc đặt được lựa chọn "Chọn sẵn".
+- Món không gắn nhóm nào thì khách chỉ chọn số lượng. Nhóm bắt buộc đã hết sạch lựa chọn thì món tạm chưa mua được.
+
+Đơn lưu lại tên, chữ in và giá của lựa chọn lúc đặt. Sửa hay xóa nhóm về sau không làm đổi đơn cũ.
+
 ## Ai làm được gì
 
 | | Khách | Nhân viên | Chủ quán |
 | --- | --- | --- | --- |
 | Đặt món, theo dõi và hủy đơn chưa pha | có | có | có |
 | Bàn đơn, ghi nhận tiền, in tem và bill | | có | có |
-| Bật tắt món và topping còn bán | | có | có |
+| Bật tắt món và lựa chọn dùng chung còn bán | | có | có |
 | Doanh thu, báo cáo, xuất CSV | | | có |
-| Sửa món, giá, danh mục, mã giảm giá, cài đặt quán | | | có |
+| Sửa món, giá, nhóm lựa chọn, danh mục, mã giảm giá, cài đặt quán | | | có |
 
 ## Cài để phát triển
 
@@ -59,7 +70,7 @@ php artisan serve
 
 `admin:create` hỏi tên, email, số điện thoại, mật khẩu và tạo tài khoản chủ quán. Không có dữ liệu mẫu trong bản cài thật.
 
-Nâng cấp từ bản cũ trên máy phát triển: chạy `php artisan shop:backup {thư mục ngoài dự án}` rồi `php artisan migrate`. Trên máy chủ, `./deploy.sh` tự bật bảo trì và sao lưu, xem [DEPLOYMENT.md](DEPLOYMENT.md). Món, đơn và tài khoản cũ được giữ. Giờ hệ thống nay là giờ Việt Nam (`APP_TIMEZONE`); đơn tạo trước đó lưu theo giờ UTC nên sẽ hiện sớm hơn 7 tiếng.
+Nâng cấp từ bản cũ trên máy phát triển: chạy `php artisan shop:backup {thư mục ngoài dự án}` rồi `php artisan migrate`. Trên máy chủ, `./deploy.sh` tự bật bảo trì và sao lưu, xem [DEPLOYMENT.md](DEPLOYMENT.md). Size, đường, đá, độ cay, topping của bản cũ được chuyển thành nhóm lựa chọn, migration tự đối chiếu từng món và từng dòng đơn, lệch chỗ nào thì dừng và hoàn tác. Món, đơn và tài khoản cũ được giữ. Giờ hệ thống nay là giờ Việt Nam (`APP_TIMEZONE`); đơn tạo trước đó lưu theo giờ UTC nên sẽ hiện sớm hơn 7 tiếng.
 
 ## Kiểm thử
 

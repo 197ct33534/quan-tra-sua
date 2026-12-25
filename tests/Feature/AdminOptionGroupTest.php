@@ -694,7 +694,7 @@ class AdminOptionGroupTest extends TestCase
         $this->owner();
         $this->post(route('admin.products.store'), $this->newProduct())->assertRedirect(route('admin.products.index'))->assertSessionHas('success');
         $product = Product::where('name', 'Trà cam')->sole();
-        $this->assertSame([0, 0, 'cup', true], [$product->optionGroups()->count(), $product->sizes()->count(), $product->image_style, $product->is_featured]);
+        $this->assertSame([0, 0, 'cup', true], [$product->optionGroups()->count(), DB::table('product_sizes')->count(), $product->image_style, $product->is_featured]);
 
         $form = ['groups' => [$topping->id => ['on' => '1', 'sort_order' => '5']], 'own' => ['g' => $this->newGroup(['name' => 'Size', 'default' => 'b'])]] + $this->openProduct($product);
         $this->saveProduct($product, $form)->assertSessionHas('success');
@@ -719,7 +719,7 @@ class AdminOptionGroupTest extends TestCase
         $this->assertSame(0, $product->optionGroups()->count());
         $this->assertNull($own->fresh());
         $this->assertNotNull($topping->fresh());
-        $this->assertSame(0, $product->sizes()->count());
+        $this->assertSame(0, DB::table('product_sizes')->count());
 
         $this->saveProduct($product, ['image_style' => 'x'] + $this->openProduct($product))->assertSessionHasErrors('image_style');
     }

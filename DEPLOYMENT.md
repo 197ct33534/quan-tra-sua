@@ -198,6 +198,104 @@ Có lỗi thì làm theo mục **Quay lui**, dùng **Bản code lúc bắt đầ
 
 Phải làm xong bước này trước khi đưa lên bất kỳ bản nào có migration `@can-kiem-tra`: script cũ không biết dấu đó nên sẽ chạy luôn. Từ lần sau chỉ cần `./deploy.sh`.
 
+### Nâng cấp lên bản có nhóm lựa chọn
+
+Bản này chuyển size, đường, đá, độ cay, topping và mọi đơn cũ sang **nhóm lựa chọn**. Thực đơn, giá, lựa chọn chọn sẵn và chữ trên tem giữ nguyên. Bảng và cột cũ vẫn còn trong cơ sở dữ liệu nhưng không ai đọc nữa.
+
+Khách đang có món trong giỏ sẽ phải chọn lại món đó, giỏ hàng có báo. Trang món khách mở từ trước cũng phải tải lại. Vì vậy nên nâng cấp lúc vắng khách.
+
+**1. Trước ngày nâng cấp**, phải có đủ hai điều:
+
+- Máy chủ đã chạy bản có bảo trì và sao lưu (mục ở trên). Kiểm tra bằng `grep -c can-kiem-tra deploy.sh`, ra số lớn hơn 0 là được. Script cũ không biết dấu `@can-kiem-tra` nên sẽ chuyển dữ liệu rồi mở bán luôn.
+- Đã tập khôi phục một lần trên bản demo, theo mục **Quay lui**.
+
+**2. Chạy thử trên một bản sao cơ sở dữ liệu.** Quán vẫn bán bình thường trong lúc thử. Tạo cơ sở dữ liệu tạm và sao lưu, dòng cuối in ra là đường dẫn tệp sao lưu:
+
+```bash
+sudo mysql -e "CREATE DATABASE tra_sua_thu CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON tra_sua_thu.* TO 'trasua'@'localhost';"
+cd /var/www/quan-tra-sua
+php artisan shop:backup ~/sao-luu/quan-tra-sua
+```
+
+Tải bản mới vào một thư mục riêng và trỏ nó vào cơ sở dữ liệu tạm:
+
+```bash
+git clone "$(git remote get-url origin)" ~/thu-nang-cap
+chmod 700 ~/thu-nang-cap
+cp .env ~/thu-nang-cap/.env
+cd ~/thu-nang-cap
+sed -i 's/^DB_DATABASE=.*/DB_DATABASE=tra_sua_thu/' .env
+composer install --no-dev --no-interaction
+php artisan config:show database.connections.mysql.database
+php artisan config:show database.connections.mysql.url
+```
+
+Dòng trước phải hiện `tra_sua_thu`, dòng sau phải là `null`. **Khác thì dừng lại**, vì lệnh tiếp theo sẽ đụng tới dữ liệu thật. Đúng rồi thì nạp bản sao lưu và chuyển thử, thay `TEP_SAO_LUU` bằng đường dẫn ở trên:
+
+```bash
+gunzip -c TEP_SAO_LUU | mysql -u trasua -p tra_sua_thu
+php artisan migrate --force
+```
+
+Chạy xong, migration in bảng đối chiếu. Chép lại để so với lần chạy thật:
+
+| Dòng | Đọc thế nào |
+| --- | --- |
+| Số món, Số đơn, Số dòng đơn, Tổng tiền các đơn | Đã so trước và sau khi chuyển, không đổi. Số phải hợp lý so với quán |
+| Số nhóm, Số lựa chọn | Mỗi món đồ uống có một nhóm Size riêng, cộng các nhóm dùng chung |
+| Dòng đơn có lựa chọn không còn tồn tại | Đơn cũ có size, topping hoặc món đã xóa. Đơn vẫn xem và in đủ chữ, chỉ là không đặt lại được món đó |
+| Dòng đơn có topping thiếu giá | Đơn đời đầu không ghi giá topping, mà tiền phụ thu đã khớp nên tính topping đó 0đ |
+
+**Migration báo lỗi và liệt kê các dòng đơn** thì chưa có gì được chuyển, tất cả đã hoàn tác. Migration không đoán khi số tiền hay topping của đơn cũ không rõ ràng. Mỗi lần chỉ liệt kê tối đa 50 dòng, và mỗi dòng chỉ nêu lỗi đầu tiên, nên sửa xong có thể còn lỗi khác. Sửa các dòng đó trong bảng `order_items` của cơ sở dữ liệu thật, sao lưu lại, rồi thử lại từ đầu trong `~/thu-nang-cap`:
+
+```bash
+php artisan db:wipe --force
+gunzip -c TEP_SAO_LUU_MOI | mysql -u trasua -p tra_sua_thu
+php artisan migrate --force
+```
+
+Thử xong thì xóa bản tạm, vì nó có thông tin khách và mật khẩu:
+
+```bash
+cd ~
+rm -rf ~/thu-nang-cap
+sudo mysql -e "DROP DATABASE tra_sua_thu;"
+```
+
+**3. Nâng cấp thật**, bắt buộc có `--kiem-tra`:
+
+```bash
+cd /var/www/quan-tra-sua
+./deploy.sh --kiem-tra
+```
+
+Lỗi ở bước "cập nhật cơ sở dữ liệu" thì site vẫn bảo trì và dữ liệu chưa được chuyển. Sửa các dòng được liệt kê rồi chạy lại đúng lệnh này.
+
+**4. Kiểm tra trước khi mở bán.** Đọc bảng đối chiếu và so với lần chạy thử, chỉ được chênh phần đơn mới. Có dòng `CẢNH BÁO` thì chưa mở bán. Rồi vào site bằng link bí mật:
+
+1. Mở vài món, xem giá và lựa chọn chọn sẵn có như cũ không.
+2. Đặt thử một đơn có size, đường, đá và topping. Xem tem và bill có đủ chữ không.
+3. Đăng nhập một tài khoản khách có đơn cũ, bấm đặt lại một đơn, xem giỏ hàng có đúng món không.
+4. Mở một đơn cũ ở bàn đơn, xem tem và bill.
+5. Hủy đơn thử.
+
+Đúng hết thì mở bán:
+
+```bash
+php artisan up
+```
+
+**Sau khi nâng cấp:**
+
+- Trang **Topping** nay là **Lựa chọn món**. Địa chỉ cũ tự chuyển sang trang mới. Size sửa trong trang của từng món.
+- Lần đầu lưu một nhóm cũ, chủ quán có thể được yêu cầu đổi tên hoặc đổi chữ in của hai lựa chọn in ra tem giống nhau, ví dụ "Kem" và "kem". Bản cũ cho phép trùng, bản mới thì không, vì nhân viên nhìn tem không phân biệt được.
+- Nhóm gắn vào hơn khoảng 900 món thì form nhóm vượt giới hạn 1.000 ô của PHP. Khi đó form báo "Form quá dài nên máy chủ chưa nhận đủ" và không lưu gì. Tăng giới hạn rồi lưu lại:
+
+```bash
+echo "max_input_vars = 5000" | sudo tee /etc/php/8.3/fpm/conf.d/99-quan.ini
+sudo systemctl restart php8.3-fpm
+```
+
 ### Tạo tài khoản chủ quán
 
 Chỉ làm một lần sau khi cài:
@@ -221,6 +319,8 @@ php artisan demo:orders
 ```
 
 Lệnh tạo 600 đơn trong 60 ngày, 5 mã giảm giá và tài khoản nhân viên `staff@trasua.test` với mật khẩu ngẫu nhiên, chỉ hiện một lần. Đưa khách dùng thử tài khoản này, không đưa tài khoản chủ quán.
+
+Lệnh dùng thực đơn đang có trên site, với bất kỳ nhóm lựa chọn nào. Món đang hết sạch một nhóm bắt buộc thì không có trong đơn mẫu, giống như khách không mua được.
 
 Chạy lại lệnh trước khi giới thiệu cho khách mới để số liệu theo ngày hiện tại. Đơn mẫu cũ được thay, đơn khách tự đặt, thực đơn, thông tin quán và mật khẩu nhân viên giữ nguyên. Thêm `--new-password` để đổi mật khẩu nhân viên.
 
@@ -310,6 +410,8 @@ Chưa chạy lại `./deploy.sh` cho tới khi có bản sửa lỗi trên repo,
 **Không khôi phục bản sao lưu**, vì sẽ mất các đơn đặt sau lúc sao lưu. Sửa lỗi trên bản mới rồi triển khai tiếp.
 
 Lỗi nặng thì vào **Cài đặt quán → Trạng thái**, chọn **Tạm ngưng** để không nhận đơn trong lúc sửa. Bàn đơn vẫn dùng được cho các đơn đã đặt.
+
+Không dùng `php artisan migrate:rollback`. Với bản có nhóm lựa chọn, lệnh này từ chối khi đã có đơn đặt sau nâng cấp, kể cả đơn thử đã hủy, vì quay lui sẽ mất chi tiết món khách chọn. Bị từ chối thì chưa có gì thay đổi, quán vẫn bán tiếp được.
 
 ### Tập trước
 

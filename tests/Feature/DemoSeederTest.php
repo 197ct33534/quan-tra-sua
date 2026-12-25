@@ -4,12 +4,15 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\Coupon;
+use App\Models\OptionGroup;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Product;
-use App\Models\Topping;
 use App\Models\User;
+use App\Services\OptionSelection;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -23,10 +26,22 @@ class DemoSeederTest extends TestCase
         $this->travelTo(today()->setTime(0, 1));
         $this->seed(DemoSeeder::class);
         $this->assertSame(7, Category::count());
-        $products = Product::with('sizes')->get()->keyBy('id');
+        $products = Product::with('optionGroups.options')->get()->keyBy('id');
         $this->assertCount(50, $products);
         $this->assertSame([], $products->whereNull('image')->pluck('name')->all());
-        $this->assertSame(8, Topping::count());
+        $this->assertSame(['Topping', 'Đá', 'Đường', 'Độ cay'], OptionGroup::shared()->pluck('name')->sort()->values()->all());
+        $this->assertSame(8, OptionGroup::shared()->where('name', 'Topping')->sole()->options()->count());
+        $this->assertSame(['cup' => 34, 'plate' => 16], $products->countBy('image_style')->sortKeys()->all());
+        foreach ($products as $product) {
+            [$groups, $defaults] = $product->image_style === 'cup'
+                ? [['Size', 'Đường', 'Đá', 'Topping'], ['Size S', '100% Đường', '100% Đá']]
+                : [['Độ cay'], ['Không cay']];
+            $this->assertSame($groups, $product->optionGroups->pluck('name')->all());
+            $this->assertSame($defaults, array_map(OrderItem::optionLabel(...), $product->defaultSelection()));
+            $this->assertSame($product->price, $product->displayPrice());
+        }
+        $this->assertSame(0, DB::table('product_sizes')->count() + DB::table('toppings')->count());
+        $this->assertSame(0, DB::table('order_items')->whereNull('options')->count());
         $this->assertSame(24, User::where('role', 'customer')->count());
         $this->assertGreaterThan(5, User::whereEmail('khach@trasua.test')->firstOrFail()->orders()->count());
         $coupons = Coupon::withCount('uses')->get()->keyBy('code');
@@ -56,7 +71,8 @@ class DemoSeederTest extends TestCase
             $subtotal = 0;
             foreach ($order->items as $item) {
                 $p = $products[$item->product_id];
-                $fee = ($p->sizes->firstWhere('code', $item->size)?->price ?? 0) + collect($item->toppings)->sum('price');
+                $this->assertSame(app(OptionSelection::class)->resolve($p, array_column($item->options, 'id')), $item->options);
+                $fee = array_sum(array_column($item->options, 'price'));
                 $this->assertSame($fee, $item->options_fee);
                 $this->assertSame($p->price + $fee, $item->unit_price);
                 $this->assertSame($item->unit_price * $item->quantity, $item->line_total);

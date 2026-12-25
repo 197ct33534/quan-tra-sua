@@ -4,14 +4,15 @@ namespace Database\Seeders;
 
 use App\Models\Category;
 use App\Models\Coupon;
+use App\Models\OptionGroup;
 use App\Models\Order;
-use App\Models\OrderItem;
 use App\Models\Product;
-use App\Models\Topping;
 use App\Models\User;
+use App\Services\OptionSelection;
 use App\Services\PricingService;
 use App\Services\ShopSettings;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -22,6 +23,12 @@ use RuntimeException;
 class DemoSeeder extends Seeder
 {
     private const CUSTOMERS = ['An', 'Minh', 'Trang', 'Quân', 'Hương', 'Ngọc', 'Phúc', 'Lan', 'Khánh', 'Đạt', 'Linh', 'Hà', 'Tâm', 'Tú', 'Khoa', 'Vy', 'My', 'Thảo', 'Mai', 'Phong', 'Long', 'Bảo', 'Như', 'Nam'];
+
+    /** Ghi chú mẫu theo kiểu ảnh của món. Món kiểu khác (chai nước, bánh kem...) thì không ghi chú. */
+    private const NOTES = [
+        'cup' => ['Không lấy ống hút', 'Để riêng topping', 'Ít ngọt hơn chút'],
+        'plate' => ['Không hành', 'Để riêng sốt', 'Cắt nhỏ giúp mình'],
+    ];
 
     public function run(): void
     {
@@ -77,27 +84,33 @@ class DemoSeeder extends Seeder
     private function catalog(): void
     {
         $this->copyImage('hero');
-        // --- Topping ---
+        // --- Lựa chọn dùng chung. Trang món xếp topping theo tên. ---
+        $presets = config('option_presets');
         $toppings = [
-            ['name' => 'Trân châu đen', 'price' => 5000],
-            ['name' => 'Trân châu trắng', 'price' => 5000],
-            ['name' => 'Thạch phô mai', 'price' => 7000],
-            ['name' => 'Pudding trứng', 'price' => 8000],
-            ['name' => 'Kem cheese', 'price' => 10000],
-            ['name' => 'Thạch dừa', 'price' => 5000],
-            ['name' => 'Thạch cà phê', 'price' => 6000],
-            ['name' => 'Hạt sen', 'price' => 8000],
+            ['name' => 'Trân châu đen', 'price' => 5000, 'sort_order' => 7],
+            ['name' => 'Trân châu trắng', 'price' => 5000, 'sort_order' => 6],
+            ['name' => 'Thạch phô mai', 'price' => 7000, 'sort_order' => 5],
+            ['name' => 'Pudding trứng', 'price' => 8000, 'sort_order' => 2],
+            ['name' => 'Kem cheese', 'price' => 10000, 'sort_order' => 1],
+            ['name' => 'Thạch dừa', 'price' => 5000, 'sort_order' => 4],
+            ['name' => 'Thạch cà phê', 'price' => 6000, 'sort_order' => 3],
+            ['name' => 'Hạt sen', 'price' => 8000, 'sort_order' => 0],
         ];
-        foreach ($toppings as $t) {
-            Topping::updateOrCreate(['name' => $t['name']], $t + ['is_active' => true]);
-        }
+        $shared = [
+            'cup' => [
+                $this->group($presets['duong']),
+                $this->group($presets['da']),
+                $this->group(['name' => 'Topping', 'is_multiple' => true, 'is_required' => false, 'max_select' => null, 'sort_order' => 40, 'options' => $toppings]),
+            ],
+            'plate' => [$this->group($presets['do-cay'])],
+        ];
 
         // --- Danh mục + sản phẩm ---
         $data = [
             [
                 'name' => 'Trà sữa', 'tone' => 'taro',
                 'description' => 'Trà sữa thơm béo, nhiều topping hấp dẫn',
-                'has_options' => true,
+                'image_style' => 'cup',
                 'products' => [
                     ['Trà sữa truyền thống', 25000, 'Vị trà sữa nguyên bản đậm đà.'],
                     ['Trà sữa trân châu đường đen', 32000, 'Trà sữa cùng trân châu đường đen dẻo thơm.'],
@@ -113,7 +126,7 @@ class DemoSeeder extends Seeder
                 ],
             ],
             [
-                'name' => 'Sữa tươi và kem trứng', 'description' => 'Sữa tươi đường đen, cacao và kem trứng khè.', 'has_options' => true, 'tone' => 'yolk',
+                'name' => 'Sữa tươi và kem trứng', 'description' => 'Sữa tươi đường đen, cacao và kem trứng khè.', 'image_style' => 'cup', 'tone' => 'yolk',
                 'products' => [
                     ['Sữa tươi trân châu đường đen', 27000, 'Sữa tươi, trân châu nấu đường đen.'],
                     ['Matcha đường đen', 32000, 'Matcha sữa với đường đen và trân châu.'],
@@ -126,7 +139,7 @@ class DemoSeeder extends Seeder
                 ],
             ],
             [
-                'name' => 'Trà trái cây', 'tone' => 'matcha', 'description' => 'Trà pha cùng trái cây.', 'has_options' => true,
+                'name' => 'Trà trái cây', 'tone' => 'matcha', 'description' => 'Trà pha cùng trái cây.', 'image_style' => 'cup',
                 'products' => [
                     ['Trà đào cam sả', 32000, 'Trà đào, cam và sả.'],
                     ['Trà vải hoa hồng', 35000, 'Vải ngọt và hương hoa hồng.'],
@@ -139,7 +152,7 @@ class DemoSeeder extends Seeder
                 ],
             ],
             [
-                'name' => 'Cà phê và đá xay', 'description' => 'Cà phê pha phin và các món đá xay.', 'has_options' => true, 'tone' => 'taro',
+                'name' => 'Cà phê và đá xay', 'description' => 'Cà phê pha phin và các món đá xay.', 'image_style' => 'cup', 'tone' => 'taro',
                 'products' => [
                     ['Cà phê sữa đá', 25000, 'Cà phê phin đậm với sữa đặc.'],
                     ['Bạc xỉu đá', 25000, 'Nhiều sữa, thơm nhẹ cà phê.'],
@@ -153,7 +166,7 @@ class DemoSeeder extends Seeder
             [
                 'name' => 'Bánh tráng trộn', 'tone' => 'ember',
                 'description' => 'Bánh tráng trộn chua cay đậm đà vị Sài Gòn',
-                'has_options' => false,
+                'image_style' => 'plate',
                 'products' => [
                     ['Bánh tráng trộn đặc biệt', 25000, 'Đầy đủ topping: khô bò, trứng cút, xoài, rau răm.'],
                     ['Bánh tráng trộn sa tế', 20000, 'Cay nồng vị sa tế thơm lừng.'],
@@ -168,7 +181,7 @@ class DemoSeeder extends Seeder
             [
                 'name' => 'Bánh tráng nướng', 'tone' => 'yolk',
                 'description' => 'Bánh tráng nướng giòn rụm kiểu Đà Lạt',
-                'has_options' => false,
+                'image_style' => 'plate',
                 'products' => [
                     ['Bánh tráng nướng thập cẩm', 30000, 'Trứng, xúc xích, phô mai, hành, pa-tê.'],
                     ['Bánh tráng nướng trứng', 20000, 'Giòn rụm với trứng và hành lá.'],
@@ -177,7 +190,7 @@ class DemoSeeder extends Seeder
                 ],
             ],
             [
-                'name' => 'Ăn vặt', 'description' => 'Món ăn kèm cho cả nhóm.', 'has_options' => false, 'tone' => 'matcha',
+                'name' => 'Ăn vặt', 'description' => 'Món ăn kèm cho cả nhóm.', 'image_style' => 'plate', 'tone' => 'matcha',
                 'products' => [
                     ['Bánh tráng cuốn tôm', 12000, 'Bánh tráng dẻo cuốn tôm và rau thơm.'],
                     ['Hot dog phô mai kéo sợi', 18000, 'Vỏ giòn, phô mai kéo sợi.'],
@@ -200,7 +213,7 @@ class DemoSeeder extends Seeder
             );
 
             foreach ($cat['products'] as $j => $p) {
-                Product::updateOrCreate(
+                $product = Product::updateOrCreate(
                     ['slug' => Str::slug($p[0])],
                     [
                         'category_id' => $category->id,
@@ -210,13 +223,44 @@ class DemoSeeder extends Seeder
                         'image' => $this->copyImage(Str::slug($p[0])),
                         'description' => $p[2],
                         'is_available' => true,
-                        'has_options' => $cat['has_options'],
+                        'image_style' => $cat['image_style'],
                         'sort_order' => $j,
                     ]
                 );
+                $groups = $shared[$cat['image_style']];
+                if ($cat['image_style'] === 'cup') {
+                    $groups[] = $this->group($presets['size'], $product);
+                }
+                $product->optionGroups()->sync(collect($groups)->mapWithKeys(fn (OptionGroup $group) => [$group->id => ['sort_order' => $group->sort_order]]));
             }
         }
+    }
 
+    /** Nhóm dùng chung, hoặc nhóm riêng của món. */
+    private function group(array $preset, ?Product $owner = null): OptionGroup
+    {
+        $group = OptionGroup::updateOrCreate(['product_id' => $owner?->id, 'name' => $preset['name']], Arr::except($preset, 'options'));
+        foreach ($preset['options'] as $i => $option) {
+            $group->options()->updateOrCreate(['name' => $option['name']], $option + ['sort_order' => $i]);
+        }
+
+        return $group;
+    }
+
+    /**
+     * Khách mẫu chọn ngẫu nhiên một lựa chọn còn bán. Nhóm không bắt buộc thì nửa số khách bỏ qua.
+     * Xếp theo id để đổi thứ tự hiển thị thì đơn mẫu vẫn như cũ.
+     *
+     * @return list<int>
+     */
+    private function choose(OptionGroup $group, Randomizer $random): array
+    {
+        $options = $group->availableOptions()->sortBy('id')->values()->modelKeys();
+        if (! $options || (! $group->is_required && ! $random->getInt(0, 1))) {
+            return [];
+        }
+
+        return [$options[$random->getInt(0, count($options) - 1)]];
     }
 
     private function orders(User $staff, string $password): void
@@ -241,14 +285,13 @@ class DemoSeeder extends Seeder
                 'min_order_value' => $minimum, 'usage_limit' => $code === 'HETLUOT' ? 1 : null, 'is_active' => true,
             ]);
         }
-        // Món pha chế chưa có size thì khách không mua được, nên đơn mẫu cũng bỏ qua.
-        $products = Product::with('sizes')->orderBy('id')->get()
-            ->reject(fn ($product) => $product->has_options && $product->sizes->isEmpty())->values();
+        // Món đang hết sạch một nhóm bắt buộc thì khách không mua được, nên đơn mẫu cũng bỏ qua.
+        $products = Product::with('optionGroups.options')->orderBy('id')->get()->reject(fn ($product) => $product->blockedGroup())->values();
         if ($products->isEmpty()) {
             throw new RuntimeException('Chưa có món nào để tạo đơn mẫu.');
         }
-        $toppings = Topping::active()->orderBy('id')->get();
         $pricing = app(PricingService::class);
+        $selection = app(OptionSelection::class);
         $hours = [8, 9, 10, 11, 11, 12, 12, 12, 13, 13, 14, 15, 16, 17, 17, 18, 18, 19, 19, 20, 20, 21];
         $days = [];
         for ($d = 59; $d >= 1; $d--) {
@@ -289,19 +332,19 @@ class DemoSeeder extends Seeder
             $lines = $random->getInt(1, 3);
             for ($line = 0; $line < $lines; $line++) {
                 $product = $products[$line === 0 && $n % 4 === 0 ? min(1, count($products) - 1) : $random->getInt(0, count($products) - 1)];
-                $size = $product->has_options ? $product->sizes[$random->getInt(0, count($product->sizes) - 1)] : null;
-                $extras = $size && $toppings->isNotEmpty() && $random->getInt(0, 1) ? [$toppings[$random->getInt(0, count($toppings) - 1)]->only('id', 'name', 'price')] : [];
-                $fee = ($size?->price ?? 0) + array_sum(array_column($extras, 'price'));
-                $price = $product->price + $fee;
+                // Nhóm có phụ thu, số lượng, rồi nhóm miễn phí: đổi thứ tự này thì doanh thu mẫu đổi theo.
+                [$paid, $free] = $product->optionGroups->partition(fn ($group) => $group->options->max('price') > 0);
+                $ids = $paid->flatMap(fn ($group) => $this->choose($group, $random))->all();
                 $quantity = $random->getInt(1, 2);
+                array_push($ids, ...$free->flatMap(fn ($group) => $this->choose($group, $random)));
+                $options = $selection->resolve($product, $ids);
+                $fee = array_sum(array_column($options, 'price'));
+                $price = $product->price + $fee;
                 $subtotal += $price * $quantity;
                 $items[] = [
                     'product_id' => $product->id, 'product_name' => $product->name, 'quantity' => $quantity,
-                    'size' => $size?->code, 'sugar' => $size ? OrderItem::SUGAR_LEVELS[$random->getInt(0, 4)] : null,
-                    'ice' => $size ? OrderItem::ICE_LEVELS[$random->getInt(0, 3)] : null,
-                    'spice' => $size ? null : array_keys(OrderItem::SPICE_LEVELS)[$random->getInt(0, 3)],
-                    'note' => $line === 0 && $n % 5 === 2 ? ($size ? ['Không lấy ống hút', 'Để riêng topping', 'Ít ngọt hơn chút'] : ['Không hành', 'Để riêng sốt', 'Cắt nhỏ giúp mình'])[$n % 3] : null,
-                    'unit_price' => $price, 'options_fee' => $fee, 'toppings' => json_encode($extras, JSON_THROW_ON_ERROR),
+                    'note' => $line === 0 && $n % 5 === 2 ? (self::NOTES[$product->image_style][$n % 3] ?? null) : null,
+                    'unit_price' => $price, 'options_fee' => $fee, 'options' => json_encode($options, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
                     'line_total' => $price * $quantity, 'created_at' => $at, 'updated_at' => $at,
                 ];
             }

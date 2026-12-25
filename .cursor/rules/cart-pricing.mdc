@@ -1,17 +1,20 @@
 ---
-description: Công thức tính tiền, biến thể ly và VietQR
+description: Công thức tính tiền, nhóm lựa chọn và VietQR
 globs: "app/Services/**/*.php,app/Http/Controllers/CheckoutController.php,app/Http/Controllers/CartController.php,app/Models/Order.php,app/Models/OrderItem.php"
 alwaysApply: false
 ---
 
 # Tính tiền
 
-Đồ uống (`has_options`): bắt buộc `size`, `sugar` (100|70|50|30|0), `ice` (100|70|50|0), topping tùy chọn. Không có mức cay.
+Mọi câu hỏi cho khách (size, đường, đá, độ cay, topping, cốt bánh...) là dữ liệu trong `option_groups` và `options`, không viết cứng trong code. Món gắn nhóm qua `option_group_product`, không gắn nhóm nào cũng bán được.
 
-Bánh tráng: không size/đường/đá. Bắt buộc `spice` (`none|mild|medium|hot` = Không cay / Cay ít / Cay vừa / Cay nhiều).
+- Nhóm chọn một hoặc chọn nhiều (`is_multiple`), bắt buộc hoặc không (`is_required`), tối đa `max_select` (null là không giới hạn). `product_id` null là nhóm dùng chung, có giá trị là nhóm riêng của món đó.
+- `OptionSelection::resolve()` là nơi duy nhất kiểm tra lựa chọn và tạo bản chụp. Bản chụp dùng chung cho dòng giỏ và `order_items.options`: `group_id, group, multiple, id, name, label, price`.
+- `is_default` chỉ có ở nhóm chọn một, bắt buộc. Mặc định đã hết thì khách tự chọn, không lấy lựa chọn khác thay. Chỉ thêm nhanh và đặt lại đơn cũ được tự lấy mặc định.
+- Nhóm bắt buộc hết sạch lựa chọn (`Product::blockedGroup()`) thì món chưa mua được.
 
 ```
-line       = (base_price + size_fee + sum(topping.price)) * qty
+line       = (base_price + sum(options.price)) * qty
 subtotal   = sum(line)
 discount   = coupon trên subtotal, không vượt subtotal, không trừ ship
 shipping   = 0 nếu takeaway
@@ -24,8 +27,10 @@ Ngưỡng miễn phí ship tính trước coupon. `takeaway` không bắt địa
 
 VietQR: URL ảnh Napas/VietQR từ `config/services.php` (bin ngân hàng, số tài khoản, tên chủ TK trong `.env`). `amount` = `total`, `addInfo` = `order_code`. Không gọi API đối soát. Nhân viên xác nhận đã nhận tiền bằng tay.
 
-Mở giỏ, mở trang đặt hàng hoặc bấm đặt thì `CartService::refresh()` đọc lại tên, giá món, phụ thu size và topping từ DB, rồi báo từng món đổi giá. Dòng không còn bán giữ nguyên giá cũ và chặn đặt hàng.
+Mở giỏ, mở trang đặt hàng hoặc bấm đặt thì `CartService::refresh()` đọc lại tên, giá món, tên và phụ thu của lựa chọn từ DB, rồi báo từng món đổi giá hoặc đổi tên. Dòng không còn bán giữ nguyên giá cũ và chặn đặt hàng.
 
 Trang đặt hàng gửi `seen[delivery]` và `seen[takeaway]` do `PricingService::digests()` tạo từ các dòng, mã giảm giá, phí giao và tổng khách đang thấy. `CheckoutController::store` tính lại rồi so trong transaction: lệch, thiếu hoặc hỏng thì chưa tạo đơn, đưa khách về trang đặt hàng với tổng mới để bấm lần nữa.
 
-`rowId` giỏ gồm product, size, đường, đá hoặc mức cay, và danh sách topping đã sort. Cùng cấu hình thì cộng số lượng.
+`rowId` giỏ gồm product và danh sách id lựa chọn đã sort. Cùng cấu hình thì cộng số lượng.
+
+Giá hiển thị lấy từ `Product::displayPrice()` / `priceLabel()`: giá món cộng phụ thu mặc định, thêm "Từ" khi khách còn phải tự chọn. Không tính lại ở view.

@@ -10,7 +10,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -23,24 +22,14 @@ class Product extends Model
 
     protected $fillable = [
         'category_id', 'name', 'slug', 'description', 'price',
-        'image', 'is_featured', 'is_available', 'has_options', 'image_style', 'sort_order',
+        'image', 'is_featured', 'is_available', 'image_style', 'sort_order',
     ];
 
     protected $casts = [
         'is_featured' => 'boolean',
         'is_available' => 'boolean',
-        'has_options' => 'boolean',
         'price' => 'integer',
     ];
-
-    protected static function booted(): void
-    {
-        static::saved(function (Product $product) {
-            if ($product->has_options && $product->sizes()->doesntExist()) {
-                $product->seedDefaultSizes();
-            }
-        });
-    }
 
     public function category(): BelongsTo
     {
@@ -121,38 +110,6 @@ class Product extends Model
             ->map(fn (Option $option) => [$option->id, $option->name, $option->printLabel()])->values()->all();
 
         return Digest::of([$this->id, $this->name, $this->displayPrice(), $defaults]);
-    }
-
-    public function sizes(): HasMany
-    {
-        return $this->hasMany(ProductSize::class)->orderBy('sort_order')->orderBy('id');
-    }
-
-    public function sizeFee(?string $size): int
-    {
-        if (! $size) {
-            return 0;
-        }
-
-        return (int) ($this->sizes()->where('code', $size)->value('price') ?? 0);
-    }
-
-    public function seedDefaultSizes(): void
-    {
-        $defaults = [
-            ['S', 'Nhỏ (S)', 0, 0],
-            ['M', 'Vừa (M)', 5000, 1],
-            ['L', 'Lớn (L)', 10000, 2],
-        ];
-
-        foreach ($defaults as [$code, $label, $price, $sort]) {
-            $this->sizes()->create([
-                'code' => $code,
-                'label' => $label,
-                'price' => $price,
-                'sort_order' => $sort,
-            ]);
-        }
     }
 
     public function getImageUrlAttribute(): string

@@ -7,8 +7,10 @@
 
 ## Key business rules
 - Prices are stored as integers in VND; formatting is via `@vnd($amount)` in `AppServiceProvider` and is the canonical display format.
-- `CartService` is the source of truth for cart row identity and prices. `CartService::refresh()` re-reads names, prices and fees from the DB on the cart page, the checkout page and when ordering, and reports every line whose unit price changed. A row is keyed by `product_id + size + sugar + ice + spice + sorted topping IDs`, so same item with different options is a different line.
-- Drink items (`has_options`) require `size`, `sugar`, and `ice`; snack items use `spice` instead. Topping prices are added to the unit price and saved in `order_items` as snapshot data.
+- `CartService` is the source of truth for cart row identity and prices. `CartService::refresh()` re-reads names, prices and option surcharges from the DB on the cart page, the checkout page and when ordering, and reports every line whose price or names changed. A row is keyed by `product_id + sorted option IDs`, so same item with different options is a different line.
+- Everything a customer chooses (size, sugar, ice, spice level, toppings, cake base...) is data: `option_groups` with `options`, attached to products through `option_group_product`. A group is single or multiple choice, required or optional, shared (`product_id` null) or owned by one product. A product may have no group at all.
+- `OptionSelection::resolve()` is the only place that validates a selection. It returns the snapshot stored in cart lines and in `order_items.options`. Line price = `(product price + sum of option prices) * quantity`.
+- `product_sizes`, `toppings`, `products.has_options` and `order_items.size/sugar/ice/spice/toppings` are legacy data kept for the upgrade. Do not read or write them.
 - `PricingService` handles coupon validation and shipping: shipping is `0` for takeaway, `0` for delivery when the subtotal reaches the free-shipping threshold, otherwise the flat fee; both amounts come from `ShopSettings` (admin settings page); coupon discount does not reduce shipping.
 - `Order` status flow is `pending -> confirmed -> preparing -> delivering -> completed`; cancellations are only allowed for `pending` or `confirmed`.
 
@@ -16,11 +18,11 @@
 - Cart and coupon state live in the session (`cart`, `coupon_code`, `tracked_order`, `recent_order`), not in a DB cart table.
 - Checkout refreshes the cart prices from the DB, recomputes the quote, and compares it with the `seen[delivery|takeaway]` digest the customer submitted (`PricingService::digests()`). On any mismatch, or a missing or malformed digest, no order is created and the customer confirms the new total. Otherwise it writes order snapshot rows to `orders` and `order_items` inside a DB transaction.
 - Guest checkout is supported; `user_id` is nullable and guest order lookup is by `order_code + phone`.
-- Admin operations are split roughly by role: `admin` can CRUD categories/products/toppings/coupons; `staff` can view/update orders and toggle availability.
+- Admin operations are split roughly by role: `admin` can CRUD categories/products/option groups/coupons; `staff` can view/update orders and toggle availability.
 
 ## UI conventions
 - Storefront views extend `resources/views/layouts/app`, admin views extend `resources/views/layouts/admin`.
-- Labels and option display should come from model constants/helpers, not hardcoded price assumptions in Blade. Example: `OrderItem::sugarLabel()` / `iceLabel()` and `product_sizes` fee map.
+- Option text comes from `OrderItem::variantLine()` / `billLines()` and `Option::printLabel()`, displayed prices from `Product::priceLabel()`. Do not hardcode group names or surcharges in Blade.
 - The print bill is a dedicated print view with `@media print`; admin polling checks for new orders every ~20s and only plays the bell after user interaction.
 
 ## Workflow and commands
@@ -32,4 +34,4 @@
 ## Examples to follow
 - The correct pattern for cart logic is `CartService::add()` / `update()` / `subtotal()` rather than re-deriving totals in controllers.
 - The correct pattern for order pricing is `PricingService::quote($subtotal, $fulfillment)` rather than hardcoded fee math inside blade or controller methods.
-- The correct pattern for product size is `Product::sizes()` / `product_sizes` lookup, not inline `if ($size === 'M')` price booleans in views.
+- The correct pattern for reading a product's choices is `Product::optionGroups` with `optionGroups.options` eager loaded, not checks on a group name such as `if ($group->name === 'Size')`.
