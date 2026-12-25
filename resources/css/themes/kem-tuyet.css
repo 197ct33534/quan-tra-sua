@@ -33,3 +33,4 @@ body { font-weight: 500; font-size: 1.0625rem; line-height: 1.45; }
 .mound { position: absolute; inset: auto -10% -7rem; height: 13rem; border-radius: 50%; background: #e4f4fd; }
 .burst { display: grid; place-content: center; text-align: center; background: #ffe04d; color: #410b0e; clip-path: polygon(50% 0, 60% 10%, 73% 5%, 78% 18%, 92% 20%, 90% 34%, 100% 43%, 92% 54%, 98% 67%, 86% 73%, 84% 87%, 70% 87%, 61% 98%, 50% 90%, 39% 98%, 30% 87%, 16% 87%, 14% 73%, 2% 67%, 8% 54%, 0 43%, 10% 34%, 8% 20%, 22% 18%, 27% 5%, 40% 10%); }
 .pricetag { position: absolute; left: .5rem; bottom: .25rem; transform: rotate(-4deg); border-radius: .75rem; background: #ffe04d; padding: .125rem .75rem; font-size: clamp(1.25rem, 2.2vw, 1.625rem); font-weight: 800; line-height: 1.3; box-shadow: 0 0 0 3px #fff; }
+@media (max-width: 26rem) { .pricetag { padding-inline: .5rem; font-size: 1.125rem; } }

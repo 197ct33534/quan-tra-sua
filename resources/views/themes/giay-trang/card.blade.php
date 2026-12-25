@@ -4,5 +4,5 @@
         <h3 class="mt-4 text-lg">{{ $product->name }}</h3>
         @if($badge ?? null)<p class="text-sm text-ink-soft">{{ $badge }}</p>@endif
     </a>
-    <div class="mt-1 flex items-center justify-center gap-1"><p class="money">@include('partials.price')</p>@include('partials.quick-add', ['addClass' => 'btn w-11 px-0 hover:bg-ink hover:text-paper'])</div>
+    <div class="mt-1 flex flex-wrap items-center justify-center gap-1"><p class="money">@include('partials.price')</p>@include('partials.quick-add', ['addClass' => 'btn w-11 px-0 hover:bg-ink hover:text-paper'])</div>
 </article>

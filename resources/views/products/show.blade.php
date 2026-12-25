@@ -22,6 +22,10 @@
     $chosen = $groups->flatMap(fn ($group) => $group->availableOptions()->whereIn('id', $chosenIds)->map->snapshot($group))->all();
     $line = OrderItem::variantLine(['options' => $chosen]);
     $unit = $product->price + array_sum(array_column($chosen, 'price'));
+    // Nhóm bắt buộc khách chưa chọn: cộng mức thấp nhất và ghi "từ", để nút không hiện mức giá không ai mua được.
+    $open = $groups->filter(fn ($group) => $group->is_required && $group->availableOptions()->whereIn('id', $chosenIds)->isEmpty());
+    $unit += $open->sum(fn ($group) => $group->availableOptions()->min('price'));
+    $from = $open->isNotEmpty() ? 'từ ' : '';
     $action = $item ? 'Lưu thay đổi' : 'Thêm vào giỏ';
     $hint = fn ($group) => match (true) {
         ! $group->is_multiple => null,
@@ -34,7 +38,7 @@
 @endphp
 @section('og_title', $product->name.' — '.$sharePrice)
 @section('og_image', $shareImage)
-@section('meta_description', $product->name.' giá '.$sharePrice.'. '.($product->description ?: 'Đặt online, giao tận nơi hoặc nhận tại quán.'))
+@section('meta_description', $product->name.' giá '.$product->priceLabel('từ ').'. '.($product->description ?: 'Đặt online, giao tận nơi hoặc nhận tại quán.'))
 
 @section('content')
 <form id="product-form" action="{{ route('cart.add') }}" method="POST" class="tone-{{ $tone }}" data-product data-price="{{ (int) $product->price }}">
@@ -70,7 +74,9 @@
                 @foreach($groups as $group)
                     @php($options = $group->availableOptions())
                     @php($paid = $options->max('price') > 0)
-                    <fieldset data-group="{{ $group->name }}" @if($group->is_multiple) data-multiple data-max="{{ $group->max_select }}" @endif>
+                    {{-- Tên dài và chẵn số ô (độ cay) thì xếp hai cột đều nhau, tên ngắn (100%, 70%) thì dàn một hàng. --}}
+                    @php($pairs = ! $paid && $group->is_required && $options->count() % 2 === 0 && $options->min(fn ($option) => mb_strlen($option->name)) >= 5)
+                    <fieldset data-group="{{ $group->name }}" @if($group->is_required) data-required @endif @if($group->is_multiple) data-multiple data-max="{{ $group->max_select }}" @endif>
                         <legend class="label text-lg wrap-anywhere">{{ $group->name }}@if($text = $hint($group)) <span class="font-normal text-ink-soft">{{ $text }}</span>@endif</legend>
                         @if($group->is_multiple)
                             <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
@@ -79,12 +85,12 @@
                                 @endforeach
                             </div>
                         @else
-                            <div class="flex flex-wrap gap-2">
+                            <div class="{{ $pairs ? 'grid grid-cols-2 gap-2 sm:grid-cols-4' : 'flex flex-wrap gap-2' }}">
                                 @if(! $group->is_required)
-                                    <label class="opt grow {{ $paid ? 'basis-24' : '' }}"><input type="radio" name="options[{{ $group->id }}]" value="" @checked($options->whereIn('id', $chosenIds)->isEmpty())><span>Không chọn</span></label>
+                                    <label class="opt grow {{ $paid ? 'basis-20' : '' }}"><input type="radio" name="options[{{ $group->id }}]" value="" @checked($options->whereIn('id', $chosenIds)->isEmpty())><span>Không chọn</span></label>
                                 @endif
                                 @foreach($options as $option)
-                                    <label class="opt grow {{ $paid ? 'basis-24' : '' }}">
+                                    <label class="opt grow {{ $paid ? 'basis-20' : '' }}">
                                         <input type="radio" name="options[{{ $group->id }}]" value="{{ $option->id }}" data-fee="{{ $option->price }}" data-label="{{ $option->printLabel() }}" @checked(in_array($option->id, $chosenIds, true)) @required($group->is_required)>
                                         @if($paid)
                                             <span class="flex-col gap-0 px-1 py-3"><b class="max-w-full text-center font-semibold wrap-anywhere">{{ $option->name }}</b><small class="text-sm">@if($option->price > 0)+@vnd($option->price)@else Giá gốc @endif</small></span>
@@ -99,7 +105,7 @@
                 @endforeach
 
                 <div class="grid grid-cols-1 items-end gap-5 sm:grid-cols-[minmax(0,1fr)_auto] lg:block">
-                    <x-tem :live="$groups->isNotEmpty()" class="lg:hidden" :name="$product->name" :line="$line" :tone="$tone" :corner="'× '.$quantity" :price="$unit * $quantity" />
+                    <x-tem :live="$groups->isNotEmpty()" class="lg:hidden" :name="$product->name" :line="$line" :tone="$tone" :corner="'× '.$quantity" :price="$unit * $quantity" :price-prefix="$from" />
                     <div>
                         <label class="label" for="qty">Số lượng</label>
                         <div class="flex items-center gap-1">
@@ -111,7 +117,7 @@
                 </div>
 
                 <div class="buy-bar fixed inset-x-0 bottom-0 z-30 border-t-(length:--stroke) border-edge bg-paper p-3 lg:static lg:border-0 lg:bg-transparent lg:p-0">
-                    <button class="btn btn-go w-full py-3 text-lg" @disabled($blocked)>{{ $action }}, <span class="money" id="sticky-price" data-total>@vnd($unit * $quantity)</span></button>
+                    <button class="btn btn-go w-full py-3 text-lg" @disabled($blocked)>{{ $action }}, <span class="money" id="sticky-price" data-total>{{ $from }}@vnd($unit * $quantity)</span></button>
                 </div>
             </div>
         </div>

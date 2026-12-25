@@ -214,7 +214,10 @@ class CartOptionsTest extends TestCase
         return [
             'tên nhóm chọn nhiều' => [fn (self $t) => $t->group('Topping')->update(['name' => 'Món thêm']), 'Topping nay là Món thêm'],
             'tên lựa chọn' => [fn (self $t) => $t->option('Kem')->update(['name' => 'Pudding']), 'Kem nay là Pudding'],
-            'chữ in' => [fn (self $t) => $t->option('Size M')->update(['label' => 'Ly vừa']), 'Size M nay là Ly vừa'],
+            // Báo bằng tên khách đã chọn trên trang món, không phải chữ in.
+            'tên lựa chọn có chữ in riêng' => [fn (self $t) => $t->option('Size M')->update(['name' => 'Chocolate']), 'Vừa (M) nay là Chocolate'],
+            'cả tên và chữ in' => [fn (self $t) => $t->option('Size M')->update(['name' => 'Chocolate', 'label' => 'Cốt 1']), 'Vừa (M) nay là Chocolate'],
+            'chữ in' => [fn (self $t) => $t->option('Size M')->update(['label' => 'Ly vừa']), 'Vừa (M) (in là Size M) nay là Vừa (M) (in là Ly vừa)'],
         ];
     }
 
@@ -230,6 +233,74 @@ class CartOptionsTest extends TestCase
         $this->assertDatabaseCount('orders', 0);
         $this->post('/thanh-toan', self::CUSTOMER + $this->seen())->assertRedirect(route('checkout.success'));
         $this->assertSame(42000, Order::sole()->total);
+    }
+
+    public function test_filling_the_label_with_the_same_name_does_not_ask_again(): void
+    {
+        $this->addTea();
+        $seen = $this->seen();
+        $this->option('Kem')->update(['label' => 'Kem']);
+
+        $this->post('/thanh-toan', self::CUSTOMER + $seen)->assertRedirect(route('checkout.success'));
+    }
+
+    /** @return array<string, array{callable(self): mixed, string}> */
+    public static function groupKinds(): array
+    {
+        return [
+            'thành chọn một' => [fn (self $t) => $t->group('Topping')->update(['is_multiple' => false]), 'Topping (chọn nhiều) nay là Topping (chọn một)'],
+            'thành chọn một và đổi tên' => [fn (self $t) => $t->group('Topping')->update(['is_multiple' => false, 'name' => 'Món thêm']), 'Topping (chọn nhiều) nay là Món thêm (chọn một)'],
+            'thành chọn nhiều' => [fn (self $t) => $t->group('Đá')->update(['is_multiple' => true]), 'Đá (chọn một) nay là Đá (chọn nhiều)'],
+        ];
+    }
+
+    #[DataProvider('groupKinds')]
+    public function test_a_group_that_changes_kind_is_named_when_the_choice_still_fits(callable $change, string $notice): void
+    {
+        $this->cart->add($this->tea->fresh(), 1, $this->pick($this->tea, ['Size M', 'Kem']));
+        $seen = $this->seen();
+        $change($this);
+
+        $this->post('/thanh-toan', self::CUSTOMER + $seen)->assertRedirect(route('checkout.index'))
+            ->assertSessionHas('error', fn ($error) => str_contains($error, $notice) && ! str_contains($error, 'Giỏ hàng, mã giảm giá hoặc phí giao'));
+        $this->assertDatabaseCount('orders', 0);
+        $this->post('/thanh-toan', self::CUSTOMER + $this->seen())->assertRedirect(route('checkout.success'));
+    }
+
+    public function test_quick_add_code_sent_with_choices_is_refused(): void
+    {
+        $this->addTea();
+        $before = $this->cart->items();
+        foreach ([$this->itemForm($this->tea, ['Size L']), ['options' => []]] as $choices) {
+            $this->postJson('/gio-hang/them', $this->quickForm($this->tea) + $choices)->assertStatus(422)->assertExactJson(['message' => self::CUT_SHORT]);
+        }
+        $this->from('/menu')->post('/gio-hang/them', $this->quickForm($this->tea) + $this->itemForm($this->tea, ['Size L']))
+            ->assertRedirect('/menu')->assertSessionHas('error', self::CUT_SHORT)->assertSessionMissing('_old_input');
+        $this->assertSame($before, $this->cart->items());
+    }
+
+    public function test_cart_page_marks_the_row_that_needs_attention(): void
+    {
+        $water = $this->product('Nước suối', 10000);
+        $this->cart->add($water);
+        $snack = $this->asSnack($this->product('Bánh tráng', 20000));
+        $this->cart->add($snack, 1, $this->pick($snack, []));
+        $this->addTea();
+        $old = ['name' => 'Trà cũ'] + array_diff_key(array_values($this->cart->items())[2], ['options' => 1]);
+        session(['cart' => $this->cart->items() + [md5('cu') => $old]]);
+        $snack->update(['is_available' => false]);
+        $this->group('Topping')->update(['max_select' => 1]);
+
+        // Mở giỏ như bình thường, chưa bấm đặt hàng.
+        $page = $this->get('/gio-hang')->assertOk()->assertSessionMissing('error');
+        preg_match_all('#<li>(?:(?!</li>).)*?name="row_id"#s', $page->getContent(), $rows);
+        $this->assertCount(4, $rows[0]);
+        $this->assertStringNotContainsString('field-error', $rows[0][0]);
+        foreach ([1 => 'Món Bánh tráng hiện vừa hết hàng, vui lòng xóa khỏi giỏ để tiếp tục.', 2 => 'Món Trà đào cần chọn lại. Topping: chọn tối đa 1.',
+            3 => 'Lựa chọn của món Trà cũ vừa thay đổi. Bạn chọn lại giúp quán nhé.'] as $i => $error) {
+            $this->assertStringContainsString("<p class=\"field-error\">$error</p>", $rows[0][$i]);
+        }
+        $this->assertSame('Món Bánh tráng hiện vừa hết hàng, vui lòng xóa khỏi giỏ để tiếp tục.', $this->cart->refresh()['error']);
     }
 
     public function test_reordering_groups_or_choices_does_not_bother_the_customer(): void
@@ -292,6 +363,22 @@ class CartOptionsTest extends TestCase
         $this->assertCount(1, $row);
         $this->assertSame(36000, $row[0]['unit_price']);
         $this->assertSame('Size M | 50% Đường | Không đá | Topping Kem', OrderItem::variantLine($row[0]));
+    }
+
+    public function test_reorder_names_what_was_renamed_since_that_order(): void
+    {
+        $order = $this->pastOrder($this->snapshots('Size M', '50% Đường', 'Không đá', 'Kem'));
+        $this->option('Kem')->update(['name' => 'Pudding']);
+        $this->option('Size M')->update(['label' => 'Ly vừa']);
+        $this->tea->update(['name' => 'Trà vải']);
+
+        $this->actingAs($order->user)->post('/don-hang/CU/dat-lai')->assertSessionMissing('error')
+            ->assertSessionHas('success', 'Đã thêm 1 phần theo giá hiện tại. Thực đơn vừa thay đổi. Trà đào nay là Trà vải; Kem nay là Pudding.');
+
+        // Món không thêm được thì không báo đổi tên.
+        $this->cart->clear();
+        $this->option('Pudding')->update(['is_available' => false]);
+        $this->post('/don-hang/CU/dat-lai')->assertSessionMissing('success')->assertSessionHas('error', fn ($error) => ! str_contains($error, 'nay là'));
     }
 
     public function test_reorder_of_a_first_generation_order_fills_defaults_and_says_so(): void
@@ -376,6 +463,26 @@ class CartOptionsTest extends TestCase
         $mixed = [['group_id' => 4] + $old('Topping', true, 'Kem'), $old('Topping', true, 'Thạch')];
         $this->assertSame('Topping Kem, Thạch', OrderItem::variantLine(['options' => $mixed]));
         $this->assertNull((new OrderItem(['options' => $mixed]))->firstChoice());
+    }
+
+    public function test_nameless_old_surcharge_prints_nothing(): void
+    {
+        $nameless = ['group_id' => null, 'group' => 'Size', 'multiple' => false, 'id' => null, 'name' => '', 'label' => null, 'price' => 5000];
+        $sugar = ['group' => 'Đường', 'name' => '50% Đường'] + $nameless;
+        $kem = ['group' => 'Topping', 'multiple' => true, 'name' => 'Kem'] + $nameless;
+        $item = fn (array ...$options) => new OrderItem(['options' => $options]);
+
+        $full = $item($nameless, $sugar, $kem, ['name' => ''] + $kem, ['name' => 'Thạch'] + $kem);
+        $this->assertSame('50% Đường | Topping Kem, Thạch', OrderItem::variantLine($full));
+        $this->assertSame(['50% Đường', '+ Kem', '+ Thạch'], $full->billLines());
+        $this->assertSame('50% Đường', $full->firstChoice());
+
+        $only = $item($nameless);
+        $this->assertSame(['', [], null], [OrderItem::variantLine($only), $only->billLines(), $only->firstChoice()]);
+
+        // Vẫn là một lựa chọn không còn trong thực đơn, nên đặt lại thì bỏ qua.
+        $order = $this->pastOrder([$nameless]);
+        $this->actingAs($order->user)->post('/don-hang/CU/dat-lai')->assertSessionHas('error', 'Không thể thêm Trà đào');
     }
 
     public function test_order_keeps_its_own_copy_of_the_choices(): void
