@@ -76,13 +76,15 @@ Bún   Quán đã có danh mục này, đang ẩn    [✓] Chọn cả danh mụ
 **Bật bán cùng lúc.** Còn món vừa tạo đang tắt thì đầu trang Món có khung:
 
 ```
-6 món vừa tạo từ mẫu Phở, bún đang tắt bán: Phở bò, Phở gà, ...
+6 món vừa tạo từ mẫu Phở, bún đang tắt bán: Phở bò 50.000đ, Phở gà 45.000đ, ...
 Bạn xem lại giá và ảnh trước nhé.     [Bật bán 6 món]  Để sau
 ```
 
-- Chỉ đụng tới đúng những món vừa tạo và còn đang tắt. Danh sách nằm trong phiên đăng nhập trên máy chủ, trình duyệt không gửi id lên.
+- Chỉ đụng tới đúng những món vừa tạo và **chưa từng được bật bán**. Ai bật một món, bằng công tắc hay form món, ở bất kỳ phiên nào, thì món đó ra khỏi danh sách ngay trong cùng giao dịch và không quay lại nữa. Nhờ vậy chủ quán bật thử Phở bò, nhân viên hết thịt nên tắt đi, thì nút này không bật lại Phở bò.
+- Danh sách chờ là của cả quán, nằm trong bảng `settings` đang có (`menu_template_pending`), không nằm trong phiên đăng nhập: phiên của chủ quán không biết được phiên của nhân viên đã làm gì. Trình duyệt không gửi id lên.
+- Khung mang mã phiên bản của những gì đang hiện: từng món, tên, giá, danh mục, tình trạng. Bấm nút mà có gì đã đổi thì không bật món nào, báo `Danh sách vừa thay đổi. Bạn xem lại rồi bấm lại nhé.` như trang bật tắt nhiều món.
 - Món đỏ không được bật, số trên nút không tính món đó, và khung nêu lý do. Sửa xong thì khung tự tính lại.
-- Khung còn đó tới khi các món đã bật hết hoặc bị xóa, chủ quán bấm "Để sau", hoặc hết phiên đăng nhập. Sau đó vẫn bật từng món như thường.
+- Khung còn đó tới khi các món đã bật hết hoặc bị xóa, hoặc chủ quán bấm "Để sau". Sau đó vẫn bật từng món như thường.
 
 ## Không ghi đè
 
@@ -96,15 +98,17 @@ So tên bỏ qua hoa thường, khoảng trắng thừa và cách gõ dấu, nh�
 | Nhóm **dùng chung** cùng tên, nội dung khác | Không chọn sẵn gì, chủ quán phải chọn một trong ba: dùng nhóm đang có, tạo nhóm mới với tên phân biệt, không dùng |
 | Nhóm **riêng** cùng tên ở món khác | Không liên quan, món mới có nhóm riêng của nó |
 
-- **Tương đương** là cùng kiểu chọn, cùng bắt buộc hay không, và cùng tập tên lựa chọn, không kể thứ tự. Khác phụ thu vẫn là tương đương, vì giá trong mẫu chỉ là ví dụ và giá của quán mới đúng.
+- **Tương đương** là cùng kiểu chọn, cùng bắt buộc hay không, cùng số lựa chọn tối đa, và cùng tập tên lựa chọn, không kể thứ tự. Khác phụ thu vẫn là tương đương, vì giá trong mẫu chỉ là ví dụ và giá của quán mới đúng.
 - Trước khi quyết định, chủ quán thấy đủ lựa chọn, phụ thu và còn hay hết của nhóm đang có. Có nhiều nhóm trùng tên thì hiện từng nhóm.
+- **Khác lựa chọn chọn sẵn** thì vẫn là tương đương nhưng có cảnh báo ngay cạnh: `Nhóm này chọn sẵn Không đường, mẫu chọn sẵn 100%.` Nhóm đang có không chọn sẵn gì thì ghi `Nhóm này không chọn sẵn, khách phải tự chọn.`
+- **Có từ hai nhóm tương đương trở lên** thì không chọn sẵn nhóm nào, chủ quán quyết định.
 - Tên gợi ý cho nhóm mới là `{tên nhóm} ({tên mẫu})`, sửa được, tối đa 60 ký tự, không trùng nhóm dùng chung nào. Khách sẽ đọc tên này.
 - Nhóm mà không món nào đang chọn dùng tới thì không phải quyết định.
 - Mẫu không sửa nhóm đang có. Mẫu không bao giờ gắn nhóm vào món đang có, không sửa, không xóa, không bật tắt gì đang có.
 - **Sáu mẫu không được tự đụng nhau:** hai mẫu có nhóm dùng chung cùng tên thì nội dung phải y hệt. Vì vậy là "Topping pizza" chứ không phải "Topping", và "Không lấy rau" ở bánh mì khác "Không lấy" ở phở. Có test giữ điều này.
 - **Hai người cùng áp dụng, hoặc bấm hai lần:** có hai lớp.
   - Một khóa chung cho thao tác áp dụng mẫu của quán (`Cache::lock`), lấy trước khi mở giao dịch và nhả sau khi giao dịch xong. Khóa của phiên không đủ, vì hai người là hai phiên. Chờ quá 10 giây thì báo `Có người đang áp dụng mẫu. Bạn thử lại sau ít giây nhé.`
-  - Trang mang mã phiên bản gồm đúng những gì đang hiện: nội dung mẫu, danh mục và món trùng tên, nhóm trùng tên với lựa chọn, phụ thu, còn hay hết. Tính lại **sau khi đã lấy khóa**; khác thì không tạo gì và yêu cầu xem lại, **giữ nguyên giá đã nhập**.
+  - Trang mang mã phiên bản gồm đúng những gì đang hiện: nội dung mẫu, danh mục và món trùng tên, nhóm trùng tên với lựa chọn, phụ thu, còn hay hết. Tính lại **sau khi đã lấy khóa**; khác thì không tạo gì và yêu cầu xem lại, **giữ nguyên giá đã nhập**. Giá được giữ theo khóa của món và của lựa chọn, không theo vị trí: mẫu vừa được cập nhật thì chỉ những món, lựa chọn còn cùng khóa lấy lại giá đã nhập, thứ mới dùng giá của mẫu.
 - Tất cả tạo trong một giao dịch: lỗi giữa chừng thì không để lại gì.
 
 ## Nội dung sáu mẫu
@@ -128,11 +132,12 @@ So tên bỏ qua hoa thường, khoảng trắng thừa và cách gõ dấu, nh�
 ## Dữ liệu
 
 - `config/menu_templates/{khóa}.php`, mỗi ngành một file: tên, danh mục (tên, màu nền, kiểu ảnh, món), nhóm (dùng chung hay riêng, các lựa chọn). Món ghi tên, giá và các nhóm nó dùng theo thứ tự hiện.
-- Không thêm bảng, cột hay migration. Không lưu món nào đến từ mẫu nào.
+- Không thêm bảng, cột hay migration. Không lưu món nào đến từ mẫu nào, trừ danh sách món đang chờ bật bán.
 - Trình duyệt chỉ gửi lên khóa, ô chọn, giá, và tên của nhóm mới khi trùng tên. Mọi thứ khác luôn đọc từ file mẫu trên máy chủ.
 - Lưu nhóm qua `OptionGroupWriter::save()` như form, nên cùng một quy tắc. **File mẫu không đưa thẳng vào hàm này được:** mẫu ghi `is_default` ở từng lựa chọn, còn hàm lưu đọc `default` của nhóm và `is_available`, nên truyền thẳng thì mọi lựa chọn thành hết hàng và không có mặc định. Phần chuyển đổi đang nằm trong `OptionGroupController::presetInput()` được tách ra dùng chung cho mẫu nhóm và mẫu theo ngành.
 - Xem trước và lưu dựng món từ cùng một chỗ, để thứ chủ quán thấy là thứ được tạo.
-- Thứ tự danh mục mới nối sau danh mục đang có. Danh sách món vừa tạo nằm trong phiên đăng nhập, không thêm cột.
+- Thứ tự danh mục mới nối sau danh mục đang có. Danh sách món chờ bật bán là một dòng trong bảng `settings`.
+- Khóa của lựa chọn là tên viết không dấu (`Trứng chần` thành `trung-chan`), tính từ tên nên đổi tên là đổi khóa, và không trùng trong một nhóm.
 
 ## Sửa kèm
 

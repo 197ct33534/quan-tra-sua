@@ -26,8 +26,9 @@
 1. Mẫu đi thẳng vào `OptionGroupWriter::save()`: mọi lựa chọn thành hết hàng, không có mặc định, mà không báo lỗi. (Task 1, Task 6)
 2. Quán đã có nhóm cùng tên khác nội dung, đủ kiểu: khác hoa thường, gõ dấu kiểu khác, trùng hai nhóm, đang hết sạch. Không bao giờ tự dùng lại. (Task 1)
 3. Hai chủ quán ở hai phiên bấm cùng lúc, và một người bấm hai lần: chỉ một bộ món. (Task 4)
-4. Chủ quán đã sửa 12 giá thì bị từ chối vì danh sách vừa đổi: giá đã nhập còn nguyên. (Task 4)
+4. Chủ quán đã sửa 12 giá thì bị từ chối vì danh sách vừa đổi: giá đã nhập còn nguyên và nằm đúng lựa chọn, kể cả khi mẫu vừa đổi thứ tự. (Task 1, Task 4)
 5. Món tạo ra nằm trong danh mục đang ẩn, hoặc dùng nhóm đã hết: "Bán ngay" và "Bật bán N món" đều không bật, và nói rõ vì sao. (Task 1, Task 4)
+6. Chủ quán bật thử một món, nhân viên ở phiên khác tắt đi, chủ quán bấm "Bật bán N món": món đó vẫn tắt. (Task 4)
 
 ## Thứ tự và chia nhánh
 
@@ -68,19 +69,20 @@ return [
 ];
 ```
 
-- **Tên ô trong form**, dùng chung cho Task 4 và Task 5. `{g}`, `{p}` là khóa trong mẫu, `{i}` là vị trí lựa chọn:
+- **Tên ô trong form**, dùng chung cho Task 4 và Task 5. `{g}`, `{p}` là khóa trong mẫu, `{o}` là khóa lựa chọn:
 
 | Ô | Giá trị |
 |---|---|
 | `products[{p}][on]`, `products[{p}][price]` | `0`/`1`, số |
 | `groups[{g}][use]` | `new`, `none`, hoặc id nhóm đang có |
-| `groups[{g}][prices][{i}]` | phụ thu, chỉ dùng khi `use` là `new` |
+| `groups[{g}][prices][{o}]` | phụ thu, chỉ dùng khi `use` là `new` |
 | `groups[{g}][name]` | tên nhóm mới, chỉ có khi trùng tên |
 | `open`, `version`, `form_end` | bán ngay, mã phiên bản, ô chốt cuối form |
 
 - Đã thử: `Product` và `OptionGroup` chưa lưu, gắn quan hệ bằng `setRelation`, dùng được `displayPrice`, `priceLabel`, `canQuickAdd`, `blockedGroup` mà không có truy vấn nào.
+- Khóa lựa chọn `{o}` là `Str::slug` của tên, ví dụ `trung-chan`, `nho-s`, `100`; không dùng vị trí. Hai lựa chọn ra cùng khóa trong một nhóm là lỗi của mẫu, ném ngoại lệ.
 - `new MenuDraft(string $key, array $template, ?array $input = null)`; `$input` null là giá trị ban đầu, sai kiểu thì bỏ qua như `OptionGroupWriter::draft`. Nạp mọi thứ cần từ cơ sở dữ liệu một lần. Thuộc tính đọc:
-  - `groups()`: mỗi nhóm gồm `key, own, group` (nhóm nháp, đã áp phụ thu), `matches` (nhóm dùng chung trùng tên, kèm lựa chọn), `same` (id nhóm tương đương đầu tiên hoặc null), `use` (null là chưa quyết định), `name`, `needed` (có món đang chọn dùng tới).
+  - `groups()`: mỗi nhóm gồm `key, own, group` (nhóm nháp, đã áp phụ thu), `matches` (nhóm dùng chung trùng tên, kèm lựa chọn), `same` (id nhóm tương đương khi có đúng một, còn lại null), `warnings` (id nhóm => câu cảnh báo khác lựa chọn chọn sẵn), `use` (null là chưa quyết định), `name`, `needed` (có món đang chọn dùng tới).
   - `categories()`: mỗi danh mục gồm `key, name, existing` (`?Category`), `products`; mỗi món gồm `key, product` (`Product` chưa lưu, đã gắn sẵn quan hệ `optionGroups` theo `use`), `exists`, `on`, `state` (`ready|choose|blocked`), `reason`, `prices` (`list<array{name, total}>`).
   - `version(): string`.
 - Tĩnh, dùng lại ở Task 4: `MenuDraft::state(Product $product, ?Category $category): array{state, reason}`, dựa trên `blockedGroup()` và `hasFromPrice()`.
@@ -89,8 +91,10 @@ return [
 
 - `fromPreset` rồi `save()` với cả bốn mẫu nhóm: mọi lựa chọn còn bán, đúng một mặc định, thứ tự và phụ thu đúng. Truyền thẳng mẫu vào `save()` không còn chỗ nào trong code.
 - Quán trống: mọi nhóm `use` là `new`, mọi món được chọn và `ready`.
-- Trùng tên theo bảng trong thiết kế, mỗi dòng một ca. Tương đương: khác thứ tự, khác phụ thu, khác chữ in, khác hoa thường, NFD. Không tương đương: thừa hoặc thiếu một lựa chọn, khác kiểu chọn, khác bắt buộc; khi đó `use` là null.
-- Hai nhóm đang có trùng tên: nhóm tương đương được chọn sẵn dù đứng sau.
+- Trùng tên theo bảng trong thiết kế, mỗi dòng một ca. Tương đương: khác thứ tự, khác phụ thu, khác chữ in, khác hoa thường, NFD. Không tương đương: thừa hoặc thiếu một lựa chọn, khác kiểu chọn, khác bắt buộc, khác `max_select`; khi đó `use` là null.
+- Khác lựa chọn chọn sẵn, hoặc nhóm đang có không chọn sẵn gì: vẫn chọn sẵn nhóm đó, kèm đúng câu cảnh báo.
+- Hai nhóm đang có trùng tên: một nhóm tương đương thì được chọn sẵn dù đứng sau; hai nhóm đều tương đương (khác giá hay giống hẳn) thì không chọn sẵn nhóm nào.
+- Dữ liệu nhập từ mẫu bản cũ, sau khi mẫu đổi thứ tự, thêm và bỏ lựa chọn: giá theo đúng lựa chọn cùng khóa, lựa chọn mới lấy giá của mẫu, khóa lạ bị bỏ qua. Giá món cũng vậy.
 - `use` trỏ tới id lạ, id nhóm riêng, id nhóm tên khác, hay sai kiểu: thành null.
 - Tình trạng: mặc định đang hết thì `choose`; hết sạch thì `blocked`; danh mục đang ẩn thì `blocked`; bỏ nhóm đó đi thì trở lại `ready`. `reason` đúng câu chữ.
 - `prices`: phở gốc 50.000 với tô lớn 10.000 ra `Tô thường 50.000`, `Tô lớn 60.000`; pizza cộng cả phụ thu chọn sẵn của nhóm khác; không có nhóm bắt buộc nào có phụ thu thì một dòng giá; tổng của dòng chọn sẵn bằng `displayPrice()`.
@@ -117,7 +121,7 @@ return [
 - `config('option_presets')` trước và sau giống hệt.
 - Có 5 đến 12 món; mọi khóa nhóm món nhắc tới đều tồn tại và mọi nhóm đều có món dùng; tối đa 10 nhóm mỗi món; `tone` và `image_style` hợp lệ.
 - Mỗi nhóm, mỗi món lọt qua quy tắc của `OptionGroupRequest` và `ProductRequest` (gửi thật qua form thêm nhóm và thêm món, không chép lại quy tắc).
-- Nhóm chọn một, bắt buộc có đúng một lựa chọn chọn sẵn; nhóm khác thì không có.
+- Nhóm chọn một, bắt buộc có đúng một lựa chọn chọn sẵn; nhóm khác thì không có. `Str::slug` của tên lựa chọn không trùng trong một nhóm và không rỗng.
 - Không trùng tên món, tên nhóm trong một mẫu. Hai mẫu có nhóm dùng chung cùng tên thì nội dung y hệt (`Text::comparable` chưa có ở nhánh này: so bằng `mb_strtolower`).
 - Bánh kem: cốt socola và nhân socola in ra hai chữ khác nhau.
 - `php artisan config:cache` chạy được với thư mục mới; xóa cache sau test.
@@ -146,8 +150,8 @@ return [
 ### Task 4: Lưu mẫu và bật bán cùng lúc
 
 **Files:**
-- Create: `app/Http/Controllers/Admin/MenuTemplateApplyController.php`, `app/Http/Requests/MenuTemplateRequest.php`, `app/Services/MenuTemplateWriter.php`, `app/Support/UniqueSlug.php`, `resources/views/admin/menu-templates/_created.blade.php`, `tests/Feature/MenuTemplateApplyTest.php`, `tests/Feature/MenuTemplateRaceTest.php`
-- Modify: `routes/web.php`, `Admin/ProductController.php` (truyền phần khung, dùng `UniqueSlug`), `Admin/CategoryController.php` (dùng `UniqueSlug`), `resources/views/admin/products/index.blade.php` (một dòng `@include`)
+- Create: `app/Http/Controllers/Admin/MenuTemplateApplyController.php`, `app/Http/Requests/MenuTemplateRequest.php`, `app/Services/MenuTemplateWriter.php`, `app/Services/PendingProducts.php`, `app/Support/UniqueSlug.php`, `resources/views/admin/menu-templates/_created.blade.php`, `tests/Feature/MenuTemplateApplyTest.php`, `tests/Feature/MenuTemplateRaceTest.php`
+- Modify: `routes/web.php`, `Admin/ProductController.php` (truyền phần khung, dùng `UniqueSlug`, `availability` và `saveProduct` gọi `PendingProducts::forget` khi món được bật), `Admin/CategoryController.php` (dùng `UniqueSlug`), `resources/views/admin/products/index.blade.php` (một dòng `@include`)
 
 **Interfaces:**
 - Consumes: `MenuDraft`, `MenuTemplates`, `OptionGroupWriter::fromPreset`, `RefusesStaleForms`.
@@ -155,7 +159,8 @@ return [
 - Trang xem trước là `admin.menu-templates.show` với tham số `key` (Task 5). Nhánh này khai báo tạm route đó để chuyển hướng được, khi ghép giữ bản của Task 5.
 - `MenuTemplateWriter::save(MenuDraft $draft, bool $open)`: trả về món đã tạo, số danh mục, số nhóm mới, các món không bật được kèm lý do.
 - `UniqueSlug::for(string $model, string $name, ?int $ignoreId = null): string`: gộp hai hàm `uniqueSlug` đang trùng nhau.
-- Phiên: `menu_template_created` = `['name' => tên mẫu, 'ids' => list<int>]`; áp dụng thêm mẫu khác thì nối thêm id.
+- `PendingProducts`: danh sách món chờ bật bán của cả quán, lưu JSON `{names: list<string>, ids: list<int>}` ở dòng `menu_template_pending` của bảng `settings`. `add(string $template, array $ids)`, `forget(int $id)`, `clear()`, `panel(): ?array` (tên mẫu, món kèm giá và tình trạng, số bật được, `version`; món đã xóa tự rơi ra; null khi không còn món nào), `open(string $version)`. Áp dụng thêm mẫu khác thì nối thêm.
+- Nơi bật được một món chỉ có `ProductController::availability`, `saveProduct` và `PendingProducts::open`. Cả ba gỡ món khỏi danh sách trong cùng giao dịch, và khóa theo cùng thứ tự: dòng món trước, dòng `settings` sau. Không có danh sách chờ thì `availability` không khóa gì thêm.
 
 - [ ] **Step 1: Viết `MenuTemplateApplyTest`**
 
@@ -170,11 +175,13 @@ return [
 - `open=1`: món xanh, vàng được bán và đặt hàng được; món đỏ vẫn tắt, có cảnh báo nêu tên và lý do.
 - Lỗi giữa chừng (giả lập ở món cuối): không để lại dòng nào, khóa được nhả.
 - Trùng slug với món hay danh mục khác tên: slug thêm số.
-- Khung ở trang Món: chỉ gồm món vừa tạo còn tắt; bật một món bằng tay thì số giảm; xóa món thì không lỗi; món đỏ không tính vào nút và có lý do, sửa nguyên nhân thì tính lại; bấm nút chỉ đổi đúng các món đó; "Để sau" thì khung mất; phiên khác không thấy khung. Id gửi kèm từ trình duyệt bị bỏ qua.
+- Khung ở trang Món: chỉ gồm món vừa tạo còn tắt; bật một món bằng tay thì số giảm; xóa món thì không lỗi; món đỏ không tính vào nút và có lý do, sửa nguyên nhân thì tính lại; bấm nút chỉ đổi đúng các món đó; "Để sau" thì khung mất. Id gửi kèm từ trình duyệt bị bỏ qua.
+- **Không bật lại món đã tắt**, mỗi ca hai phiên đăng nhập: chủ quán bật một món rồi nhân viên tắt; bật bằng form món rồi tắt bằng công tắc; nhân viên bật rồi tắt trong lúc chủ quán đang mở trang có khung. Khung mở từ trước thì bị từ chối cả lượt; tải lại trang thì món đó không còn trong khung và bấm nút không đụng tới nó. Chủ quán chỉ sửa giá, ảnh mà không bật thì món vẫn nằm trong khung.
+- Tên, giá, danh mục hay tình trạng của món trong khung đổi sau khi mở trang: từ chối, không bật món nào. Thiếu `version` cũng từ chối.
 - Số truy vấn của trang Món không tăng theo số món vừa tạo.
 
-- [ ] **Step 2: Viết `MenuTemplateRaceTest`** theo `CartRaceTest` (`RunsRealServer`, nhiều tiến trình PHP): hai chủ quán ở hai phiên cùng gửi form đã mở từ trước, 5 lượt trên quán trống. Mỗi lượt đúng một người thành công, người kia được yêu cầu xem lại (không phải lỗi 500), đúng một bộ món.
-- [ ] **Chứng minh có khóa bằng test riêng**, vì test trên chạy SQLite có thể vẫn xanh khi bỏ khóa: SQLite chỉ cho một bên ghi và Laravel tự chạy lại. Hai test cần có: (a) giữ sẵn `Cache::lock('menu-template')` rồi gửi form thì không tạo gì và báo có người đang áp dụng (thời gian chờ đọc từ một hằng số để test không phải đợi 10 giây); (b) câu truy vấn đọc thực đơn chỉ chạy sau khi đã có khóa, và khóa chỉ được nhả sau khi giao dịch đã commit. Bằng chứng trên MySQL để ở Task 6.
+- [ ] **Step 2: Viết `MenuTemplateRaceTest`** theo `CartRaceTest` (`RunsRealServer`, nhiều tiến trình PHP), **đồng bộ bằng chính khóa**, không dựa vào tốc độ máy: tiến trình test giữ khóa `menu-template` trong cùng kho cache với máy chủ, hai chủ quán ở hai phiên gửi form đã mở từ trước, chờ tới khi cả hai yêu cầu đã vào và đang đợi, kiểm tra chưa có món nào được tạo, rồi nhả khóa. 5 lượt trên quán trống. Mỗi lượt đúng một người thành công, người kia được yêu cầu xem lại (không phải lỗi 500), đúng một bộ món.
+- [ ] **Bỏ khóa thì test trên phải hỏng** ở bước "chưa có món nào được tạo"; nêu bằng chứng trong báo cáo. Thêm hai test một tiến trình: (a) khóa đang có người giữ quá thời gian chờ thì không tạo gì và báo có người đang áp dụng (thời gian chờ là hằng số để test không phải đợi 10 giây); (b) khóa chỉ được nhả sau khi giao dịch đã commit.
 - [ ] **Step 3: Chạy, thấy lỗi. Step 4: Viết.** Thứ tự: `Cache::lock('menu-template', 30)->block(10)` → mở giao dịch (thử lại 3 lần) → câu đầu tiên khóa đọc các nhóm đang có sẽ dùng lại → dựng lại `MenuDraft` → so `version` → tạo. Hết giờ chờ khóa thì báo đúng câu trong thiết kế, giữ dữ liệu đã nhập. Form thêm món, thêm danh mục bình thường không lấy khóa này, nên trùng slug lúc ghi (`UniqueConstraintViolationException`) thì hủy cả lượt và báo như danh sách vừa đổi, không để thành lỗi 500. Khi bật bán cùng lúc: khóa món theo id tăng dần, nạp lại nhóm, tính lại tình trạng rồi mới bật.
 - [ ] **Step 5: Chạy toàn bộ. Step 6: Commit** `Create a menu from a template without touching the current one`
 
@@ -201,7 +208,7 @@ return [
 - Tên quán đặt có `<b>`, `&`, dấu nháy: thoát đúng. Nhân viên 403, khóa lạ 404.
 - Số truy vấn bằng nhau với 3 và 60 món.
 
-- [ ] **Step 2: Chạy, thấy lỗi. Step 3: Viết.** Script: sửa ô nào thì sau 300 ms gửi form tới `preview` và thay phần tình trạng, giá; không thay ô đang gõ; câu trả lời cũ về sau thì bỏ; lỗi mạng thì giữ nguyên và vẫn lưu được. Ô chọn cả danh mục dùng lại `watchCategories`. Số trên nút `Tạo {n} món` đổi theo; không có script thì nút ghi `Tạo các món đã chọn`. Khóa nút sau khi bấm như trang bật tắt nhiều món.
+- [ ] **Step 2: Chạy, thấy lỗi. Step 3: Viết.** Script: sửa ô nào thì sau 300 ms gửi form tới `preview` và thay phần tình trạng, giá; không thay ô đang gõ; câu trả lời cũ về sau thì bỏ; lỗi mạng thì giữ nguyên và vẫn lưu được. `watchCategories(form, name)` đang tìm ô theo tên chính xác, còn ở đây tên có khóa món bên trong (`products[pho-bo][on]`): đổi tham số thành bộ chọn CSS và sửa hai nơi đang gọi. Form mẫu cũng có `form_end` nên phải loại khỏi bộ chọn `optionForm` (`resources/js/admin.js:114`), nếu không script của form nhóm chạy nhầm trên trang này. Số trên nút `Tạo {n} món` đổi theo; không có script thì nút ghi `Tạo các món đã chọn`. Khóa nút sau khi bấm như trang bật tắt nhiều món.
 - [ ] **Step 4: Chạy toàn bộ, build. Step 5: Commit** `Preview menu templates with live prices and selling state`
 
 ---
@@ -212,7 +219,7 @@ return [
 
 - [ ] **`MenuTemplateJourneyTest`**, chạy cho cả sáu mẫu, đi bằng đúng HTML máy chủ trả về: quán trống → mở trang xem trước → gửi form với "Bán ngay" → thực đơn của khách có đủ món → thêm nhanh từng món → đặt hàng → đơn đúng tiền và đúng chữ cho khách → trang tem có đủ chữ in. Mọi món đều `ready`. Rồi áp dụng lần hai: mọi món đều ghi đã có.
 - [ ] **Hai mẫu trong một quán:** trà sữa rồi cà phê (dùng chung Đường), phở rồi bánh mì (không dùng chung gì), trà sữa rồi pizza (hai nhóm topping riêng). Dữ liệu của mẫu đầu không đổi.
-- [ ] Toàn bộ test trên SQLite, so với danh sách. Các lớp mới cùng `AdminOptionGroupTest`, `AdminCopyTest`, `CheckoutConfirmTest` trên MySQL 8 tạm. Hai tiến trình PHP thật cùng áp dụng một mẫu trên MySQL tạm, 20 lượt: luôn đúng một bộ món, không lỗi 500. Bỏ khóa thì phải thấy hỏng, để biết phép thử có tác dụng.
+- [ ] Toàn bộ test trên SQLite, so với danh sách. Các lớp mới cùng `AdminOptionGroupTest`, `AdminCopyTest`, `CheckoutConfirmTest` trên MySQL 8 tạm. Hai tiến trình PHP thật cùng áp dụng một mẫu trên MySQL tạm, 20 lượt: luôn đúng một bộ món, không lỗi 500. Đồng bộ bằng một kết nối thứ ba giữ `LOCK TABLES categories READ`: cả hai đọc xong thực đơn rồi cùng dừng ở câu ghi đầu tiên, nhả ra là cùng ghi. Bỏ khóa của ứng dụng thì lượt nào cũng phải hỏng.
 - [ ] Trình duyệt, 375 px và 1440 px: từ quán trống tới đơn đầu tiên với mẫu phở; quán trà sữa thêm mẫu bánh mì và pizza; ba tình trạng xanh, vàng, đỏ đổi khi chọn nhóm; tắt JavaScript rồi làm lại. Tem bánh kem đủ chữ. Không lỗi console.
 - [ ] Tài liệu: cách dùng mẫu, cách thêm một ngành mới (một file, chạy `MenuTemplateContentTest`), quy tắc không ghi đè.
 - [ ] Soát độc lập từng nhánh và toàn bộ trước khi xin gộp.
