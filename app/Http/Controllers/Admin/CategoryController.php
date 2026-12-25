@@ -5,9 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CategoryRequest;
 use App\Models\Category;
+use App\Support\UniqueSlug;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class CategoryController extends Controller
@@ -28,7 +28,7 @@ class CategoryController extends Controller
     {
         $data = $request->validated();
         $data['sort_order'] ??= 0;
-        $data['slug'] = $this->uniqueSlug($data['name']);
+        $data['slug'] = UniqueSlug::for(Category::class, $data['name']);
         $data['is_active'] = $request->boolean('is_active');
 
         Category::create($data);
@@ -46,7 +46,7 @@ class CategoryController extends Controller
         $data = $request->validated();
         $data['sort_order'] ??= 0;
         if ($data['name'] !== $category->name) {
-            $data['slug'] = $this->uniqueSlug($data['name'], $category->id);
+            $data['slug'] = UniqueSlug::for(Category::class, $data['name'], $category->id);
         }
         $data['is_active'] = $request->boolean('is_active');
 
@@ -66,17 +66,5 @@ class CategoryController extends Controller
 
             return redirect()->route('admin.categories.index')->with('success', 'Đã xóa danh mục.');
         });
-    }
-
-    protected function uniqueSlug(string $name, ?int $ignoreId = null): string
-    {
-        $base = Str::slug($name);
-        $slug = $base;
-        $i = 1;
-        while (Category::where('slug', $slug)->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))->exists()) {
-            $slug = $base.'-'.$i++;
-        }
-
-        return $slug;
     }
 }

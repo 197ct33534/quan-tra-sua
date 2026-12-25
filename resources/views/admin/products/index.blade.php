@@ -8,6 +8,7 @@
 @endsection
 
 @section('content')
+@includeWhen($pending, 'admin.menu-templates._created')
 <form action="{{ route('admin.products.index') }}" method="GET" role="search" class="mb-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-[1fr_15rem_11rem_auto]">
     <input type="search" name="q" aria-label="Tìm món" placeholder="Tìm món" value="{{ request('q') }}" class="field">
     <select name="category" class="field" aria-label="Danh mục">

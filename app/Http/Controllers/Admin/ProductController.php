@@ -9,20 +9,21 @@ use App\Models\Category;
 use App\Models\OptionGroup;
 use App\Models\Product;
 use App\Services\OptionGroupWriter;
+use App\Services\PendingProducts;
+use App\Support\UniqueSlug;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Throwable;
 
 class ProductController extends Controller
 {
-    public function __construct(private OptionGroupWriter $writer) {}
+    public function __construct(private OptionGroupWriter $writer, private PendingProducts $pending) {}
 
     public function index(Request $request): View
     {
@@ -37,12 +38,19 @@ class ProductController extends Controller
 
         $categories = Category::orderBy('sort_order')->get(['id', 'name']);
 
-        return view('admin.products.index', compact('products', 'categories'));
+        return view('admin.products.index', compact('products', 'categories') + [
+            'pending' => $request->user()->isAdmin() ? $this->pending->panel() : null,
+        ]);
     }
 
     public function availability(AvailabilityRequest $request, Product $product): JsonResponse
     {
-        $product->update(['is_available' => $request->boolean('available')]);
+        DB::transaction(function () use ($request, $product) {
+            $product->update(['is_available' => $request->boolean('available')]);
+            if ($product->is_available) {
+                $this->pending->forget($product->id);
+            }
+        });
 
         return response()->json(['is_available' => $product->is_available]);
     }
@@ -65,7 +73,7 @@ class ProductController extends Controller
     public function store(ProductRequest $request): RedirectResponse
     {
         $data = $request->validated();
-        $data['slug'] = $this->uniqueSlug($data['name']);
+        $data['slug'] = UniqueSlug::for(Product::class, $data['name']);
         $data['is_available'] = $request->boolean('is_available');
 
         $this->saveProduct(new Product, $data, $request);
@@ -118,7 +126,7 @@ class ProductController extends Controller
     {
         $data = $request->validated();
         if ($data['name'] !== $product->name) {
-            $data['slug'] = $this->uniqueSlug($data['name'], $product->id);
+            $data['slug'] = UniqueSlug::for(Product::class, $data['name'], $product->id);
         }
         $data['is_available'] = $request->boolean('is_available');
 
@@ -162,6 +170,9 @@ class ProductController extends Controller
                 $this->saveGroups($product, $shared, $data['own'] ?? []);
             } catch (UniqueConstraintViolationException) {
                 $request->refuseStale();
+            }
+            if ($id && $product->is_available) {
+                $this->pending->forget($id);
             }
 
             return isset($data['image']) ? $oldImage : null;
@@ -212,17 +223,5 @@ class ProductController extends Controller
         }
         $current->each->delete();
         $product->optionGroups()->sync($attach);
-    }
-
-    protected function uniqueSlug(string $name, ?int $ignoreId = null): string
-    {
-        $base = Str::slug($name);
-        $slug = $base;
-        $i = 1;
-        while (Product::where('slug', $slug)->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))->exists()) {
-            $slug = $base.'-'.$i++;
-        }
-
-        return $slug;
     }
 }
