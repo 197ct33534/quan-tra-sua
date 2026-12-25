@@ -25,10 +25,12 @@ class ConvertOptionsTest extends TestCase
 
     private const OLD_TIME = '2026-11-01 08:00:00';
 
+    private const MARK = 'options_converted_after_order';
+
     protected function setUp(): void
     {
         parent::setUp();
-        Artisan::call('migrate:fresh');
+        $this->emptyShop();
         $this->beforeApplicationDestroyed(fn () => RefreshDatabaseState::$migrated = false);
     }
 
@@ -93,7 +95,7 @@ class ConvertOptionsTest extends TestCase
         $this->assertSame(0, DB::table('option_group_product')->where('option_group_id', DB::table('option_groups')->where('name', 'Topping')->value('id'))->count());
 
         // Quán chưa có topping vẫn có nhóm trống đã gắn sẵn, để thêm topping là bán được ở mọi ly như trước.
-        Artisan::call('migrate:fresh');
+        $this->emptyShop();
         $drink = $this->product('Trà đào', 30000, drink: true);
         $this->convert();
         $this->assertSame(['Size', 'Đường', 'Đá', 'Topping'], array_column($this->menu($drink), 0));
@@ -136,10 +138,7 @@ class ConvertOptionsTest extends TestCase
             ['group_id' => $topping, 'group' => 'Topping', 'multiple' => true, 'id' => $id($topping, 'Trân châu đen'), 'name' => 'Trân châu đen', 'label' => null, 'price' => 5000],
             $line[3],
         );
-        DB::table('order_items')->update(['options' => null]);
-        DB::table('option_group_product')->delete();
-        DB::table('options')->delete();
-        DB::table('option_groups')->delete();
+        $this->down();
         DB::table('toppings')->where('name', 'Trân châu đen')->update(['name' => 'Trân châu hoàng kim']);
         $this->convert();
         $line = $this->lines()['day-du'];
@@ -479,6 +478,61 @@ class ConvertOptionsTest extends TestCase
         $this->assertEquals($before, $this->everything());
     }
 
+    /** @return array<string, array{string}> */
+    public static function orderStatuses(): array
+    {
+        return ['đơn mới' => ['pending'], 'đơn đã hủy' => ['cancelled']];
+    }
+
+    #[DataProvider('orderStatuses')]
+    public function test_rollback_is_refused_after_an_order_without_choices(string $status): void
+    {
+        $shop = $this->beforeUpgrade();
+        $this->artisanOutput('migrate');
+        // Nước đóng chai không có nhóm nào, nên dòng đơn giống hệt một dòng đời đầu đã chuyển.
+        $line = $this->line($shop['tra-sua'], 'Nước suối', ['options_fee' => 0, 'options' => []]);
+        DB::table('orders')->where('id', DB::table('order_items')->where('id', $line)->value('order_id'))->update(['status' => $status]);
+        $before = $this->everything();
+
+        $error = $this->failure(fn () => $this->artisanOutput('migrate:rollback', ['--step' => 2]));
+        $this->assertStringContainsString('1 đơn', (string) $error?->getMessage());
+        $this->assertEquals($before, $this->everything());
+        $this->assertSame('[]', DB::table('order_items')->where('id', $line)->value('options'));
+        $this->assertStringContainsString('Nothing to migrate', $this->artisanOutput('migrate'));
+        $this->assertEquals($before, $this->everything());
+    }
+
+    public function test_first_orders_of_a_new_shop_block_the_rollback_too(): void
+    {
+        Artisan::call('migrate:fresh');
+        $this->line(null, 'Nước suối', ['options_fee' => 0, 'options' => []]);
+
+        $this->assertStringContainsString('1 đơn', (string) $this->failure(fn () => $this->artisanOutput('migrate:rollback', ['--step' => 2]))?->getMessage());
+    }
+
+    public function test_old_orders_without_choices_do_not_block_the_rollback(): void
+    {
+        $this->beforeUpgrade();
+        $this->line(null, 'Bánh tráng đời đầu', ['options_fee' => 0]);
+        $old = $this->oldData();
+        $this->artisanOutput('migrate');
+        $this->assertContains('[]', DB::table('order_items')->pluck('options')->all());
+
+        $this->artisanOutput('migrate:rollback', ['--step' => 2]);
+        $this->assertEquals($old, $this->oldData());
+    }
+
+    public function test_rollback_is_refused_when_the_marker_is_gone(): void
+    {
+        $this->beforeUpgrade();
+        $this->artisanOutput('migrate');
+        DB::table('settings')->where('key', self::MARK)->delete();
+        $before = $this->everything();
+
+        $this->assertStringContainsString('không còn dấu mốc', (string) $this->failure(fn () => $this->artisanOutput('migrate:rollback', ['--step' => 2]))?->getMessage());
+        $this->assertEquals($before, $this->everything());
+    }
+
     public function test_rollback_without_new_orders_can_be_repeated(): void
     {
         $this->beforeUpgrade();
@@ -524,6 +578,10 @@ class ConvertOptionsTest extends TestCase
         $before = $this->everything();
         $this->assertStringContainsString('đã được chuyển', (string) $this->failure(fn () => $this->convert())?->getMessage());
         $this->assertEquals($before, $this->everything());
+
+        // Chỉ còn dấu mốc cũng đủ.
+        DB::table('order_items')->update(['options' => null]);
+        $this->assertStringContainsString('đã được chuyển', (string) $this->failure(fn () => $this->convert())?->getMessage());
     }
 
     public function test_migration_is_marked_for_manual_check(): void
@@ -568,9 +626,17 @@ class ConvertOptionsTest extends TestCase
         return $shop;
     }
 
+    /** Bảng đã đủ nhưng coi như chưa chuyển dữ liệu, để test nạp dữ liệu cũ rồi tự gọi up(). */
+    private function emptyShop(): void
+    {
+        Artisan::call('migrate:fresh');
+        DB::table('settings')->where('key', self::MARK)->delete();
+    }
+
     /** Cơ sở dữ liệu ngay trước nâng cấp: chưa có hai migration của đợt B. */
     private function beforeUpgrade(): array
     {
+        Artisan::call('migrate:fresh');
         Artisan::call('migrate:rollback', ['--step' => 2]);
 
         return $this->oldShop();
@@ -680,6 +746,7 @@ class ConvertOptionsTest extends TestCase
 
     private function assertNothingConverted(): void
     {
+        $this->assertFalse(DB::table('settings')->where('key', self::MARK)->exists());
         foreach (['option_groups', 'options', 'option_group_product'] as $table) {
             $this->assertSame(0, DB::table($table)->count(), $table);
         }
@@ -755,6 +822,7 @@ class ConvertOptionsTest extends TestCase
             'option_group_product' => DB::table('option_group_product')->orderBy('product_id')->orderBy('option_group_id')->get()->map(fn ($row) => (array) $row)->all(),
             'converted' => DB::table('order_items')->orderBy('id')->pluck('options', 'id')->all(),
             'image_style' => DB::table('products')->orderBy('id')->pluck('image_style', 'id')->all(),
+            'settings' => DB::table('settings')->orderBy('key')->pluck('value', 'key')->all(),
             'migrations' => DB::table('migrations')->orderBy('id')->pluck('migration')->all(),
         ];
     }

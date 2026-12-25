@@ -237,7 +237,7 @@ Với đợt B, người triển khai đọc bảng đối chiếu, đặt thử
 
 - **Chưa mở bán lại:** khôi phục file sao lưu và quay về bản code trước. Không mất gì.
 - **Đã mở bán và có đơn mới:** không khôi phục sao lưu, vì sẽ mất các đơn đó. Sửa lỗi trên bản mới; nếu lỗi nặng thì để quán ở chế độ tạm ngưng nhận đơn trong lúc sửa.
-- `down()` của cả hai migration từ chối chạy khi đã có đơn theo cấu trúc mới, và nói rõ lý do. Chuyển dữ liệu lần thứ hai cũng bị từ chối.
+- Migration chuyển dữ liệu ghi id đơn cuối cùng vào bảng `settings`. `down()` từ chối khi có đơn nào sau mốc đó, kể cả đơn đã hủy và đơn chỉ có món không có lựa chọn, và nói rõ lý do. Chuyển dữ liệu lần thứ hai cũng bị từ chối.
 - `DEPLOYMENT.md` ghi cả quy trình triển khai, cách khôi phục và hai trường hợp trên. Phải tập khôi phục một lần trên bản demo trước đợt B.
 
 ## Những chỗ phải sửa theo

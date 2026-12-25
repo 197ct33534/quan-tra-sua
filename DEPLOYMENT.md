@@ -385,31 +385,49 @@ Khôi phục bản sao lưu và quay về bản code trước. Không mất đơ
 
 Giữ site ở chế độ bảo trì, thay `BAN_CU` và `TEP_SAO_LUU` bằng hai giá trị trên. Chạy lần lượt từng khối, khối nào có lỗi thì dừng lại.
 
-**1. Kiểm tra tệp sao lưu còn nguyên.** Không in gì là tốt. Báo lỗi thì dừng ở đây, không chạy các khối sau:
+**1. Nạp thử bản sao lưu vào một cơ sở dữ liệu tạm.** Bước này chưa đụng tới dữ liệu của quán. `mysql` hỏi mật khẩu trong `DB_PASSWORD`:
 
 ```bash
-cd /var/www/quan-tra-sua
-gunzip -t TEP_SAO_LUU
+cd /var/www/quan-tra-sua \
+  && gunzip -c TEP_SAO_LUU | tail -n 1 | grep -- '-- Dump completed' \
+  && sudo mysql -e "DROP DATABASE IF EXISTS tra_sua_khoi_phuc; CREATE DATABASE tra_sua_khoi_phuc CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON tra_sua_khoi_phuc.* TO 'trasua'@'localhost';" \
+  && gunzip -c TEP_SAO_LUU | mysql -u trasua -p tra_sua_khoi_phuc \
+  && sudo mysql -e "SELECT COUNT(*) AS so_don, MAX(created_at) AS don_cuoi FROM tra_sua_khoi_phuc.orders; SELECT COUNT(*) AS so_mon FROM tra_sua_khoi_phuc.products;" \
+  && echo "Nạp thử được" || echo "NẠP THỬ LỖI, dừng lại"
 ```
+
+Phải thấy `Nạp thử được`, số đơn, số món và giờ của đơn cuối đúng với quán. Thấy `NẠP THỬ LỖI` hoặc số liệu lạ thì dừng ở đây, không chạy các khối sau. `gunzip -t` không đủ để kiểm tra: tệp nén nguyên vẹn vẫn có thể chứa dữ liệu trống hoặc thiếu.
 
 **2. Đưa code về bản cũ:**
 
 ```bash
-git reset --hard BAN_CU
-composer install --no-dev --optimize-autoloader --no-interaction
-npm ci
-npm run build
-php artisan config:clear
+cd /var/www/quan-tra-sua \
+  && git reset --hard BAN_CU \
+  && composer install --no-dev --optimize-autoloader --no-interaction \
+  && npm ci && npm run build \
+  && php artisan config:clear
 ```
 
-**3. Xóa dữ liệu hiện tại và nạp bản sao lưu.** Lệnh đầu xóa mọi bảng, kể cả bảng do bản mới tạo thêm, và không hoàn tác được. Chỉ chạy khi khối 1 không báo lỗi. `mysql` hỏi mật khẩu trong `DB_PASSWORD`:
+**3. Xóa dữ liệu hiện tại và nạp bản sao lưu.** Khối này xóa mọi bảng, kể cả bảng do bản mới tạo thêm, và không hoàn tác được. Nó tự dừng trước khi xóa nếu site chưa bảo trì, bản sao lưu không trọn vẹn, hoặc Laravel đang nối tới một cơ sở dữ liệu khác với `DICH`. Sửa `DICH` thành `DB_DATABASE@DB_HOST` trong `.env` của quán:
 
 ```bash
-cd /var/www/quan-tra-sua \
-  && gunzip -t TEP_SAO_LUU \
-  && php artisan db:wipe --force \
-  && gunzip -c TEP_SAO_LUU | mysql -u trasua -p tra_sua_shop
+(
+  set -euo pipefail
+  TEP=TEP_SAO_LUU
+  DICH=tra_sua_shop@127.0.0.1
+  cd /var/www/quan-tra-sua
+  dung() { echo "DỪNG, chưa xóa gì: $1"; exit 1; }
+  [ -e storage/framework/down ] || dung "site chưa ở chế độ bảo trì"
+  gunzip -c "$TEP" | tail -n 1 | grep -q -- '-- Dump completed' || dung "bản sao lưu không trọn vẹn"
+  DANG_NOI=$(php artisan tinker --execute='echo DB::connection()->getDatabaseName()."@".DB::connection()->getConfig("host");') || dung "không đọc được cấu hình"
+  [ "$DANG_NOI" = "$DICH" ] || dung "Laravel đang nối tới $DANG_NOI, không phải $DICH"
+  php artisan db:wipe --force
+  gunzip -c "$TEP" | mysql -h "${DICH#*@}" -u trasua -p "${DICH%@*}" || { echo "CHƯA NẠP XONG, cơ sở dữ liệu đang trống. Chạy lại đúng khối này."; exit 1; }
+  echo "Đã khôi phục $DICH"
+)
 ```
+
+Phải thấy `Đã khôi phục`. Thấy `DỪNG` thì dữ liệu còn nguyên, sửa đúng điều được nêu rồi chạy lại.
 
 **4. Nạp lại cache và quyền thư mục:**
 
@@ -421,7 +439,11 @@ sudo chown -R www-data:www-data storage bootstrap/cache
 sudo chmod -R ug+rwx storage bootstrap/cache
 ```
 
-Vào site bằng link bí mật, xem thực đơn và vài đơn gần nhất. Đúng rồi thì `php artisan up`.
+Vào site bằng link bí mật, xem thực đơn và vài đơn gần nhất. Đúng rồi thì `php artisan up`, rồi xóa cơ sở dữ liệu tạm vì nó có thông tin khách:
+
+```bash
+sudo mysql -e "DROP DATABASE IF EXISTS tra_sua_khoi_phuc;"
+```
 
 Chưa chạy lại `./deploy.sh` cho tới khi có bản sửa lỗi trên repo, vì script sẽ kéo đúng bản vừa bỏ về.
 
@@ -431,7 +453,7 @@ Chưa chạy lại `./deploy.sh` cho tới khi có bản sửa lỗi trên repo,
 
 Lỗi nặng thì vào **Cài đặt quán → Trạng thái**, chọn **Tạm ngưng** để không nhận đơn trong lúc sửa. Bàn đơn vẫn dùng được cho các đơn đã đặt.
 
-Không dùng `php artisan migrate:rollback`. Với bản có nhóm lựa chọn, lệnh này từ chối khi đã có đơn đặt sau nâng cấp, kể cả đơn thử đã hủy, vì quay lui sẽ mất chi tiết món khách chọn. Bị từ chối thì chưa có gì thay đổi, quán vẫn bán tiếp được.
+Không dùng `php artisan migrate:rollback`. Với bản có nhóm lựa chọn, lệnh này từ chối khi đã có đơn đặt sau nâng cấp, kể cả đơn đã hủy và đơn chỉ có món không có lựa chọn như nước đóng chai, vì quay lui sẽ mất chi tiết món khách chọn. Bị từ chối thì chưa có gì thay đổi, quán vẫn bán tiếp được.
 
 ### Tập trước
 

@@ -12,6 +12,8 @@ class ProductRequest extends FormRequest
 {
     use ChecksOptionGroups;
 
+    public const GROUP_GONE = 'Có nhóm lựa chọn vừa bị xóa. Bạn xem lại các nhóm đang chọn nhé.';
+
     private function product(): ?Product
     {
         return $this->route('product');
@@ -66,7 +68,7 @@ class ProductRequest extends FormRequest
                 $validator->errors()->add('groups', 'Mỗi món có tối đa '.OptionGroup::MAX_PER_PRODUCT.' nhóm lựa chọn.');
             }
             if (OptionGroup::shared()->whereKey(array_keys($groups))->count() !== count($groups)) {
-                $validator->errors()->add('groups', 'Có nhóm lựa chọn vừa bị xóa. Bạn xem lại các nhóm đang chọn nhé.');
+                $validator->errors()->add('groups', self::GROUP_GONE);
             }
 
             $current = $this->product()?->ownGroups()->keyBy('id') ?? collect();

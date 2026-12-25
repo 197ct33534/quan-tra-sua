@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\DB;
  */
 return new class extends Migration
 {
+    /** Dòng trong bảng settings ghi id đơn cuối cùng trước khi chuyển. */
+    private const MARK = 'options_converted_after_order';
+
     private const LEVELS = ['Đường' => [100, 70, 50, 30, 0], 'Đá' => [100, 70, 50, 0]];
 
     private const SPICES = ['none' => 'Không cay', 'mild' => 'Cay ít', 'medium' => 'Cay vừa', 'hot' => 'Cay nhiều'];
@@ -58,13 +61,16 @@ return new class extends Migration
 
     public function up(): void
     {
-        if (DB::table('option_groups')->exists() || DB::table('order_items')->whereNotNull('options')->exists()) {
+        if ($this->lastOldOrder() !== null || DB::table('option_groups')->exists() || DB::table('order_items')->whereNotNull('options')->exists()) {
             throw new RuntimeException('Dữ liệu cũ đã được chuyển sang nhóm lựa chọn rồi. Chuyển lần nữa sẽ trùng nhóm và ghi đè đơn mới, nên không làm gì.');
         }
 
         // MySQL không bọc migration trong transaction, nên tự mở.
         $summary = DB::transaction(function () {
             $before = $this->totals();
+            // Mốc phân biệt đơn cũ với đơn đặt sau nâng cấp. Không nhìn nội dung đơn được: nước đóng chai bán sau
+            // nâng cấp và đơn đời đầu không ghi size đều có `options` là `[]`.
+            DB::table('settings')->insert(['key' => self::MARK, 'value' => (string) (int) DB::table('orders')->max('id')]);
             $this->convertOrders($this->convertMenu());
 
             foreach ($this->totals() as $name => $total) {
@@ -92,13 +98,13 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Cùng điều kiện với migration 000001. Phải tự từ chối ở đây: `down()` chạy xong là Laravel xóa migration này
-        // khỏi lịch sử, dù 000001 từ chối ngay sau đó, và lần migrate sau sẽ chuyển dữ liệu lần nữa.
-        $newOrders = DB::table('order_items')
-            ->whereJsonLength('options', '>', 0)
-            ->whereNull(['size', 'sugar', 'ice', 'spice'])
-            ->where(fn ($query) => $query->whereNull('toppings')->orWhereJsonLength('toppings', 0))
-            ->distinct()->count('order_id');
+        // Phải tự từ chối ở đây chứ không để 000001: `down()` chạy xong là Laravel xóa migration này khỏi lịch sử,
+        // dù 000001 từ chối ngay sau đó, và lần migrate sau sẽ chuyển dữ liệu lần nữa.
+        $lastOldOrder = $this->lastOldOrder();
+        if ($lastOldOrder === null) {
+            throw new RuntimeException('Không quay lui được: không còn dấu mốc '.self::MARK.' trong bảng settings nên không biết đơn nào đặt sau khi nâng cấp. Xem mục Quay lui trong DEPLOYMENT.md.');
+        }
+        $newOrders = DB::table('orders')->where('id', '>', $lastOldOrder)->count();
 
         if ($newOrders > 0) {
             throw new RuntimeException("Không quay lui được: đã có {$newOrders} đơn đặt sau khi nâng cấp, quay lui thì các đơn đó sẽ mất chi tiết món khách chọn. Xem mục Quay lui trong DEPLOYMENT.md.");
@@ -110,7 +116,16 @@ return new class extends Migration
             }
             DB::table('order_items')->whereNotNull('options')->update(['options' => null]);
             DB::table('products')->update(['image_style' => 'default']);
+            DB::table('settings')->where('key', self::MARK)->delete();
         });
+    }
+
+    /** Id đơn cuối cùng trước khi chuyển, 0 khi chưa có đơn nào. Null khi chưa chuyển. */
+    private function lastOldOrder(): ?int
+    {
+        $value = DB::table('settings')->where('key', self::MARK)->value('value');
+
+        return $value === null ? null : (int) $value;
     }
 
     /** @return array<string, int|string> */

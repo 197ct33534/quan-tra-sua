@@ -71,7 +71,8 @@ class DemoSeederTest extends TestCase
             $subtotal = 0;
             foreach ($order->items as $item) {
                 $p = $products[$item->product_id];
-                $this->assertSame(app(OptionSelection::class)->resolve($p, array_column($item->options, 'id')), $item->options);
+                // MySQL tự xếp lại khóa của JSON nên không so thứ tự khóa.
+                $this->assertEquals(app(OptionSelection::class)->resolve($p, array_column($item->options, 'id')), $item->options);
                 $fee = array_sum(array_column($item->options, 'price'));
                 $this->assertSame($fee, $item->options_fee);
                 $this->assertSame($p->price + $fee, $item->unit_price);

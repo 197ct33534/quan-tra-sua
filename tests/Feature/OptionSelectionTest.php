@@ -15,6 +15,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\AssertionFailedError;
 use RuntimeException;
 use Tests\Concerns\BuildsOptions;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class OptionSelectionTest extends TestCase
@@ -383,10 +384,12 @@ class OptionSelectionTest extends TestCase
         $this->assertSame('cup', $product->fresh()->image_style);
     }
 
-    public function test_rollback_is_refused_once_new_orders_exist(): void
+    #[TestWith(['[{"name":"Vừa (M)"}]'], 'có lựa chọn')]
+    #[TestWith(['[]'], 'nước đóng chai')]
+    public function test_rollback_is_refused_once_new_orders_exist(string $options): void
     {
         $this->asDrink($this->product());
-        $this->orderItem(['options' => json_encode([['name' => 'Vừa (M)']]), 'toppings' => '[]']);
+        $this->orderItem(['options' => $options, 'toppings' => '[]']);
 
         try {
             $this->migration()->down();
@@ -405,11 +408,10 @@ class OptionSelectionTest extends TestCase
     public function test_rollback_works_while_only_old_orders_exist(): void
     {
         $this->asDrink($this->product());
-        $options = json_encode([['name' => 'Vừa (M)']]);
+        // Migration chuyển dữ liệu quay lui trước và đã trả `options` về null.
         $this->orderItem([]);
-        $this->orderItem(['options' => '[]']);
         foreach ([['size' => 'M'], ['sugar' => 0], ['ice' => 0], ['spice' => 'none'], ['toppings' => json_encode([['id' => 1, 'name' => 'Kem', 'price' => 5000]])]] as $old) {
-            $this->orderItem($old + ['options' => $options]);
+            $this->orderItem($old);
         }
 
         $this->migration()->down();
@@ -419,7 +421,7 @@ class OptionSelectionTest extends TestCase
         }
         $this->assertFalse(Schema::hasColumn('order_items', 'options'));
         $this->assertFalse(Schema::hasColumn('products', 'image_style'));
-        $this->assertSame(7, DB::table('order_items')->count());
+        $this->assertSame(6, DB::table('order_items')->count());
 
         $this->migration()->up();
         $this->assertSame(0, OptionGroup::count());

@@ -8,7 +8,9 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\OptionGroupWriter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\PostsCartForms;
 use Tests\TestCase;
 
@@ -74,6 +76,43 @@ class OpenPageAcrossChangesTest extends TestCase
             'products' => [$keep->id, $gone->id], 'form_end' => 1,
         ])->assertRedirect()->assertSessionHasErrors(['products' => 'Có món vừa bị xóa. Bạn xem lại danh sách món nhé.']);
         $this->assertSame([$keep->id], $group->products()->pluck('products.id')->all());
+    }
+
+    public function test_product_is_not_saved_without_a_group_deleted_meanwhile(): void
+    {
+        Storage::fake('public');
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $category = Category::create(['name' => 'Bánh', 'slug' => 'banh']);
+        $group = OptionGroup::create(['name' => 'Cốt bánh', 'is_required' => true, 'sort_order' => 10]);
+        $group->options()->create(['name' => 'Vani', 'price' => 0]);
+        $form = ['name' => 'Bánh kem', 'category_id' => $category->id, 'price' => 200000, 'image_style' => 'plate', 'is_available' => 1,
+            'groups' => [$group->id => ['on' => 1, 'sort_order' => 10]], 'form_end' => 1];
+        $message = 'Có nhóm lựa chọn vừa bị xóa. Bạn xem lại các nhóm đang chọn nhé.';
+        // Nhóm bị xóa sau khi form đã qua kiểm tra, trước khi khóa.
+        $delete = true;
+        DB::connection()->beforeStartingTransaction(function () use ($group, &$delete) {
+            if ($delete) {
+                DB::table('option_groups')->where('id', $group->id)->delete();
+            }
+        });
+
+        $this->from('/admin/products/create')->post('/admin/products', $form + ['image' => UploadedFile::fake()->image('banh.jpg')])
+            ->assertRedirect('/admin/products/create')->assertSessionHasErrors(['groups' => $message])->assertSessionHasInput('name', 'Bánh kem');
+        $this->assertSame(0, Product::count());
+        $this->assertSame([], Storage::disk('public')->allFiles());
+        $this->get('/admin/products/create')->assertOk()->assertSee($message)->assertSee('Bánh kem')->assertDontSee('Cốt bánh');
+
+        // Sửa món có sẵn cũng vậy: không gắn được nhóm thì không lưu phần nào.
+        $delete = false;
+        $product = $category->products()->create(['name' => 'Bánh su', 'slug' => 'banh-su', 'price' => 10000]);
+        $group = OptionGroup::create(['name' => 'Nhân', 'is_required' => true, 'sort_order' => 10]);
+        $group->options()->create(['name' => 'Kem', 'price' => 0]);
+        $version = $product->fresh()->formVersion();
+        DB::connection()->beforeStartingTransaction(fn () => DB::table('option_groups')->where('id', $group->id)->delete());
+
+        $this->from("/admin/products/$product->id/edit")->put("/admin/products/$product->id", ['version' => $version, 'price' => 99000, 'groups' => [$group->id => ['on' => 1]]] + $form)
+            ->assertRedirect("/admin/products/$product->id/edit")->assertSessionHasErrors(['groups' => $message]);
+        $this->assertSame(['Bánh su', 10000], [$product->fresh()->name, $product->fresh()->price]);
     }
 
     public function test_old_topping_form_is_not_swallowed_by_the_redirect(): void

@@ -131,7 +131,7 @@ class DemoOrdersCommandTest extends TestCase
         foreach (OrderItem::all() as $item) {
             $product = $products[$item->product_id];
             $ids = array_column($item->options, 'id');
-            $this->assertSame(app(OptionSelection::class)->resolve($product, $ids), $item->options);
+            $this->assertEquals(app(OptionSelection::class)->resolve($product, $ids), $item->options); // MySQL tự xếp lại khóa của JSON
             $fee = array_sum(array_column($item->options, 'price'));
             $this->assertSame([$fee, $product->price + $fee, ($product->price + $fee) * $item->quantity], [$item->options_fee, $item->unit_price, $item->line_total]);
             $chosen[$item->product_name][] = OrderItem::variantLine($item);

@@ -534,6 +534,6 @@ class CartOptionsTest extends TestCase
         $form = $this->itemForm($this->tea, ['Size M', 'Kem']);
         DB::enableQueryLog();
         $this->postJson('/gio-hang/them', $form)->assertOk();
-        $this->assertCount(1, array_filter(DB::getQueryLog(), fn ($query) => str_contains($query['query'], 'from "options"')));
+        $this->assertCount(1, array_filter(DB::getQueryLog(), fn ($query) => preg_match('/from ["`]options["`]/', $query['query'])));
     }
 }

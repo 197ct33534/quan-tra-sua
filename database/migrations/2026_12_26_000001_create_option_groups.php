@@ -52,12 +52,9 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Đơn cũ được chuyển sang vẫn còn các cột cũ. Đơn đặt sau nâng cấp chỉ có `options`.
-        $newOrders = DB::table('order_items')
-            ->whereJsonLength('options', '>', 0)
-            ->whereNull(['size', 'sugar', 'ice', 'spice'])
-            ->where(fn ($query) => $query->whereNull('toppings')->orWhereJsonLength('toppings', 0))
-            ->distinct()->count('order_id');
+        // Migration 000002 quay lui trước và trả `options` về null. Còn dòng nào khác null, kể cả `[]` của món
+        // không có nhóm, thì đó là đơn đặt theo cấu trúc mới.
+        $newOrders = DB::table('order_items')->whereNotNull('options')->distinct()->count('order_id');
 
         if ($newOrders > 0) {
             throw new RuntimeException("Không quay lui được: đã có {$newOrders} đơn đặt sau khi nâng cấp, quay lui thì các đơn đó sẽ mất chi tiết món khách chọn. Xem mục Quay lui trong DEPLOYMENT.md.");

@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ProductController extends Controller
@@ -132,6 +133,8 @@ class ProductController extends Controller
                 OptionGroup::where('product_id', $product->id)->lockForUpdate()->pluck('id');
                 $request->assertFresh($product->formVersion());
             }
+            // Trước khi lưu ảnh và món: thiếu nhóm thì dừng mà không để lại gì.
+            $shared = $this->lockSharedGroups($data['groups'] ?? []);
             $oldImage = $product->image;
             unset($data['image']);
             if ($request->hasFile('image')) {
@@ -139,7 +142,7 @@ class ProductController extends Controller
             }
             $product->fill($data)->saveQuietly();
             try {
-                $this->saveGroups($product, $data['groups'] ?? [], $data['own'] ?? []);
+                $this->saveGroups($product, $shared, $data['own'] ?? []);
             } catch (UniqueConstraintViolationException) {
                 $request->refuseStale();
             }
@@ -151,13 +154,30 @@ class ProductController extends Controller
         }
     }
 
-    /** Nhóm dùng chung chỉ được gắn hoặc gỡ; nhóm riêng được lưu cả nội dung, nhóm riêng không gửi lên thì xóa. */
-    private function saveGroups(Product $product, array $shared, array $own): void
+    /**
+     * Khóa các nhóm dùng chung đang chọn để không ai xóa giữa lúc gắn. Nhóm vừa bị xóa thì từ chối cả lần lưu:
+     * bỏ qua nó thì món bán mà không hỏi khách, dù chủ quán đã chọn hỏi.
+     *
+     * @return array<int, array{sort_order: int}>
+     */
+    private function lockSharedGroups(array $rows): array
     {
-        $shared = array_filter($shared, fn ($row) => $row['on'] ?? false);
-        // Khóa chia sẻ để nhóm không bị xóa giữa lúc gắn.
-        $attach = OptionGroup::shared()->sharedLock()->findMany(array_keys($shared))->keyBy('id')
-            ->map(fn (OptionGroup $group) => ['sort_order' => $shared[$group->id]['sort_order'] ?? $group->sort_order])->all();
+        $rows = array_filter($rows, fn ($row) => $row['on'] ?? false);
+        $groups = OptionGroup::shared()->sharedLock()->findMany(array_keys($rows))->keyBy('id');
+        if (array_diff_key($rows, $groups->all())) {
+            throw ValidationException::withMessages(['groups' => ProductRequest::GROUP_GONE]);
+        }
+
+        return $groups->map(fn (OptionGroup $group) => ['sort_order' => $rows[$group->id]['sort_order'] ?? $group->sort_order])->all();
+    }
+
+    /**
+     * Nhóm dùng chung chỉ được gắn hoặc gỡ; nhóm riêng được lưu cả nội dung, nhóm riêng không gửi lên thì xóa.
+     *
+     * @param  array<int, array{sort_order: int}>  $attach  Từ lockSharedGroups().
+     */
+    private function saveGroups(Product $product, array $attach, array $own): void
+    {
         $current = $product->ownGroups()->keyBy('id');
         foreach ($own as $row) {
             $group = empty($row['id']) ? new OptionGroup(['product_id' => $product->id]) : $current->pull($row['id']);

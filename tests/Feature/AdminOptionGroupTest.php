@@ -550,12 +550,18 @@ class AdminOptionGroupTest extends TestCase
         $attach = fn () => DB::table('option_group_product')->insert(['product_id' => $product->id, 'option_group_id' => $group->id]);
 
         $form = ['products' => [$product->id]] + $this->openGroup($group);
-        $this->interruptAt(QueryExecuted::class, $attach, fn ($query) => str_starts_with($query->sql, 'select "products"."id"') && ! str_contains($query->sql, 'order by'));
+        $this->interruptAt(QueryExecuted::class, $attach, fn ($query) => str_starts_with($this->plain($query->sql), 'select products.id') && ! str_contains($query->sql, 'order by'));
         $this->saveGroup($group, $form)->assertRedirect(route('admin.option-groups.edit', $group))->assertSessionHas('error', 'Nhóm này '.self::STALE);
 
         $form = ['groups' => [$group->id => ['on' => '1', 'sort_order' => '5']]] + $this->openProduct($product);
-        $this->interruptAt(QueryExecuted::class, $attach, fn ($query) => str_starts_with($query->sql, 'select * from "option_group_product"'));
+        $this->interruptAt(QueryExecuted::class, $attach, fn ($query) => str_starts_with($this->plain($query->sql), 'select * from option_group_product'));
         $this->saveProduct($product, $form)->assertRedirect(route('admin.products.edit', $product))->assertSessionHas('error', 'Món này '.self::STALE);
+    }
+
+    /** Câu SQL bỏ dấu bao tên cột, vì SQLite dùng " còn MySQL dùng `. */
+    private function plain(string $sql): string
+    {
+        return str_replace(['"', '`'], '', $sql);
     }
 
     /** Chạy một lần khi sự kiện xảy ra, để giả lập người khác chen vào đúng lúc đó. */
