@@ -60,14 +60,14 @@ Dùng mẫu có sẵn: [Size] [Đường] [Đá] [Độ cay]
 
 - Nhân viên bật tắt Còn / Hết từng lựa chọn, như topping hiện nay. Chỉ chủ quán thêm, sửa, xóa.
 - Nhóm dùng chung có nút "Nhân bản": mở form nhóm mới đã điền sẵn, chưa gắn vào món nào.
-- Phần dưới của trang là "Lựa chọn riêng của món", gộp theo tên nhóm và tên lựa chọn. Hết ly L thì nhân viên bấm một lần cho mọi món, hoặc mở ra tắt từng món:
+- Phần dưới của trang là "Lựa chọn riêng của món", gộp theo tên nhóm và tên lựa chọn. Hết ly L thì nhân viên mở danh sách món có lựa chọn đó rồi tắt một lượt:
 
 ```
 Lựa chọn riêng của món
-  Size · Lớn (L)     còn ở 38/40 món    [Tắt nhiều món]   Xem từng món
+  Size · Lớn (L)     còn ở 38/40 món    Bật, tắt
 ```
 
-  Cùng tên chưa chắc cùng nguyên liệu: hết ly L không có nghĩa là hết pizza L. Vì vậy "Tắt nhiều món" (và "Bật nhiều món") mở danh sách món bị ảnh hưởng, lọc được theo danh mục, bỏ chọn được từng món, và nút xác nhận ghi rõ số món: "Tắt Lớn (L) ở 32 món". Không có nút tắt tất cả mà không qua danh sách này.
+  Cùng tên chưa chắc cùng nguyên liệu: hết ly L không có nghĩa là hết pizza L. Vì vậy "Bật, tắt" mở danh sách món bị ảnh hưởng, lọc được theo danh mục, bỏ chọn được từng món, và nút ghi rõ số món: "Tắt ở 32 món". Không có nút tắt tất cả mà không qua danh sách này.
 
 - Địa chỉ cũ `/admin/toppings` chuyển hướng sang trang mới.
 
@@ -134,8 +134,7 @@ Quy tắc của chữ in, dùng cho tem ly, bàn đơn, danh sách đơn, Telegr
 - Nhóm "Chọn nhiều": in tên nhóm rồi chữ in của các lựa chọn (để trống thì in tên), cách nhau bằng dấu phẩy.
 - Các nhóm nối bằng ` | `. Ví dụ, đúng như hiện nay: `Size M | 50% Đường | Không đá | Topping Trân châu đen, Pudding`.
 
-Bill K80 dùng cùng chữ đó: một dòng cho các nhóm chọn một, sau đó mỗi lựa chọn của nhóm chọn nhiều một dòng `+ tên`.
-Thay đổi nhỏ so với hiện nay: "100% đường (chuẩn)" trên bill thành "100% Đường".
+Bill K80 in chữ cho khách, xem mục "Đợt C".
 
 **Tem không được mất chữ.** Tem hiện tự thu chữ tới 4pt rồi ẩn phần thừa. Cách mới:
 
@@ -296,7 +295,7 @@ Với đợt B, người triển khai đọc bảng đối chiếu, đặt thử
 
 - Mẫu nhóm có sẵn (Size, Đường, Đá, Độ cay) nằm trong một file config, để bước "bộ mẫu theo ngành" dùng lại. Bấm mẫu sẽ mở form nhóm đã điền sẵn, chủ quán xem rồi mới lưu.
 - `DemoSeeder` và lệnh `demo:orders` tạo dữ liệu theo cấu trúc mới, cả trên bản demo đang chạy có thực đơn riêng.
-- Giao diện Hồng Trà, Kem Tuyết và Nắng Phố (cả thẻ món) đang dùng `has_options` để biết món nào là ly; đổi sang `image_style = cup`, hình ảnh giữ nguyên. Riêng thẻ món Nắng Phố: `plate` dùng cảnh bàn nhìn từ trên như hiện nay, `default` để ảnh phủ kín khung, không có cảnh bàn. Dòng "Size S" dưới giá ở thẻ Nắng Phố hiện chữ in của lựa chọn mặc định trong nhóm "chọn một, bắt buộc" đầu tiên có phụ thu; không có thì ẩn. Link "Tùy chọn" hiện khi món có ít nhất một nhóm có phụ thu và thẻ không có nút "Chọn", vì hai nút cùng mở trang món và đứng cạnh nhau thì tràn khỏi thẻ trên điện thoại. Giao diện Tem và phần giới thiệu của Trân Châu Nổ đọc lựa chọn thật của món, không nhắc size, đường, đá khi món không có.
+- Giao diện Hồng Trà, Kem Tuyết và Nắng Phố (cả thẻ món) đang dùng `has_options` để biết món nào là ly; đổi sang `image_style = cup`, hình ảnh giữ nguyên. Riêng thẻ món Nắng Phố: `plate` dùng cảnh bàn nhìn từ trên như hiện nay, `default` để ảnh phủ kín khung, không có cảnh bàn. Dòng "Size: Nhỏ (S)" dưới giá ở thẻ Nắng Phố hiện chữ cho khách của lựa chọn mặc định trong nhóm "chọn một, bắt buộc" đầu tiên có phụ thu; không có thì ẩn. Link "Tùy chọn" hiện khi món có ít nhất một nhóm có phụ thu và thẻ không có nút "Chọn", vì hai nút cùng mở trang món và đứng cạnh nhau thì tràn khỏi thẻ trên điện thoại. Giao diện Tem và phần giới thiệu của Trân Châu Nổ đọc lựa chọn thật của món, không nhắc size, đường, đá khi món không có.
 - `.cursor/rules/cart-pricing.mdc`, `.cursor/rules/project-core.mdc`, `.github/copilot-instructions.md`, `README.md`: cập nhật quy tắc.
 - Bỏ hẳn: việc tự tạo size S/M/L khi lưu món, các hằng số mức đường, đá, cay, trang và route topping cũ (trừ chuyển hướng).
 
