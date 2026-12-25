@@ -38,11 +38,6 @@
     $progress = $freeShip ? 100 : intdiv($subtotal * 100, $shop['free_shipping_from']);
     $total = $subtotal - $discount;
     $open = $settings->isOpen();
-    $worth = fn ($coupon) => match (true) {
-        $coupon->type === 'percent' => $coupon->value.'%',
-        $coupon->value % 1000 === 0 => number_format(intdiv($coupon->value, 1000), 0, ',', '.').'K',
-        default => number_format($coupon->value, 0, ',', '.').'đ',
-    };
 @endphp
 <div class="mx-auto max-w-7xl px-4 pb-8 pt-6 lg:px-8 lg:pb-12 lg:pt-8" data-cart>
     <h1 class="text-3xl sm:text-4xl lg:text-5xl">Giỏ hàng <span class="cart-count">{{ $cartCount }} phần</span></h1>
@@ -162,7 +157,7 @@
                             @foreach($batch as $coupon)
                                 @php($short = $coupon->min_order_value - $subtotal)
                                 <li @class(['cart-coupon', 'is-off' => $short > 0])>
-                                    <span class="cart-coupon-worth"><small>Giảm</small>{{ $worth($coupon) }}</span>
+                                    <span class="cart-coupon-worth"><small>Giảm</small>{{ $coupon->amountShort() }}</span>
                                     <div class="cart-coupon-text">
                                         <p class="font-bold">{{ $coupon->code }}</p>
                                         @if($coupon->description)<p class="line-clamp-2">{{ $coupon->description }}</p>@endif
