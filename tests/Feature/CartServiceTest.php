@@ -3,15 +3,18 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\Option;
+use App\Models\OrderItem;
 use App\Models\Product;
-use App\Models\Topping;
 use App\Services\CartService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use InvalidArgumentException;
+use Tests\Concerns\PostsCartForms;
 use Tests\TestCase;
 
 class CartServiceTest extends TestCase
 {
-    use RefreshDatabase;
+    use PostsCartForms, RefreshDatabase;
 
     protected CartService $cart;
 
@@ -30,7 +33,6 @@ class CartServiceTest extends TestCase
             'name' => 'Trà sữa truyền thống',
             'slug' => 'sp-' . uniqid(),
             'price' => 25000,
-            'has_options' => false,
             'is_available' => true,
         ], $attrs));
     }
@@ -39,7 +41,7 @@ class CartServiceTest extends TestCase
     {
         $product = $this->product();
         foreach ([1, 2] as $quantity) {
-            $this->postJson(route('cart.add'), ['product_id' => $product->id, 'quantity' => 1])
+            $this->postJson(route('cart.add'), $this->quickForm($product))
                 ->assertOk()->assertJson(['count' => $quantity, 'subtotal' => $quantity * 25000]);
         }
         $this->get(route('menu'))->assertOk()->assertSee('data-subtotal', false)->assertSee('50.000đ');
@@ -68,47 +70,52 @@ class CartServiceTest extends TestCase
 
     public function test_phi_size_M_va_L(): void
     {
-        $product = $this->product(['price' => 25000, 'has_options' => true]);
+        $product = $this->asDrink($this->product(['price' => 25000]));
 
-        $this->cart->add($product, 1, 'M');
+        $this->cart->add($product, 1, $this->pick($product, ['Size M']));
         $this->assertSame(30000, $this->cart->subtotal()); // 25000 + 5000
 
         $this->cart->clear();
-        $this->cart->add($product, 1, 'L');
+        $this->cart->add($product, 1, $this->pick($product, ['Size L']));
         $this->assertSame(35000, $this->cart->subtotal()); // 25000 + 10000
     }
 
-    public function test_size_bi_bo_qua_khi_san_pham_khong_co_tuy_chon(): void
+    public function test_size_cua_mon_khac_bi_tu_choi(): void
     {
-        $product = $this->product(['price' => 25000, 'has_options' => false]);
+        $tea = $this->asDrink($this->product(['price' => 25000]));
+        $product = $this->product(['price' => 25000]);
 
-        $this->cart->add($product, 1, 'L'); // size L nhưng SP không có option
+        try {
+            $this->cart->add($product, 1, $this->pick($tea, ['Size L'])); // size L nhưng SP không có option
+            $this->fail('Phải từ chối lựa chọn không thuộc món.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame("Lựa chọn của món $product->name vừa thay đổi. Bạn chọn lại giúp quán nhé.", $e->getMessage());
+        }
+        $this->cart->add($product, 1);
 
         $items = array_values($this->cart->items());
-        $this->assertNull($items[0]['size']);
+        $this->assertSame([], $items[0]['options']);
         $this->assertSame(25000, $items[0]['unit_price']); // không cộng phí size
     }
 
     public function test_them_topping_cong_dung_gia(): void
     {
-        $product = $this->product(['price' => 25000, 'has_options' => true]);
-        $t1 = Topping::create(['name' => 'Trân châu', 'price' => 5000, 'is_active' => true]);
-        $t2 = Topping::create(['name' => 'Pudding', 'price' => 7000, 'is_active' => true]);
+        $product = $this->asDrink($this->product(['price' => 25000]), ['Trân châu' => 5000, 'Pudding' => 7000]);
 
-        $this->cart->add($product, 1, 'M', [$t1->id, $t2->id]);
+        $this->cart->add($product, 1, $this->pick($product, ['Size M', 'Trân châu', 'Pudding']));
 
         // 25000 + size M 5000 + topping 5000 + 7000 = 42000
         $this->assertSame(42000, $this->cart->subtotal());
         $items = array_values($this->cart->items());
-        $this->assertCount(2, $items[0]['toppings']);
+        $this->assertCount(2, array_filter($items[0]['options'], fn ($option) => $option['group'] === 'Topping'));
     }
 
     public function test_them_cung_san_pham_size_topping_thi_gop_so_luong(): void
     {
-        $product = $this->product(['price' => 25000, 'has_options' => true]);
+        $product = $this->asDrink($this->product(['price' => 25000]));
 
-        $this->cart->add($product, 1, 'M');
-        $this->cart->add($product, 2, 'M');
+        $this->cart->add($product, 1, $this->pick($product, ['Size M']));
+        $this->cart->add($product, 2, $this->pick($product, ['Size M']));
 
         $this->assertCount(1, $this->cart->items());
         $this->assertSame(3, $this->cart->count());
@@ -116,50 +123,44 @@ class CartServiceTest extends TestCase
 
     public function test_khac_size_thi_tach_dong(): void
     {
-        $product = $this->product(['price' => 25000, 'has_options' => true]);
+        $product = $this->asDrink($this->product(['price' => 25000]));
 
-        $this->cart->add($product, 1, 'M');
-        $this->cart->add($product, 1, 'L');
+        $this->cart->add($product, 1, $this->pick($product, ['Size M']));
+        $this->cart->add($product, 1, $this->pick($product, ['Size L']));
 
         $this->assertCount(2, $this->cart->items());
     }
 
     public function test_phi_size_lay_tu_database(): void
     {
-        $product = $this->product(['price' => 25000, 'has_options' => true]);
-        $product->sizes()->where('code', 'M')->update(['price' => 8000]);
+        $product = $this->asDrink($this->product(['price' => 25000]));
+        Option::where('label', 'Size M')->update(['price' => 8000]);
 
-        $this->cart->add($product, 1, 'M');
+        $this->cart->add($product, 1, $this->pick($product, ['Size M']));
 
         $this->assertSame(33000, $this->cart->subtotal());
     }
 
     public function test_khac_duong_hoac_da_thi_tach_dong(): void
     {
-        $product = $this->product(['price' => 25000, 'has_options' => true]);
+        $product = $this->asDrink($this->product(['price' => 25000]));
 
-        $this->cart->add($product, 1, 'L', [], ['sugar' => 100, 'ice' => 100]);
-        $this->cart->add($product, 1, 'L', [], ['sugar' => 30, 'ice' => 0]);
+        $this->cart->add($product, 1, $this->pick($product, ['Size L', '100% Đường', '100% Đá']));
+        $this->cart->add($product, 1, $this->pick($product, ['Size L', '30% Đường', 'Không đá']));
 
-        $items = array_values($this->cart->items());
-        $this->assertCount(2, $items);
-        $this->assertSame(100, $items[0]['sugar']);
-        $this->assertSame(0, $items[1]['ice']);
-        $this->assertNull($items[0]['spice']);
+        $this->assertSame(['Size L | 100% Đường | 100% Đá', 'Size L | 30% Đường | Không đá'],
+            array_values(array_map(OrderItem::variantLine(...), $this->cart->items())));
     }
 
     public function test_banh_trang_luu_muc_cay_khong_luu_duong_da(): void
     {
-        $product = $this->product(['price' => 20000, 'has_options' => false]);
+        $product = $this->asSnack($this->product(['price' => 20000]));
 
-        $this->cart->add($product, 1, null, [], ['spice' => 'hot', 'sugar' => 0, 'ice' => 0]);
+        $this->cart->add($product, 1, $this->pick($product, ['Cay nhiều']));
 
         $items = array_values($this->cart->items());
-        $this->assertSame('hot', $items[0]['spice']);
-        $this->assertSame('Cay nhiều', $items[0]['spice_label']);
-        $this->assertNull($items[0]['size']);
-        $this->assertNull($items[0]['sugar']);
-        $this->assertNull($items[0]['ice']);
+        $this->assertSame(['Độ cay' => 'Cay nhiều'], array_column($items[0]['options'], 'name', 'group'));
+        $this->assertSame('Cay nhiều', OrderItem::variantLine($items[0]));
         $this->assertSame(20000, $items[0]['unit_price']);
     }
 

@@ -11,16 +11,17 @@ use Database\Seeders\DemoSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\PostsCartForms;
 use Tests\TestCase;
 
 class ShopRegressionTest extends TestCase
 {
-    use RefreshDatabase;
+    use PostsCartForms, RefreshDatabase;
 
     private function product(string $name = 'Matcha'): Product
     {
-        return Category::firstOrCreate(['name' => 'Trà', 'slug' => 'tra'])->products()
-            ->create(['name' => $name, 'slug' => $name, 'price' => 25000, 'has_options' => true]);
+        return $this->asDrink(Category::firstOrCreate(['name' => 'Trà', 'slug' => 'tra'])->products()
+            ->create(['name' => $name, 'slug' => $name, 'price' => 25000]));
     }
 
     private function checkout(): array
@@ -47,7 +48,7 @@ class ShopRegressionTest extends TestCase
     public function test_hiding_category_blocks_all_sales_including_existing_cart(): void
     {
         $p = $this->product();
-        $data = ['product_id' => $p->id, 'quantity' => 1];
+        $data = $this->itemForm($p);
         $this->post(route('cart.add'), $data);
         session()->forget('success');
         $p->category->update(['is_active' => false]);
@@ -78,8 +79,8 @@ class ShopRegressionTest extends TestCase
     public function test_merge_respects_fifty_per_line(): void
     {
         $p = $this->product();
-        app(CartService::class)->add($p, 50);
-        $this->post(route('cart.add'), ['product_id' => $p->id, 'quantity' => 1])->assertSessionHas('error');
+        app(CartService::class)->add($p, 50, $this->pick($p, []));
+        $this->post(route('cart.add'), $this->itemForm($p))->assertSessionHas('error');
         $this->assertSame(50, app(CartService::class)->count());
     }
 
@@ -88,7 +89,7 @@ class ShopRegressionTest extends TestCase
         $order = $this->order(['phone' => '0900 000 002']);
         $this->post('/track-order', ['order_code' => $order->order_code, 'phone' => '+84.900-000 002'])->assertRedirect(route('track.result'));
         $this->get(route('track.result'))->assertSee($order->order_code);
-        app(CartService::class)->add($this->product());
+        app(CartService::class)->add($p = $this->product(), 1, $this->pick($p, []));
         $this->post('/thanh-toan', ['phone' => '09000abc'] + $this->checkout() + $this->seen())->assertSessionHasErrors('phone');
         $this->post('/thanh-toan', ['phone' => '84900.000-002'] + $this->checkout() + $this->seen())->assertSessionHas('success');
         $this->assertDatabaseHas('orders', ['phone' => '0900000002']);

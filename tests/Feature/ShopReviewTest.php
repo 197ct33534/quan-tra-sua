@@ -14,11 +14,12 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\PostsCartForms;
 use Tests\TestCase;
 
 class ShopReviewTest extends TestCase
 {
-    use RefreshDatabase;
+    use PostsCartForms, RefreshDatabase;
 
     public function test_admin_creation_validates_credentials_and_refuses_duplicates(): void
     {
@@ -104,7 +105,7 @@ class ShopReviewTest extends TestCase
     {
         $category = Category::create(['name' => 'Món', 'slug' => 'mon']);
         $product = $category->products()->create(['slug' => 'kem', 'name' => 'Kem', 'price' => 10000]);
-        $this->post('/gio-hang/them', ['product_id' => $product->id, 'quantity' => 1]);
+        $this->post('/gio-hang/them', $this->itemForm($product));
         $data = ['customer_name' => 'An', 'phone' => '0900123456', 'fulfillment' => 'takeaway', 'payment_method' => 'cod'];
         foreach ([1, 2] as $_) {
             $this->post('/thanh-toan', $data + $this->seen())->assertRedirect(route('checkout.success'));
@@ -117,20 +118,20 @@ class ShopReviewTest extends TestCase
     {
         $category = Category::firstOrCreate(['slug' => 'mon'], ['name' => 'Món']);
 
-        return $category->products()->create($extra + ['name' => 'Bánh tráng', 'slug' => 'banh', 'price' => 20000, 'has_options' => false]);
+        return $this->asSnack($category->products()->create($extra + ['name' => 'Bánh tráng', 'slug' => 'banh', 'price' => 20000]));
     }
 
     public function test_item_note_follows_the_line_from_cart_to_kitchen(): void
     {
         $product = $this->snack();
-        $this->post('/gio-hang/them', ['product_id' => $product->id, 'quantity' => 1, 'spice' => 'none']);
+        $this->post('/gio-hang/them', $this->itemForm($product));
         $row = array_key_first(session('cart'));
         $this->post('/gio-hang/ghi-chu', ['row_id' => $row, 'note' => str_repeat('a', 201)])->assertSessionHasErrors('note');
         $this->postJson('/gio-hang/ghi-chu', ['row_id' => $row, 'note' => ' Không hành <b> '])->assertOk()->assertJsonStructure(['message']);
         // Đổi số lượng, thêm cùng món và sửa tùy chọn đều giữ ghi chú.
         $this->post('/gio-hang/cap-nhat', ['row_id' => $row, 'quantity' => 2]);
-        $this->post('/gio-hang/them', ['product_id' => $product->id, 'quantity' => 1, 'spice' => 'none']);
-        $this->post('/gio-hang/them', ['product_id' => $product->id, 'quantity' => 3, 'spice' => 'hot', 'row_id' => $row]);
+        $this->post('/gio-hang/them', $this->itemForm($product));
+        $this->post('/gio-hang/them', ['row_id' => $row] + $this->itemForm($product, ['Cay nhiều'], 3));
         $this->assertSame(['Không hành <b>'], array_column(session('cart'), 'note'));
         $this->get('/gio-hang')->assertSee('Không hành <b>');
         $this->get('/thanh-toan')->assertSee('Không hành <b>');
@@ -147,7 +148,7 @@ class ShopReviewTest extends TestCase
     {
         $order = function () {
             $product = Product::first() ?? $this->snack();
-            $this->post('/gio-hang/them', ['product_id' => $product->id, 'quantity' => 1, 'spice' => 'none']);
+            $this->post('/gio-hang/them', $this->itemForm($product));
             $this->post('/thanh-toan', ['customer_name' => 'An', 'phone' => '0900123456', 'fulfillment' => 'takeaway', 'payment_method' => 'cod'] + $this->seen())->assertRedirect(route('checkout.success'));
         };
         Http::fake();

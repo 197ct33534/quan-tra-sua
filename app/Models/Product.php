@@ -104,6 +104,12 @@ class Product extends Model
         return $this->optionGroups->contains(fn (OptionGroup $group) => $group->is_required && ! $group->defaultOption());
     }
 
+    /** Giá in cho khách. Món đang bị chặn thì không có "Từ": không còn gì để chọn. */
+    public function priceLabel(string $prefix = 'Từ '): string
+    {
+        return ($this->hasFromPrice() && ! $this->blockedGroup() ? $prefix : '').number_format($this->displayPrice(), 0, ',', '.').'đ';
+    }
+
     /** Mã của những gì khách sẽ nhận khi thêm nhanh. Null khi không thêm nhanh được. */
     public function quickAddDigest(): ?string
     {

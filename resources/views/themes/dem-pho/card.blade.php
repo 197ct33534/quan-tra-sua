@@ -6,6 +6,6 @@
             <h3 class="text-xl">{{ $product->name }}</h3>
             <p class="line-clamp-1 text-sm text-ink-soft">{{ $product->description }}</p>
         </a>
-        <div class="mt-1 flex items-end gap-3"><p class="money copper text-lg font-bold">@vnd($price)</p><span class="leader mb-2"></span>@include('partials.quick-add', ['addClass' => 'btn w-11 border-[#d39a69] px-0 text-[#dfa879] hover:bg-[#d39a69] hover:text-[#1f1206]'])</div>
+        <div class="mt-1 flex items-end gap-3"><p class="money copper text-lg font-bold">@include('partials.price')</p><span class="leader mb-2"></span>@include('partials.quick-add', ['addClass' => 'btn w-11 border-[#d39a69] px-0 text-[#dfa879] hover:bg-[#d39a69] hover:text-[#1f1206]'])</div>
     </div>
 </article>

@@ -47,7 +47,7 @@
         <article data-cup>
             <header><span>{{ $order->order_code }}</span><span data-position>{{ ++$number }}/{{ $total }}</span></header>
             <h1 data-part="name">{{ $item->product_name }}</h1>
-            @if($line = \App\Models\OrderItem::variantLine($item))<p data-part="options">{{ $line }}</p>@endif
+            @if(filled($line = \App\Models\OrderItem::variantLine($item)))<p data-part="options">{{ $line }}</p>@endif
             @if($item->note)<p data-part="note"><b>{{ $item->note }}</b></p>@endif
             <footer><span>{{ $order->customer_name }}</span><span>{{ $order->payment_label }}</span></footer>
         </article>

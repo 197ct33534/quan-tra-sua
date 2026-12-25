@@ -16,7 +16,7 @@
                 <svg viewBox="0 0 160 70" class="mb-2 w-32 max-lg:hidden" fill="none" stroke="#111" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M152 12C118 2 92 22 104 36s30 0 18-12S66 18 10 52"/><path d="m28 34-18 18 25 5"/></svg>
                 <h2 class="text-5xl leading-none lg:text-7xl">{{ $hero->name }}</h2>
                 <p class="mt-4 max-w-md text-lg">{{ $hero->description }}@if($isBest) 30 ngày qua bán được <span class="marker px-1 font-semibold">{{ $hero->sold }} phần</span>, nhiều nhất quán.@endif</p>
-                <a href="{{ route('products.show', $hero->slug) }}" class="btn btn-line mt-6 px-7 py-3 text-2xl">Lấy món này, <span class="money">@vnd($heroPrice)</span></a>
+                <a href="{{ route('products.show', $hero->slug) }}" class="btn btn-line mt-6 px-7 py-3 text-2xl">Lấy món này, <span class="money">@include('partials.price', ['product' => $hero, 'prefix' => 'từ '])</span></a>
             </div>
         </div>
     </section>

@@ -1,6 +1,6 @@
 @php($all = $byCategory->flatMap->availableProducts)
-@php($from = $all->min(fn ($p) => $p->price + ($p->has_options ? ($p->sizes->first()?->price ?? 0) : 0)))
-@php($cups = $featured->concat($all)->filter(fn ($p) => $p->has_options && $p->hasCutout())->unique('id')->take(4)->values())
+@php($from = $all->reject(fn ($p) => $p->blockedGroup())->min(fn ($p) => $p->displayPrice()))
+@php($cups = $featured->concat($all)->filter(fn ($p) => $p->image_style === 'cup' && $p->hasCutout())->unique('id')->take(4)->values())
 <section class="snowfall relative overflow-hidden bg-sate text-white">
     <div class="drip relative z-10" aria-hidden="true"></div>
     <div class="relative z-20 mx-auto max-w-5xl px-4 pt-6 text-center lg:pt-10">

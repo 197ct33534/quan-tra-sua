@@ -7,8 +7,8 @@
         <h3 class="mt-3 text-xl lg:text-2xl">{{ $product->name }}</h3>
         <p class="mt-1 line-clamp-2 text-sm text-ink-soft">{{ $product->description }}</p>
     </a>
-    <div class="mt-2 flex items-center justify-between gap-2">
-        <p class="money text-lg font-bold">@vnd($price)</p>
+    <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <p class="money text-lg font-bold">@include('partials.price')</p>
         @include('partials.quick-add', ['addClass' => 'btn btn-go w-11 px-0'])
     </div>
 </article>

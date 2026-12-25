@@ -1,4 +1,4 @@
-@php($cups = $featured->concat($byCategory->flatMap->availableProducts)->filter(fn ($p) => $p->has_options && $p->hasCutout())->unique('id')->take(3)->values())
+@php($cups = $featured->concat($byCategory->flatMap->availableProducts)->filter(fn ($p) => $p->image_style === 'cup' && $p->hasCutout())->unique('id')->take(3)->values())
 <section class="street overflow-hidden">
     <div class="relative mx-auto flex min-h-[34rem] max-w-7xl flex-col px-4 pt-10 lg:min-h-[34rem] lg:justify-center lg:px-8 lg:pb-14">
         <div class="relative z-10 max-w-xl lg:max-w-[47%]">

@@ -125,7 +125,7 @@ class CheckoutController extends Controller
 
             $order->logs()->create(['to_status' => 'pending', 'user_id' => Auth::id()]);
 
-            // fillAndInsert giữ cách mã hóa topping và dấu thời gian của model.
+            // fillAndInsert giữ cách mã hóa lựa chọn và dấu thời gian của model.
             foreach (array_chunk($items, 50) as $batch) {
                 OrderItem::query()->fillAndInsert(array_map(fn ($item) => [
                     'order_id' => $order->id,
@@ -133,12 +133,8 @@ class CheckoutController extends Controller
                     'product_name' => $item['name'],
                     'unit_price' => $item['unit_price'],
                     'quantity' => $item['quantity'],
-                    'size' => $item['size'],
-                    'sugar' => $item['sugar'] ?? null,
-                    'ice' => $item['ice'] ?? null,
-                    'spice' => $item['spice'] ?? null,
                     'note' => $item['note'] ?? null,
-                    'toppings' => $item['toppings'],
+                    'options' => $item['options'],
                     'options_fee' => $item['options_fee'],
                     'line_total' => $item['line_total'],
                 ], $batch));

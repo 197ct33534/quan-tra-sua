@@ -21,6 +21,7 @@ html[data-theme] {
 .scene { position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: .5rem; background: #d9a441 url('/images/themes/table-gold.webp') center / cover; }
 .scene.green { background-image: url('/images/themes/table-green.webp'); background-color: #b9cf9a; }
 .scene.top { background-image: url('/images/themes/topdown.webp'); background-color: #c58b4b; }
+.scene.plain { background: var(--tone); }
 .scene > img { position: absolute; left: 0; bottom: 0; }
 .ribbon { position: absolute; top: 0; left: .875rem; background: #8a4b1f; color: #fff; padding: .5rem .625rem 1.125rem; font-size: .8125rem; font-weight: 700; line-height: 1.2; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - .625rem), 0 100%); }
 .street { position: relative; background: #d9a441 url('/images/themes/street.webp') 50% 66% / cover; }
@@ -32,7 +33,7 @@ html[data-theme] { --radius-btn: .8rem; --radius-field: .8rem; }
 .street-product .scene { aspect-ratio: 1; border-radius: .75rem; }
 .street-product h3 { font: 700 1.1rem/1.35 var(--font-sans); }
 .street-product .link { color: var(--color-sate); }
-.street-product .btn { border-radius: 50%; }
+.street-product button.btn { border-radius: 50%; }
 .category-bar a { border-radius: 2rem; }
 .basket-strip { background: #352319; }
 @media (max-width: 639px) {

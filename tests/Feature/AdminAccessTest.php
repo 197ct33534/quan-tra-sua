@@ -141,9 +141,7 @@ class AdminAccessTest extends TestCase
             'product_name' => 'Trà sữa',
             'unit_price' => 25000,
             'quantity' => 1,
-            'size' => 'L',
-            'sugar' => 50,
-            'ice' => 70,
+            'options' => array_map(fn ($label) => ['group_id' => 1, 'group' => 'Nhóm', 'multiple' => false, 'id' => 1, 'name' => $label, 'label' => null, 'price' => 0], ['Size L', '50% Đường', '70% Đá']),
             'line_total' => 25000,
         ]);
 
@@ -154,7 +152,7 @@ class AdminAccessTest extends TestCase
             ->assertOk()
             ->assertSee('80mm', false)
             ->assertSee('Size L')
-            ->assertSee('50% đường')
+            ->assertSee('50% Đường')
             ->assertSee('Nhận tại quán')
             ->assertSee('window.print()', false);
         $this->get(route('admin.categories.index'))->assertForbidden();

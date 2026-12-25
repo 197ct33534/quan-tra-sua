@@ -4,7 +4,7 @@
             <div class="relative z-10 max-w-[62%] p-6 lg:p-10">
                 <h1 class="text-3xl leading-tight sm:text-4xl lg:text-5xl">{{ $shop['slogan'] ?: $shop['name'] }}</h1>
                 @if($hero)
-                    <p class="mt-3 font-medium">{{ $isBest ? 'Bán chạy tháng này' : 'Gợi ý hôm nay' }}: {{ $hero->name }}, <span class="money">@vnd($heroPrice)</span></p>
+                    <p class="mt-3 font-medium">{{ $isBest ? 'Bán chạy tháng này' : 'Gợi ý hôm nay' }}: {{ $hero->name }}, <span class="money">@include('partials.price', ['product' => $hero, 'prefix' => 'từ '])</span></p>
                     <a href="{{ route('products.show', $hero->slug) }}" class="btn mt-5 bg-white font-bold text-[#a33f08] hover:bg-[#fff1e8]">Gọi ngay</a>
                 @endif
             </div>

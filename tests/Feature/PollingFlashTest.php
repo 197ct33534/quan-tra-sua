@@ -6,20 +6,21 @@ use App\Models\Category;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\PostsCartForms;
 use Tests\TestCase;
 
 /** Yêu cầu tự hỏi lại (theo dõi đơn, bàn đơn) chen vào trước khi trang sau kịp hiện thông báo. */
 class PollingFlashTest extends TestCase
 {
-    use RefreshDatabase;
+    use PostsCartForms, RefreshDatabase;
 
     private array $form = ['customer_name' => 'An Thử', 'phone' => '0900123456', 'fulfillment' => 'takeaway', 'payment_method' => 'cod'];
 
     public function test_order_tracking_poll_keeps_the_price_notice_and_typed_details(): void
     {
         $product = Category::create(['name' => 'Món', 'slug' => 'mon'])->products()
-            ->create(['name' => 'Flan', 'slug' => 'flan', 'price' => 10000, 'has_options' => false]);
-        $add = fn () => $this->post('/gio-hang/them', ['product_id' => $product->id, 'quantity' => 1, 'spice' => 'none']);
+            ->create(['name' => 'Flan', 'slug' => 'flan', 'price' => 10000]);
+        $add = fn () => $this->post('/gio-hang/them', $this->itemForm($product));
         $add();
         $this->post('/thanh-toan', $this->form + $this->seen())->assertRedirect(route('checkout.success'));
         $add();

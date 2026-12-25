@@ -4,35 +4,36 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\Coupon;
+use App\Models\Option;
 use App\Models\Order;
 use App\Models\Product;
-use App\Models\Topping;
 use App\Services\CartService;
 use App\Services\PricingService;
 use App\Services\ShopSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\PostsCartForms;
 use Tests\TestCase;
 
 class CheckoutConfirmTest extends TestCase
 {
-    use RefreshDatabase;
+    use PostsCartForms, RefreshDatabase;
 
     private const CUSTOMER = ['customer_name' => 'Hà', 'phone' => '0900000002', 'address' => '12 Lê Lợi', 'note' => 'Gọi trước', 'payment_method' => 'cod'];
 
     private Product $product;
 
-    private Topping $topping;
+    private Option $topping;
 
     /** Giỏ có 2 ly size M có Kem, đơn giá 35.000đ, tạm tính 70.000đ. */
     protected function setUp(): void
     {
         parent::setUp();
-        $this->product = Category::create(['name' => 'Trà', 'slug' => 'tra'])->products()
-            ->create(['name' => 'Trà đào', 'slug' => 'tra-dao', 'price' => 25000, 'has_options' => true, 'is_available' => true]);
-        $this->topping = Topping::create(['name' => 'Kem', 'price' => 5000, 'is_active' => true]);
-        app(CartService::class)->add($this->product, 2, 'M', [$this->topping->id]);
+        $this->product = $this->asDrink(Category::create(['name' => 'Trà', 'slug' => 'tra'])->products()
+            ->create(['name' => 'Trà đào', 'slug' => 'tra-dao', 'price' => 25000, 'is_available' => true]), ['Kem' => 5000]);
+        $this->topping = Option::where('name', 'Kem')->sole();
+        app(CartService::class)->add($this->product->fresh(), 2, $this->pick($this->product, ['Size M', 'Kem']));
     }
 
     private function useCoupon(int $value = 10000, int $minimum = 0): Coupon
@@ -100,7 +101,7 @@ class CheckoutConfirmTest extends TestCase
         match ($change) {
             'price up' => $this->product->update(['price' => 30000]),
             'price down' => $this->product->update(['price' => 15000]),
-            'size' => $this->product->sizes()->where('code', 'M')->update(['price' => 7000]),
+            'size' => Option::where('label', 'Size M')->update(['price' => 7000]),
             'topping' => $this->topping->update(['price' => 8000]),
             'shipping' => app(ShopSettings::class)->save(['shipping_fee' => 20000]),
             'coupon' => $coupon->update(['value' => 3000]),
@@ -117,8 +118,8 @@ class CheckoutConfirmTest extends TestCase
     public function test_other_tab_changing_the_cart_needs_confirmation(): void
     {
         $seen = $this->openCheckout();
-        $snack = $this->product->category->products()->create(['name' => 'Bánh tráng', 'slug' => 'banh', 'price' => 20000, 'has_options' => false]);
-        $this->post('/gio-hang/them', ['product_id' => $snack->id, 'quantity' => 1, 'spice' => 'none']);
+        $snack = $this->asSnack($this->product->category->products()->create(['name' => 'Bánh tráng', 'slug' => 'banh', 'price' => 20000]));
+        $this->post('/gio-hang/them', $this->itemForm($snack));
         $this->product->update(['price' => 27000]);
         $this->get('/gio-hang')->assertSee('nay là');
 

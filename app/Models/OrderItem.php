@@ -21,11 +21,12 @@ class OrderItem extends Model
     protected $fillable = [
         'order_id', 'product_id', 'product_name', 'unit_price',
         'quantity', 'size', 'sugar', 'ice', 'spice',
-        'toppings', 'options_fee', 'line_total', 'note',
+        'toppings', 'options', 'options_fee', 'line_total', 'note',
     ];
 
     protected $casts = [
         'toppings' => 'array',
+        'options' => 'array',
         'unit_price' => 'integer',
         'options_fee' => 'integer',
         'line_total' => 'integer',
@@ -62,19 +63,47 @@ class OrderItem extends Model
         return self::SPICE_LEVELS[$spice] ?? null;
     }
 
-    /** Dòng tùy chọn in trên tem. Nhận dòng giỏ hàng (mảng) hoặc OrderItem. */
+    /**
+     * Chữ in của một lựa chọn đã chụp lại trong giỏ hoặc đơn.
+     *
+     * @param  array{name: string, label: ?string}  $option
+     */
+    public static function optionLabel(array $option): string
+    {
+        return filled($option['label'] ?? null) ? $option['label'] : $option['name'];
+    }
+
+    /** Dòng tùy chọn in trên tem. Nhận dòng giỏ hàng (mảng) hoặc OrderItem. Script trang món dựng lại đúng dòng này. */
     public static function variantLine(array|self $item): string
     {
-        $level = fn (?int $value, string $what) => $value === null ? null : ($value === 0 ? "Không $what" : $value.'% '.mb_convert_case($what, MB_CASE_TITLE));
-        $toppings = collect($item['toppings'] ?? [])->pluck('name')->join(', ');
+        return collect($item['options'] ?? [])
+            // Gộp theo tên nhóm chứ không theo id: đơn chuyển từ bản cũ có thể thiếu id của nhiều nhóm.
+            ->chunkWhile(fn (array $option, int $i, $chosen) => $option['multiple'] && $chosen->last()['multiple'] && $option['group'] === $chosen->last()['group'])
+            ->map(fn ($chosen) => ($chosen->first()['multiple'] ? $chosen->first()['group'].' ' : '').$chosen->map(self::optionLabel(...))->join(', '))
+            ->join(' | ');
+    }
 
-        return collect([
-            ($item['size'] ?? null) ? 'Size '.$item['size'] : null,
-            $level($item['sugar'] ?? null, 'đường'),
-            $level($item['ice'] ?? null, 'đá'),
-            self::spiceLabel($item['spice'] ?? null),
-            $toppings !== '' ? 'Topping '.$toppings : null,
-        ])->filter()->join(' | ');
+    /**
+     * Các dòng lựa chọn trên bill K80.
+     *
+     * @return list<string>
+     */
+    public function billLines(): array
+    {
+        [$extras, $singles] = collect($this->options)->partition('multiple');
+
+        return array_values(array_filter([
+            $singles->map(self::optionLabel(...))->join(' | '),
+            ...$extras->map(fn ($option) => '+ '.self::optionLabel($option)),
+        ], filled(...)));
+    }
+
+    /** Chữ in của lựa chọn đầu tiên, để nhận ra món trong danh sách đơn. Nhóm đầu là chọn nhiều thì bỏ qua. */
+    public function firstChoice(): ?string
+    {
+        $first = $this->options[0] ?? null;
+
+        return $first && ! $first['multiple'] ? self::optionLabel($first) : null;
     }
 
     public function order(): BelongsTo

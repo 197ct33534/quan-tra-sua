@@ -22,10 +22,10 @@
                 '@type' => 'Product', 'name' => $product->name, 'category' => $category->name,
                 'url' => $canonical, 'image' => $ogImage, 'description' => $metaDescription,
             ];
-            if (!$product->has_options || $product->sizes->isNotEmpty()) {
+            if (! $product->blockedGroup()) {
                 $details['offers'] = [
                     '@type' => 'Offer', 'url' => $canonical, 'priceCurrency' => 'VND',
-                    'price' => $product->price + ($product->has_options ? $product->sizes->first()->price : 0),
+                    'price' => $product->displayPrice(),
                     'availability' => 'https://schema.org/InStock',
                 ];
             }
