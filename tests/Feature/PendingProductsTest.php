@@ -396,6 +396,15 @@ class PendingProductsTest extends TestCase
         ], array_slice($queries, 0, 2));
     }
 
+    /** Bấm tắt đúng lúc chủ quán bật cùng lúc: món phải tắt thật, không chỉ trả lời là đã tắt. */
+    public function test_switching_off_wins_over_a_turn_on_that_slipped_in(): void
+    {
+        $this->as('admin')->apply();
+        $this->interruptAt(TransactionBeginning::class, fn () => Product::where('name', 'Phở bò')->update(['is_available' => true]));
+        $this->as('staff')->toggle('Phở bò', false);
+        $this->assertFalse($this->product('Phở bò')->is_available);
+    }
+
     public function test_changes_made_while_the_offer_is_being_locked_are_seen(): void
     {
         $this->as('admin')->apply();
@@ -431,10 +440,10 @@ class PendingProductsTest extends TestCase
         $switch = fn (bool $on) => $this->queries(fn () => $this->postJson(route('admin.products.availability', $product), ['available' => $on])->assertOk());
 
         $on = $switch(true);
-        $this->assertCount(3, $on, implode("\n", $on));
-        $this->assertStringStartsWith('update products set is_available', $on[1]);
-        $this->assertSame('select value from settings where key = ? limit 1', $on[2]);
-        $this->assertCount(3, $switch(false));
+        $this->assertCount(4, $on, implode("\n", $on));
+        $this->assertStringStartsWith('update products set is_available', $on[2]);
+        $this->assertSame('select value from settings where key = ? limit 1', $on[3]);
+        $this->assertCount(4, $switch(false));
     }
 
     public function test_the_products_page_costs_the_same_however_many_products_are_waiting(): void

@@ -25,7 +25,7 @@ return [
         ]),
         'khong-lay' => Preset::multiple('Không lấy', 40, [
             Preset::option('Hành'),
-            Preset::option('Giá'),
+            Preset::option('Giá đỗ'),
             Preset::option('Nước béo'),
         ]),
     ],

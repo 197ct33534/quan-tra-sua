@@ -157,7 +157,7 @@ return [
 - Consumes: `MenuDraft`, `MenuTemplates`, `OptionGroupWriter::fromPreset`, `RefusesStaleForms`.
 - `POST /admin/menu-templates/{key}` (`admin.menu-templates.store`), `POST /admin/menu-templates-open` (`admin.menu-templates.open`, có `dismiss=1` cho "Để sau").
 - Trang xem trước là `admin.menu-templates.show` với tham số `key` (Task 5). Nhánh này khai báo tạm route đó để chuyển hướng được, khi ghép giữ bản của Task 5.
-- `MenuTemplateWriter::save(MenuDraft $draft, bool $open)`: trả về món đã tạo, số danh mục, số nhóm mới, các món không bật được kèm lý do.
+- `MenuTemplateWriter::save(MenuDraft $draft, array $template, bool $open)`: trả về món đã tạo, số danh mục, số nhóm mới, các món không bật được kèm lý do.
 - `UniqueSlug::for(string $model, string $name, ?int $ignoreId = null): string`: gộp hai hàm `uniqueSlug` đang trùng nhau.
 - `PendingProducts`: danh sách món chờ bật bán của cả quán, lưu JSON `{id món: tên mẫu}` ở dòng `menu_template_pending` của bảng `settings`. `add(string $template, array $ids)`, `forget(int $id)`, `dismiss(string $version)`, `panel(): ?array` (tên mẫu, món kèm giá và tình trạng, số bật được, `version`; món đã xóa tự rơi ra; null khi không còn món nào), `open(string $version)`. Áp dụng thêm mẫu khác thì nối thêm.
 - Nơi bật tắt được một món chỉ có `ProductController::availability`, `saveProduct` và `PendingProducts::open`. Cả ba gỡ món khỏi danh sách trong cùng giao dịch, và khóa theo cùng thứ tự: dòng món trước, dòng `settings` sau. Không có danh sách chờ thì `availability` không khóa gì thêm.

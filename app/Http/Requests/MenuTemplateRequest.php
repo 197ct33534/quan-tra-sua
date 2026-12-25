@@ -149,6 +149,11 @@ class MenuTemplateRequest extends FormRequest
         return array_filter($draft->groups(), fn (array $group) => $group['needed']);
     }
 
+    public function messages(): array
+    {
+        return ['integer' => ':Attribute chưa đúng, bạn nhập chỉ chữ số, ví dụ 55000.'];
+    }
+
     public function attributes(): array
     {
         $names = ['open' => 'bán ngay'];

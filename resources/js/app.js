@@ -118,17 +118,42 @@ document.addEventListener('change', (event) => {
 
 // Ghi chú món tự lưu khi rời ô. Lưu xong mới cho bấm tiếp, để ghi chú không bị bỏ lại khi sang trang đặt hàng.
 let savingNote = null;
-document.addEventListener('change', (event) => {
-    const form = event.target.closest('form[data-note]');
-    if (!form) return;
+function saveNote(form) {
+    const input = form.elements.note;
+    const text = input.value.trim();
     savingNote = fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } })
-        .then(async (response) => notify(response.status === 419 ? 'Trang mở đã lâu, bạn tải lại rồi ghi chú lại nhé.' : (await response.json()).message, response.ok))
+        .then(async (response) => {
+            notify(response.status === 419 ? 'Trang mở đã lâu, bạn tải lại rồi ghi chú lại nhé.' : (await response.json()).message, response.ok);
+            if (!response.ok) return;
+            input.defaultValue = text;
+            const shown = form.closest('.cart-row').querySelector('[data-note-text]');
+            shown.textContent = text;
+            shown.parentElement.hidden = !text;
+        })
         .catch(() => notify('Mạng đang chập chờn, ghi chú chưa được lưu.', false))
         .finally(() => { savingNote = null; });
+    return savingNote;
+}
+document.addEventListener('change', (event) => {
+    const form = event.target.closest('form[data-note]');
+    if (form) saveNote(form);
 });
-document.addEventListener('submit', (event) => {
-    if ('note' in event.target.dataset) event.preventDefault();
+// Bấm "Lưu" thì đóng ô lại. Lần lưu trước bị lỗi thì lưu lại, vẫn chưa được thì để ô mở cho khách thấy.
+document.addEventListener('submit', async (event) => {
+    const form = event.target;
+    if (!('note' in form.dataset)) return;
+    event.preventDefault();
+    const { note } = form.elements;
+    const unsaved = () => note.value.trim() !== note.defaultValue;
+    await (savingNote ?? (unsaved() && saveNote(form)));
+    if (unsaved()) return;
+    const toggle = form.previousElementSibling;
+    toggle.open = false;
+    toggle.firstElementChild.focus();
 });
+document.addEventListener('toggle', (event) => {
+    if ('noteToggle' in event.target.dataset && event.target.open) event.target.nextElementSibling.elements.note.focus();
+}, true);
 document.addEventListener('click', (event) => {
     const target = event.target.closest('a[href], button');
     if (!savingNote || !target) return;
@@ -136,6 +161,38 @@ document.addEventListener('click', (event) => {
     event.stopPropagation();
     savingNote.then(() => target.click());
 }, true);
+
+// Giỏ hàng: đổi số lượng, xóa món hay dùng mã là trang tải lại. Giữ nguyên chỗ khách đang xem, lời báo hiện ở đáy màn hình.
+const cart = document.querySelector('[data-cart]');
+if (cart) {
+    const key = 'cart-spot';
+    let spot = null;
+    try {
+        spot = JSON.parse(sessionStorage.getItem(key));
+        sessionStorage.removeItem(key);
+    } catch {
+        // Trình duyệt chặn bộ nhớ thì trang mở từ đầu như thường.
+    }
+    const flash = document.querySelector('main > [role="status"]');
+    // Báo lỗi hay báo đổi giá thì để khách đọc ở đầu trang.
+    if (spot && Date.now() - spot.at < 15000 && !flash?.querySelector('.notice-bad')) {
+        if (flash) {
+            notify(flash.textContent.trim(), true);
+            flash.remove();
+        }
+        const row = document.getElementById(spot.id);
+        window.scrollTo({ top: row ? window.scrollY + row.getBoundingClientRect().top - spot.top : spot.y, behavior: 'instant' });
+    }
+    cart.addEventListener('submit', (event) => {
+        const row = event.target.closest('[id]');
+        if ('note' in event.target.dataset || !row) return;
+        try {
+            sessionStorage.setItem(key, JSON.stringify({ id: row.id, top: row.getBoundingClientRect().top, y: window.scrollY, at: Date.now() }));
+        } catch {
+            // Như trên.
+        }
+    });
+}
 
 // Trang món: tem và giá đổi theo lựa chọn. Dòng chữ phải khớp OrderItem::customerLine().
 const product = document.querySelector('[data-product]');

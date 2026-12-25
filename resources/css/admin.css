@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 @import './theme.css';
+@import './parts/admin-coupons.css';
+@import './parts/admin-charts.css';
 
 @source '../views/admin';
 @source '../views/components';

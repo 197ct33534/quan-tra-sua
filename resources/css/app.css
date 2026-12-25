@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 @import './theme.css';
+@import './parts/orders.css';
+@import './parts/cart.css';
 
 @source '../views';
 @source '../js/app.js';

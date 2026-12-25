@@ -1,3 +1,5 @@
+import './coupon-form.js';
+
 import { askLatest } from './menu-template.js';
 import { saveWarning, tickCategory } from './option-form.js';
 
@@ -428,18 +430,4 @@ if (mode) {
     };
     mode.addEventListener('change', explainMode);
     explainMode();
-}
-
-const discountType = document.querySelector('[data-coupon-type]');
-if (discountType) {
-    const amount = discountType.form.elements.namedItem('value');
-    const syncDiscount = () => {
-        const percent = discountType.value === 'percent';
-        amount.max = percent ? '100' : '9999999999';
-        amount.labels[0].textContent = percent ? 'Mức giảm (%)' : 'Mức giảm (đ)';
-        amount.setCustomValidity(percent && amount.valueAsNumber > 100 ? 'Mức giảm tối đa là 100%.' : '');
-    };
-    discountType.addEventListener('change', syncDiscount);
-    amount.addEventListener('input', syncDiscount);
-    syncDiscount();
 }

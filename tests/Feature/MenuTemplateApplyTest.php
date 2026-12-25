@@ -275,11 +275,11 @@ class MenuTemplateApplyTest extends TestCase
         return [
             'giá trống' => ['products.pho-bo.price', '', 'Vui lòng nhập giá Phở bò.'],
             'giá âm' => ['products.pho-bo.price', '-1', 'Giá Phở bò phải từ 0 trở lên.'],
-            'giá là chữ' => ['products.pho-bo.price', '50k', 'Giá Phở bò phải là số nguyên.'],
+            'giá là chữ' => ['products.pho-bo.price', '50k', 'Giá Phở bò chưa đúng, bạn nhập chỉ chữ số, ví dụ 55000.'],
             'giá quá lớn' => ['products.pho-bo.price', '10000000000', 'Giá Phở bò tối đa là 9999999999.'],
             'phụ thu trống' => ['groups.to.prices.to-lon', '', 'Vui lòng nhập phụ thu Tô lớn của nhóm Cỡ tô.'],
             'phụ thu âm' => ['groups.mon-them.prices.quay', '-1', 'Phụ thu Quẩy của nhóm Món thêm phải từ 0 trở lên.'],
-            'phụ thu là chữ' => ['groups.to.prices.to-lon', '5.5', 'Phụ thu Tô lớn của nhóm Cỡ tô phải là số nguyên.'],
+            'phụ thu là chữ' => ['groups.to.prices.to-lon', '5.5', 'Phụ thu Tô lớn của nhóm Cỡ tô chưa đúng, bạn nhập chỉ chữ số, ví dụ 55000.'],
             'phụ thu quá lớn' => ['groups.to.prices.to-lon', '1000000000', 'Phụ thu Tô lớn của nhóm Cỡ tô tối đa là 999999999.'],
         ];
     }

@@ -32,11 +32,11 @@ Muốn trình diễn VietQR, vào **Cài đặt quán** nhập ngân hàng và s
 
 Quán mới cài chưa có món nào. Chủ quán vào **Món → Dùng mẫu theo ngành**, chọn Trà sữa, Cà phê, Phở bún, Bánh mì, Pizza hoặc Bánh kem, xem trước rồi sửa giá:
 
-- Mẫu tạo danh mục, món và nhóm lựa chọn thật, sửa xóa như món tự thêm. Món mới **tắt bán** cho tới khi chủ quán bấm **Bật bán các món vừa tạo** hoặc bật từng món.
+- Mẫu tạo danh mục, món và nhóm lựa chọn thật, sửa xóa như món tự thêm. Món mới **tắt bán** cho tới khi chủ quán bấm **Bật bán N món** ở trang Món hoặc bật từng món.
 - Mẫu không sửa gì đang có. Món trùng tên thì bỏ qua. Nhóm dùng chung trùng tên mà khác nội dung thì chủ quán chọn: dùng nhóm đang có, tạo nhóm mới tên khác, hay không dùng.
 - Mỗi món ghi rõ giá khách trả và có bán được ngay không.
 
-**Thêm một ngành:** tạo `config/menu_templates/{khóa}.php` theo mẫu có sẵn, thêm khóa vào `MenuTemplateContentTest` rồi chạy `php artisan test --filter=MenuTemplate`. Test kiểm tra tên, giá, lựa chọn chọn sẵn, chữ in trên tem và việc đặt hàng thật. Máy chủ đã `config:cache` thì phải nạp lại cache, `./deploy.sh` tự làm.
+**Thêm một ngành:** tạo `config/menu_templates/{khóa}.php` theo mẫu có sẵn, thêm khóa và tên ngành vào `MenuTemplateContentTest` rồi chạy `php artisan test --filter=MenuTemplate`. Test kiểm tra tên, giá, lựa chọn chọn sẵn, chữ in trên tem và việc đặt hàng thật. Máy chủ đã `config:cache` thì phải nạp lại cache, `./deploy.sh` tự làm.
 
 ## Lựa chọn món
 

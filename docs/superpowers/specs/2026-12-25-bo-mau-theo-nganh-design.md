@@ -119,7 +119,7 @@ So tên bỏ qua hoa thường, khoảng trắng thừa và cách gõ dấu, nh�
 |---|---|---|
 | **Trà sữa** | Trà sữa: truyền thống, matcha, khoai môn, hồng trà sữa. Trà trái cây: đào cam sả, vải, chanh dây | Size (riêng), Đường, Đá, Topping: trân châu đen, trân châu trắng, thạch, pudding, kem cheese |
 | **Cà phê** | Cà phê: đen, sữa, bạc xỉu, cappuccino. Trà: trà đào, trà gừng | Size (riêng), Nóng hay đá: Đá*, Nóng. Đường. Loại sữa: Sữa thường*, Sữa yến mạch (chỉ món có sữa) |
-| **Phở, bún** | Phở: bò, gà. Bún: bún bò Huế, bún riêu, bún thịt nướng | Cỡ tô (riêng): Tô thường*, Tô lớn. Loại thịt: Tái*, Chín, Tái nạm, Tái gầu (chỉ phở bò). Món thêm: trứng chần, quẩy, bò viên, thêm bánh. Không lấy: Hành, Giá, Nước béo |
+| **Phở, bún** | Phở: bò, gà. Bún: bún bò Huế, bún riêu, bún thịt nướng | Cỡ tô (riêng): Tô thường*, Tô lớn. Loại thịt: Tái*, Chín, Tái nạm, Tái gầu (chỉ phở bò). Món thêm: trứng chần, quẩy, bò viên, thêm bánh. Không lấy: Hành, Giá đỗ, Nước béo |
 | **Bánh mì** | Bánh mì: thịt, trứng, chả cá, gà xé, xíu mại | Thêm nhân: thịt, chả, trứng, pate. Nước sốt: tương ớt, mayonnaise, nước tương. Không lấy rau: Hành, Ngò, Đồ chua, Dưa leo. Độ cay |
 | **Pizza** | Pizza: phô mai, bò, gà nấm, hải sản. Món kèm: khoai tây chiên, salad | Size (riêng): Nhỏ 20 cm*, Vừa 25 cm, Lớn 30 cm. Đế bánh: Đế mỏng*, Đế dày, Viền phô mai. Phô mai: Phô mai thường*, Thêm phô mai, Không phô mai. Topping pizza: xúc xích, nấm, bắp, hải sản |
 | **Bánh kem** | Bánh kem: sinh nhật, trái cây, socola. Bánh nhỏ: cupcake, tiramisu | Size bánh (riêng): 16 cm*, 20 cm, 24 cm. Cốt bánh: Vani*, Socola, Trà xanh. Nhân: Dâu*, Xoài, Socola. Kem phủ: Kem tươi*, Kem bơ. Trang trí (tối đa 3): hoa tươi, trái cây, socola, nến số |

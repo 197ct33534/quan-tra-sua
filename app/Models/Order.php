@@ -92,6 +92,39 @@ class Order extends Model
         return $status === 'delivering' && $this->fulfillment === 'takeaway' ? 'Sẵn sàng lấy' : self::STATUSES[$status];
     }
 
+    /** Đơn đang tới đâu, nói với khách thành câu. */
+    public function headline(): string
+    {
+        return match ($this->status) {
+            'pending' => 'Quán đang xem đơn',
+            'confirmed' => 'Quán đã nhận đơn',
+            'preparing' => 'Đang làm món cho bạn',
+            'delivering' => $this->fulfillment === 'takeaway' ? 'Món đã sẵn sàng, mời bạn ghé lấy' : 'Món đang trên đường giao',
+            'completed' => 'Đơn đã hoàn thành',
+            'cancelled' => 'Đơn đã hủy',
+        };
+    }
+
+    /** Lúc đặt, viết cho khách đọc. Năm nay thì không cần ghi năm. */
+    public function placedLabel(): string
+    {
+        $at = $this->created_at;
+        $day = match (true) {
+            $at->isToday() => 'Hôm nay',
+            $at->isYesterday() => 'Hôm qua',
+            $at->isCurrentYear() => $at->format('d/m'),
+            default => $at->format('d/m/Y'),
+        };
+
+        return $day.', '.$at->format('H:i');
+    }
+
+    /** Còn ít nhất một món đang bán để cho vào giỏ. Cần nạp sẵn `items.product.category`. */
+    public function canReorder(): bool
+    {
+        return $this->items->contains(fn (OrderItem $item) => $item->unavailableNote() === null);
+    }
+
     public function getPaymentLabelAttribute(): string
     {
         return $this->paid_at ? 'Đã thanh toán' : 'Chưa thanh toán';

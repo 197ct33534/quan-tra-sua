@@ -45,9 +45,13 @@ class ProductController extends Controller
 
     public function availability(AvailabilityRequest $request, Product $product): JsonResponse
     {
-        DB::transaction(function () use ($request, $product) {
+        $product = DB::transaction(function () use ($request, $product) {
+            // Đọc lại sau khi khóa: món vừa được bật ở nơi khác mà vẫn tưởng đang tắt thì câu ghi bị bỏ qua.
+            $product = Product::lockForUpdate()->findOrFail($product->id);
             $product->update(['is_available' => $request->boolean('available')]);
             $this->pending->forget($product->id);
+
+            return $product;
         });
 
         return response()->json(['is_available' => $product->is_available]);
