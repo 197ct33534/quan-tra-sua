@@ -22,17 +22,33 @@ class MenuDraft
     /** Bằng mức form món cho nhập, và đủ nhỏ để cộng không bao giờ tràn số. */
     private const MAX_PRICE = 9999999999;
 
+    /** @var Collection<string, Collection<int, OptionGroup>> Nhóm dùng chung quán đang có, theo tên đã chuẩn hóa. */
+    private Collection $shared;
+
+    /** @var array<string, Collection<int, OptionGroup>> Theo khóa nhóm trong mẫu. */
+    private array $matches = [];
+
+    /** @var array<string, ?Category> Theo khóa danh mục trong mẫu. */
+    private array $existing = [];
+
+    /** @var array<string, array<string, bool>> Quán đã có món này chưa, theo khóa danh mục rồi khóa món. */
+    private array $exists = [];
+
+    private string $version;
+
     private array $groups = [];
 
     private array $categories = [];
 
     /**
      * @param  array  $template  Từ MenuTemplates.
-     * @param  ?array  $input  Dữ liệu form thô, theo khóa của mẫu. Null là chưa gửi gì. Sai kiểu hay khóa lạ thì bỏ qua.
+     * @param  ?array  $input  Dữ liệu form thô, theo khóa của mẫu, kèm `version` của trang đã gửi nó. Null là chưa gửi gì. Sai kiểu hay khóa lạ thì bỏ qua.
      */
     public function __construct(private string $key, private array $template, ?array $input = null)
     {
-        $this->readGroups($this->rows($input['groups'] ?? null));
+        $this->readMenu();
+        $this->version = $this->digest();
+        $this->readGroups($this->rows($input['groups'] ?? null), ($input['version'] ?? null) === $this->version);
         $this->readProducts($this->rows($input['products'] ?? null));
     }
 
@@ -42,7 +58,7 @@ class MenuDraft
      * - `group`: nhóm chưa lưu mang tên trong mẫu và phụ thu đã nhập, `options` theo khóa lựa chọn.
      * - `data`: đúng nhóm sẽ tạo khi `use` là `new`, để đưa thẳng vào OptionGroupWriter::save().
      * - `matches`: nhóm dùng chung quán đang có trùng tên. `same`: id nhóm tương đương khi có đúng một.
-     * - `use`: `new`, `none`, id trong `matches`, hoặc null là chưa quyết định.
+     * - `use`: `new`, `none`, id trong `matches`, hoặc null là chưa quyết định. Form có `version` cũ hoặc thiếu thì chỉ giữ id của `same`.
      * - `name`, `prices`: những gì ô nhập phải hiện lại, kể cả khi sai. Giá sai được tính là 0.
      * - `needed`: có món đang chọn dùng tới.
      *
@@ -59,7 +75,7 @@ class MenuDraft
      *
      * `price` là những gì ô nhập phải hiện lại, `prices` là giá khách trả.
      *
-     * @return array<string, array{key: string, name: string, existing: ?Category, products: array<string, array{key: string, product: Product, exists: bool, on: bool, price: string, state: string, reason: string, prices: list<array{name: ?string, total: int}>}>}>
+     * @return array<string, array{key: string, name: string, existing: ?Category, products: array<string, array{key: string, product: Product, exists: bool, on: bool, price: string, state: string, reason: string, prices: list<array{name: ?string, total: int, from: bool}>}>}>
      */
     public function categories(): array
     {
@@ -69,15 +85,7 @@ class MenuDraft
     /** Mã của mẫu và những gì quán đang có mà trang xem trước hiện ra. Không phụ thuộc vào những gì đang nhập. */
     public function version(): string
     {
-        return Digest::of([
-            $this->key,
-            $this->template,
-            array_map(fn (array $category) => [$category['existing']?->only(['id', 'name', 'is_active']), array_column($category['products'], 'exists')], $this->categories),
-            array_map(fn (array $row) => $row['matches']->map(fn (OptionGroup $group) => [
-                $group->only(['id', 'name', 'is_multiple', 'is_required', 'max_select']),
-                $group->options->map(fn (Option $option) => $option->only(['id', 'name', 'price', 'is_available', 'is_default']))->all(),
-            ])->all(), $this->groups),
-        ]);
+        return $this->version;
     }
 
     /**
@@ -102,18 +110,45 @@ class MenuDraft
         return ['state' => 'ready', 'reason' => 'Thêm nhanh được'];
     }
 
-    private function readGroups(array $input): void
+    /** Những gì quán đang có trùng tên với mẫu. So tên trong PHP vì MySQL và SQLite so chữ có dấu khác nhau. */
+    private function readMenu(): void
     {
-        // So tên trong PHP vì MySQL và SQLite so chữ có dấu khác nhau.
-        $shared = OptionGroup::shared()->orderBy('id')->get()->groupBy(fn (OptionGroup $group) => Text::comparable($group->name));
-        $matches = [];
+        $this->shared = OptionGroup::shared()->orderBy('id')->get()->groupBy(fn (OptionGroup $group) => Text::comparable($group->name));
         foreach ($this->template['groups'] as $key => $preset) {
-            $matches[$key] = ($preset['own'] ?? false) ? new Collection : $shared->get(Text::comparable($preset['name']), new Collection);
+            $this->matches[$key] = ($preset['own'] ?? false) ? new Collection : $this->shared->get(Text::comparable($preset['name']), new Collection);
         }
-        (new Collection(Arr::collapse($matches)))->load('options');
+        (new Collection(Arr::collapse($this->matches)))->load('options');
 
+        // Dòng sau đè dòng trước: có hai danh mục trùng tên thì lấy cái đang hiện, rồi tới cái có trước.
+        $categories = Category::orderBy('is_active')->orderByDesc('id')->get(['id', 'name', 'is_active'])
+            ->keyBy(fn (Category $category) => Text::comparable($category->name));
+        $products = Product::pluck('name')->mapWithKeys(fn (string $name) => [Text::comparable($name) => true]);
+        foreach ($this->template['categories'] as $key => $category) {
+            $this->existing[$key] = $categories->get(Text::comparable($category['name']));
+            $this->exists[$key] = array_map(fn (array $item) => $products->has(Text::comparable($item['name'])), $category['products']);
+        }
+    }
+
+    private function digest(): string
+    {
+        return Digest::of([
+            $this->key,
+            $this->template,
+            array_map(fn (?Category $category) => $category?->only(['id', 'name', 'is_active']), $this->existing),
+            $this->exists,
+            array_map(fn (Collection $matches) => $matches->map(fn (OptionGroup $group) => [
+                $group->only(['id', 'name', 'is_multiple', 'is_required', 'max_select']),
+                $group->options->map(fn (Option $option) => $option->only(['id', 'name', 'price', 'is_available', 'is_default']))->all(),
+            ])->all(), $this->matches),
+        ]);
+    }
+
+    /** @param  bool  $fresh  Quán và mẫu vẫn y như lúc chủ quán mở form. */
+    private function readGroups(array $input, bool $fresh): void
+    {
         foreach ($this->template['groups'] as $key => $preset) {
             $row = $input[$key] ?? null;
+            $matches = $this->matches[$key];
             $data = $this->keyedByName(OptionGroupWriter::fromPreset($preset));
             $typed = is_array($row['prices'] ?? null) ? $row['prices'] : [];
             $prices = [];
@@ -122,20 +157,20 @@ class MenuDraft
                 $data['options'][$o]['price'] = $this->price($prices[$o]);
             }
             $group = OptionGroupWriter::draft($data);
-            $same = $matches[$key]->filter(fn (OptionGroup $match) => $this->shape($match) === $this->shape($group));
+            $same = $matches->filter(fn (OptionGroup $match) => $this->shape($match) === $this->shape($group));
             $same = $same->count() === 1 ? $same->first()->id : null;
-            $taken = $matches[$key]->isNotEmpty();
-            $name = $taken ? $this->typed($row ?? [], 'name', $this->suggestName($preset['name'], $shared->has(...))) : $preset['name'];
+            $taken = $matches->isNotEmpty();
+            $name = $taken ? $this->typed($row ?? [], 'name', $this->suggestName($preset['name'], $this->shared->has(...))) : $preset['name'];
 
             $this->groups[$key] = [
                 'key' => $key,
                 'own' => $preset['own'] ?? false,
                 'group' => $group,
                 'data' => ['name' => $name] + $data,
-                'matches' => $matches[$key],
+                'matches' => $matches,
                 'same' => $same,
-                'warnings' => $matches[$key]->mapWithKeys(fn (OptionGroup $match) => [$match->id => $this->warning($match, $group)])->filter()->all(),
-                'use' => $this->choice($row, $matches[$key], $taken ? $same : 'new'),
+                'warnings' => $matches->mapWithKeys(fn (OptionGroup $match) => [$match->id => $this->warning($match, $group)])->filter()->all(),
+                'use' => $this->choice($row, $fresh ? $matches->modelKeys() : [$same], $taken, $taken ? $same : 'new'),
                 'name' => $name,
                 'prices' => $prices,
                 'needed' => false,
@@ -145,10 +180,6 @@ class MenuDraft
 
     private function readProducts(array $input): void
     {
-        $names = Product::pluck('name')->mapWithKeys(fn (string $name) => [Text::comparable($name) => true]);
-        // Dòng sau đè dòng trước: có hai danh mục trùng tên thì lấy cái đang hiện.
-        $existing = Category::orderBy('is_active')->orderByDesc('id')->get(['id', 'name', 'is_active'])
-            ->keyBy(fn (Category $category) => Text::comparable($category->name));
         $attached = array_map(fn (array $row) => match ($row['use']) {
             'new' => (clone $row['group'])->setAttribute('name', $row['name']),
             'none', null => null,
@@ -156,11 +187,11 @@ class MenuDraft
         }, $this->groups);
 
         foreach ($this->template['categories'] as $c => $category) {
-            $current = $existing->get(Text::comparable($category['name']));
+            $current = $this->existing[$c];
             $products = [];
             foreach ($category['products'] as $key => $item) {
                 $row = $input[$key] ?? null;
-                $exists = $names->has(Text::comparable($item['name']));
+                $exists = $this->exists[$c][$key];
                 $price = $this->typed($row ?? [], 'price', $item['price']);
                 $product = new Product([
                     'name' => $item['name'], 'price' => $this->price($price), 'image_style' => $category['image_style'],
@@ -194,17 +225,23 @@ class MenuDraft
         return ['options' => array_combine($keys, $data['options']), 'default' => isset($data['default']) ? $keys[$data['default']] : null] + $data;
     }
 
-    /** @param  ?array  $row  Null khi form không có nhóm này: mẫu vừa thêm nó, hoặc chưa gửi gì. */
-    private function choice(?array $row, Collection $matches, int|string|null $initial): int|string|null
+    /**
+     * @param  ?array  $row  Null khi form không có nhóm này: mẫu vừa thêm nó, hoặc chưa gửi gì.
+     * @param  list<?int>  $ids  Nhóm đang có mà form được phép trỏ tới. Quán vừa đổi thì chỉ còn nhóm tương đương:
+     *                           form gửi cùng một id dù máy chọn sẵn hay chủ quán tự chọn, nên không biết đã ai xem nội dung mới chưa.
+     */
+    private function choice(?array $row, array $ids, bool $taken, int|string|null $initial): int|string|null
     {
         $use = $row['use'] ?? null;
         // Ô tên chỉ có khi trùng tên. Thiếu nó là lúc mở form chưa trùng, nên chủ quán chưa được hỏi.
-        if ($row === null || ($use === 'new' && $matches->isNotEmpty() && ! array_key_exists('name', $row))) {
+        if ($row === null || ($use === 'new' && $taken && ! array_key_exists('name', $row))) {
             return $initial;
         }
+        if (in_array($use, ['new', 'none'], true)) {
+            return $use;
+        }
 
-        return in_array($use, ['new', 'none'], true) ? $use
-            : $matches->first(fn (OptionGroup $match) => is_scalar($use) && (string) $use === (string) $match->id)?->id;
+        return Arr::first(array_filter($ids), fn (int $id) => is_scalar($use) && (string) $use === (string) $id);
     }
 
     /** Những gì làm hai nhóm hỏi khách cùng một câu. Không kể thứ tự, phụ thu, chữ in, còn hay hết. */
@@ -241,16 +278,23 @@ class MenuDraft
         }
     }
 
-    /** @return list<array{name: ?string, total: int}> Theo nhóm bắt buộc đầu tiên có phụ thu, đã cộng phụ thu chọn sẵn của các nhóm khác. */
+    /**
+     * Theo nhóm bắt buộc đầu tiên có phụ thu, đã cộng phụ thu chọn sẵn của các nhóm khác.
+     * `from`: còn nhóm khác khách phải tự chọn, nên giá này là thấp nhất.
+     *
+     * @return list<array{name: ?string, total: int, from: bool}>
+     */
     private function prices(Product $product): array
     {
         $group = $product->optionGroups->first(fn (OptionGroup $group) => $group->is_required && $group->availableOptions()->max('price') > 0);
         if (! $group) {
-            return [['name' => null, 'total' => $product->displayPrice()]];
+            return [['name' => null, 'total' => $product->displayPrice(), 'from' => $product->hasFromPrice()]];
         }
         $others = (clone $product)->setRelation('optionGroups', $product->optionGroups->reject(fn (OptionGroup $other) => $other === $group));
 
-        return $group->availableOptions()->map(fn (Option $option) => ['name' => $option->name, 'total' => $others->displayPrice() + $option->price])->values()->all();
+        return $group->availableOptions()->map(fn (Option $option) => [
+            'name' => $option->name, 'total' => $others->displayPrice() + $option->price, 'from' => $others->hasFromPrice(),
+        ])->values()->all();
     }
 
     private function rows(mixed $value): array
