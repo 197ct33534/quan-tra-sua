@@ -36,6 +36,7 @@
         <p class="panel p-8 text-center">Chưa có nhóm lựa chọn nào.@if($isOwner) Bạn bấm một mẫu bên dưới để bắt đầu.@endif</p>
     @endforelse
 
+    @include('admin.own-options._summary')
     @if($isOwner)
         <section class="flex flex-wrap items-center gap-2">
             <h2 class="mr-1 font-sans text-base font-semibold tracking-normal">Dùng mẫu có sẵn:</h2>

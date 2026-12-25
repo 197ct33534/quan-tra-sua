@@ -669,7 +669,9 @@ class AdminOptionGroupTest extends TestCase
         $this->assertTrue($private->fresh()->is_available);
 
         $this->actingAs($this->user('staff'));
-        $this->get(route('admin.option-groups.index'))->assertSee('Trân châu đen')->assertDontSee('Thêm nhóm')->assertDontSee('Dùng mẫu có sẵn')->assertDontSee('Nhỏ');
+        $this->get(route('admin.option-groups.index'))->assertSee('Trân châu đen')->assertDontSee('Thêm nhóm')->assertDontSee('Dùng mẫu có sẵn')
+            // Nhóm riêng chỉ hiện dạng gộp, không có công tắc của từng món.
+            ->assertSee('Size · Nhỏ')->assertDontSee(route('admin.options.availability', $private));
         $this->postJson(route('admin.options.availability', $shared), [])->assertJsonValidationErrors('available');
         $this->postJson(route('admin.options.availability', $shared), ['available' => true])->assertExactJson(['is_available' => true]);
 

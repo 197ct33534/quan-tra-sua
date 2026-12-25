@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\OptionGroupController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Admin\OwnOptionController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SettingController;
@@ -16,9 +17,9 @@ use App\Http\Controllers\MenuController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\ThemeController;
 use App\Http\Controllers\TrackOrderController;
-use App\Http\Controllers\SearchController;
 use Illuminate\Support\Facades\Route;
 
 // ---------------- Public / Storefront ----------------
@@ -85,6 +86,8 @@ Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/products/{product}/availability', [AdminProductController::class, 'availability'])->name('products.availability');
     Route::get('/option-groups', [OptionGroupController::class, 'index'])->name('option-groups.index');
     Route::post('/options/{option}/availability', [OptionGroupController::class, 'availability'])->name('options.availability');
+    Route::get('/own-options', [OwnOptionController::class, 'show'])->name('own-options.show');
+    Route::put('/own-options', [OwnOptionController::class, 'update'])->name('own-options.update');
     Route::get('/toppings', fn () => redirect()->route('admin.option-groups.index', status: 301));
 
     Route::middleware('admin')->group(function () {
