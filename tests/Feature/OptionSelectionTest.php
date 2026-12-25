@@ -424,4 +424,12 @@ class OptionSelectionTest extends TestCase
         $this->migration()->up();
         $this->assertSame(0, OptionGroup::count());
     }
+
+    public function test_shared_groups_of_a_product_can_be_listed(): void
+    {
+        $product = $this->asDrink(\App\Models\Category::create(['name' => 'Nước', 'slug' => 'nuoc'])->products()
+            ->create(['name' => 'Trà', 'slug' => 'tra-chung', 'price' => 10000]));
+
+        $this->assertSame(['Đường', 'Đá', 'Topping'], $product->optionGroups()->shared()->pluck('name')->all());
+    }
 }

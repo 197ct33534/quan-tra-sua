@@ -35,7 +35,7 @@ class OptionGroup extends Model
 
     public function scopeShared($query)
     {
-        return $query->whereNull('product_id');
+        return $query->whereNull('option_groups.product_id'); // ghi rõ bảng vì bảng nối cũng có cột này
     }
 
     /** @return Collection<int, Option> */
