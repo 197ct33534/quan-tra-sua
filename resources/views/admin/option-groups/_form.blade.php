@@ -7,6 +7,7 @@
     <section class="panel p-5">
         @include('admin.option-groups._editor', ['prefix' => '', 'group' => $values])
     </section>
+    @include('admin.partials.label-preview')
     <section class="panel p-5">
         <h2 class="text-lg">Áp dụng cho</h2>
         <p class="hint">Chọn những món sẽ hỏi khách câu này. Món mới gắn nhận thứ tự ở trên, món đã gắn giữ thứ tự của nó.</p>

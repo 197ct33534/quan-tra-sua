@@ -97,5 +97,6 @@ Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(fun
         Route::resource('categories', AdminCategoryController::class)->except('show');
         Route::resource('products', AdminProductController::class)->except(['index', 'show']);
         Route::resource('option-groups', OptionGroupController::class)->except(['index', 'show']);
+        Route::post('label-preview', [OptionGroupController::class, 'labelPreview'])->name('label-preview');
     });
 });

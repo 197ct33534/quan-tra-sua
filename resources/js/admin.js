@@ -154,6 +154,75 @@ if (optionForm) {
     showTotals();
 }
 
+// Tem mẫu: gửi form đang sửa, vẽ trang tem thật trong khung rồi đếm số tem. Hỏng thì ẩn mục này, không chặn việc lưu.
+const labelPreview = document.querySelector('[data-label-preview]');
+if (labelPreview && optionForm) {
+    const box = labelPreview.querySelector('[data-label-frame]');
+    const MM = 96 / 25.4;
+    let turn = 0;
+    let timer;
+
+    // labels.js khóa nút In trong lúc chia tem, và chỉ giữ lớp `ready` khi chia xong.
+    const settled = (frame) => new Promise((resolve, reject) => {
+        const deadline = Date.now() + 5000;
+        const check = () => {
+            const page = frame.contentDocument;
+            if (page.body.classList.contains('ready') && !page.getElementById('print-labels').disabled) resolve(page);
+            else if (Date.now() > deadline) reject(new Error('Tem mẫu chưa chia xong'));
+            else setTimeout(check, 50);
+        };
+        frame.addEventListener('load', check, { once: true });
+    });
+
+    const draw = async () => {
+        const mine = ++turn;
+        const data = new FormData(optionForm);
+        ['_method', 'image', 'products[]'].forEach((name) => data.delete(name));
+        const frame = document.createElement('iframe');
+        try {
+            const response = await fetch(labelPreview.dataset.labelPreview, {
+                method: 'POST', headers: { Accept: 'text/html' }, body: new URLSearchParams(data),
+            });
+            if (!response.ok || response.redirected) throw new Error('Không tải được tem mẫu');
+            const html = await response.text();
+            if (mine !== turn) return;
+
+            // Khung phải được bày ra thì mới đo được chữ, nên giấu bằng visibility chứ không dùng hidden.
+            labelPreview.hidden = false;
+            frame.title = 'Tem mẫu';
+            frame.tabIndex = -1;
+            frame.style.cssText = `position:absolute;top:0;left:0;visibility:hidden;border:0;transform-origin:0 0;pointer-events:none;width:50mm;height:30mm`;
+            frame.srcdoc = html.replace('</head>', `<style>button,#label-warning{display:none!important}html{overflow:hidden}
+                @media screen{article,article.multi{margin:0 0 2mm;outline:1px solid #000;outline-offset:-1px}}</style></head>`);
+            const ready = settled(frame);
+            box.append(frame);
+            const count = (await ready).querySelectorAll('article').length;
+            if (mine !== turn) return;
+
+            const height = count * 32 - 2;
+            const scale = Math.min(1.6, box.clientWidth / (50 * MM));
+            box.style.height = `${height * MM * scale}px`;
+            frame.style.height = `${height}mm`;
+            frame.style.transform = `scale(${scale})`;
+            frame.style.visibility = 'visible';
+            box.replaceChildren(frame);
+            labelPreview.querySelector('[data-label-result]').textContent = count === 1 ? 'Vừa 1 tem' : `Cần ${count} tem, nên đặt chữ in ngắn hơn`;
+            labelPreview.querySelector('[data-label-note]').textContent = decodeURIComponent(response.headers.get('X-Label-Note') ?? '');
+        } catch {
+            if (mine === turn) labelPreview.hidden = true;
+        } finally {
+            if (frame.style.visibility !== 'visible') frame.remove();
+        }
+    };
+    const later = () => {
+        clearTimeout(timer);
+        timer = setTimeout(draw, 500);
+    };
+    optionForm.addEventListener('input', later);
+    optionForm.addEventListener('change', later);
+    draw();
+}
+
 // Bàn đơn: hỏi máy chủ mỗi 20 giây, chỉ vẽ lại khi có thay đổi. Chuông chỉ kêu sau khi người dùng bật.
 const desk = document.getElementById('order-desk');
 if (desk) {

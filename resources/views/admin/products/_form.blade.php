@@ -39,6 +39,7 @@
             <template>@include('admin.products._own', ['key' => 'GROUP_KEY', 'group' => $blankGroup])</template>
             <button type="button" class="btn btn-line" data-add-group data-js><x-icon name="plus" />Thêm nhóm riêng</button>
         </section>
+        @include('admin.partials.label-preview')
     </div>
     <div class="grid items-start gap-5 sm:grid-cols-2 xl:grid-cols-1">
         <section class="panel p-5">

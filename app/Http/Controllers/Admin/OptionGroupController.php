@@ -8,10 +8,13 @@ use App\Http\Requests\OptionGroupRequest;
 use App\Models\Category;
 use App\Models\Option;
 use App\Models\OptionGroup;
+use App\Models\Order;
+use App\Services\LabelSample;
 use App\Services\OptionGroupWriter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -93,6 +96,18 @@ class OptionGroupController extends Controller
         }
 
         return redirect()->route('admin.option-groups.index')->with('success', 'Đã xóa nhóm lựa chọn.');
+    }
+
+    /** Trang tem với một ly mẫu, dựng từ form đang sửa và chưa lưu. */
+    public function labelPreview(Request $request, LabelSample $sample): Response
+    {
+        $this->keepFlash();
+        ['item' => $item, 'note' => $note] = $sample->build($request->post());
+        $order = new Order(['order_code' => 'TS260101ABCD', 'customer_name' => 'Tên khách']);
+        $order->setRelation('items', collect([$item]));
+
+        return response()->view('admin.orders.labels', compact('order'))
+            ->withHeaders($note ? ['X-Label-Note' => rawurlencode($note)] : []);
     }
 
     private function save(OptionGroup $group, OptionGroupRequest $request): void
