@@ -54,7 +54,7 @@ class OpenPageAcrossChangesTest extends TestCase
             'toppings' => [['id' => 1, 'name' => 'Kem', 'price' => 5000]], 'options_fee' => 15000, 'unit_price' => 40000, 'quantity' => 2, 'line_total' => 80000, 'note' => null,
         ]]]);
 
-        $this->get('/gio-hang')->assertOk()->assertSee('Lớn (L) +10.000đ | 50% đường | Không đá | Kem')->assertSee('Bạn chọn lại giúp quán nhé.');
+        $this->get('/gio-hang')->assertOk()->assertSeeText('Lớn (L) +10.000đ | 50% đường | Không đá | Kem')->assertSee('Bạn chọn lại giúp quán nhé.');
         // Không điền sẵn mặc định: khách tưởng đó là lựa chọn cũ của mình.
         $this->assertStringNotContainsString(' checked', $this->get("/san-pham/tra-dao?edit=$row")->assertOk()->getContent());
     }

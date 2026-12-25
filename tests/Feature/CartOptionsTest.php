@@ -76,7 +76,7 @@ class CartOptionsTest extends TestCase
 
         $this->post('/gio-hang/them', $this->itemForm($this->tea, ['Size M', 'Kem']));
         $this->assertCount(2, $this->cart->items());
-        $this->get('/gio-hang')->assertSee('Size M | 100% Đường | 100% Đá | Topping Kem, Trân châu');
+        $this->get('/gio-hang')->assertSeeText('Size M | 100% Đường | 100% Đá | Topping Kem, Trân châu');
     }
 
     public function test_missing_required_choice_is_refused_and_old_style_forms_never_add(): void
