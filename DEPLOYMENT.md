@@ -48,6 +48,7 @@ sudo chown "$USER":www-data /var/www/quan-tra-sua
 git clone <url-repo> /var/www/quan-tra-sua
 cd /var/www/quan-tra-sua
 cp .env.example .env
+composer install --no-dev --optimize-autoloader
 php artisan key:generate
 sudo usermod -aG www-data "$USER"
 ```
@@ -93,14 +94,22 @@ chmod +x deploy.sh
 
 Script làm lần lượt, lỗi ở bước nào thì dừng ở bước đó:
 
-1. Từ chối chạy nếu trên máy chủ có tệp code bị sửa mà chưa commit, hoặc có commit riêng.
+1. Kiểm tra trước khi đụng tới site. Script từ chối chạy nếu: một lần triển khai khác đang chạy, có tệp code bị sửa mà chưa commit, máy chủ có commit chưa đẩy lên repo, bản mới sẽ ghi đè một tệp lạ đang có trên máy chủ, hoặc `BACKUP_DIR` không hợp lệ.
 2. Xem bản mới có migration nào phải kiểm tra tay không (tệp migration có dòng `@can-kiem-tra`).
 3. Bật bảo trì. Khách thấy trang "Trang đang bảo trì".
 4. Sao lưu cơ sở dữ liệu và kiểm tra bản sao trọn vẹn.
 5. Kéo code, `composer install`, `npm ci`, `npm run build`, `php artisan migrate --force`, tạo `public/storage` nếu chưa có, nạp lại config/route/view cache, rồi `chown`/`chmod` `storage` và `bootstrap/cache` cho `www-data`.
 6. Mở bán lại.
 
-Cài lần đầu, khi chưa có thư mục `vendor` hay bảng nào, script bỏ qua bước 2, 3, 4 và 6.
+Cài lần đầu, khi cơ sở dữ liệu chưa có bảng nào, script bỏ qua bước 2, 3, 4 và 6. Chuyển sang máy chủ mới với cơ sở dữ liệu đã có đơn thì không tính là cài lần đầu: script cài `vendor` rồi vẫn kiểm tra, bảo trì và sao lưu đầy đủ.
+
+Mất kết nối SSH giữa chừng thì script dừng và site ở lại chế độ bảo trì. Chạy trong `tmux` để script chạy tiếp dù mất mạng, kết nối lại thì gõ `tmux attach -t deploy`:
+
+```bash
+sudo apt install -y tmux
+tmux new -s deploy
+./deploy.sh
+```
 
 ### Hai cách chạy
 
@@ -115,9 +124,18 @@ Bản có migration `@can-kiem-tra` chỉ chạy được bằng cách thứ hai
 php artisan up
 ```
 
+Từ lúc cách thứ hai chạy tới bước migrate cho tới khi bạn gõ `php artisan up`, script từ chối mọi lần chạy thiếu `--kiem-tra`, kể cả khi lần trước bị lỗi. Nhờ vậy site không tự mở bán khi dữ liệu mới chuyển chưa có ai xem.
+
 ### Khi script báo lỗi
 
-Script in tên bước bị lỗi, đường dẫn bản sao lưu và cho biết site có đang bảo trì không. Nếu site đang bảo trì, nó giữ nguyên như vậy để không ai đặt hàng trên bản cập nhật dở. Sửa lỗi rồi chạy lại `./deploy.sh`: script chạy tiếp và giữ link bí mật cũ. Nếu báo thiếu tệp trong `vendor`, chạy `composer install --no-dev --optimize-autoloader` trước. Muốn bỏ bản mới thì xem mục **Quay lui**.
+Script in tên bước bị lỗi, đường dẫn bản sao lưu và cho biết site có đang bảo trì không. Nếu site đang bảo trì, nó giữ nguyên như vậy để không ai đặt hàng trên bản cập nhật dở. Sửa lỗi rồi chạy lại, script chạy tiếp và giữ link bí mật cũ. Dùng đúng lệnh mà script in ở dòng cuối. Lần trước chạy với `--kiem-tra` thì lần này cũng phải có:
+
+| Lần trước chạy | Chạy lại bằng |
+| --- | --- |
+| `./deploy.sh` | `./deploy.sh` |
+| `./deploy.sh --kiem-tra` | `./deploy.sh --kiem-tra` |
+
+Nếu báo thiếu tệp trong `vendor`, chạy `composer install --no-dev --optimize-autoloader` trước. Muốn bỏ bản mới thì xem mục **Quay lui**.
 
 ### Bản sao lưu
 
@@ -126,6 +144,8 @@ Mặc định nằm ở `~/sao-luu/{tên thư mục dự án}`, tên tệp có n
 ```bash
 BACKUP_DIR=/mnt/sao-luu/quan ./deploy.sh
 ```
+
+`BACKUP_DIR` phải là đường dẫn đầy đủ và nằm ngoài thư mục dự án.
 
 **Bản sao lưu có tên, số điện thoại và địa chỉ của khách.** Không để trong thư mục dự án hay thư mục web, không gửi qua chat hay email. Script không tự xóa bản cũ, thỉnh thoảng xóa bớt để khỏi đầy ổ đĩa.
 
@@ -202,29 +222,41 @@ Khôi phục bản sao lưu và quay về bản code trước. Không mất gì,
 
 `deploy.sh` in sẵn hai thứ cần dùng: **Bản code lúc bắt đầu** và **Bản sao lưu**. Nếu đã chạy lại script nhiều lần vì lỗi, dùng hai giá trị của **lần chạy đầu tiên**, vì các bản sao lưu sau đó có thể chứa dữ liệu đã đổi dở.
 
-Giữ site ở chế độ bảo trì, thay `BAN_CU` và `TEP_SAO_LUU` rồi chạy từng lệnh. Lệnh nào lỗi thì dừng lại:
+Giữ site ở chế độ bảo trì, thay `BAN_CU` và `TEP_SAO_LUU` bằng hai giá trị trên. Chạy lần lượt từng khối, khối nào có lỗi thì dừng lại.
+
+**1. Kiểm tra tệp sao lưu còn nguyên.** Không in gì là tốt. Báo lỗi thì dừng ở đây, không chạy các khối sau:
 
 ```bash
 cd /var/www/quan-tra-sua
 gunzip -t TEP_SAO_LUU
+```
 
+**2. Đưa code về bản cũ:**
+
+```bash
 git reset --hard BAN_CU
 composer install --no-dev --optimize-autoloader --no-interaction
 npm ci
 npm run build
 php artisan config:clear
+```
 
+**3. Xóa dữ liệu hiện tại và nạp bản sao lưu.** Lệnh đầu xóa mọi bảng, kể cả bảng do bản mới tạo thêm, và không hoàn tác được. Chỉ chạy khi khối 1 không báo lỗi. `mysql` hỏi mật khẩu trong `DB_PASSWORD`:
+
+```bash
 php artisan db:wipe --force
 gunzip -c TEP_SAO_LUU | mysql -u trasua -p tra_sua_shop
+```
 
+**4. Nạp lại cache và quyền thư mục:**
+
+```bash
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 sudo chown -R www-data:www-data storage bootstrap/cache
 sudo chmod -R ug+rwx storage bootstrap/cache
 ```
-
-`gunzip -t` không in gì là tệp còn nguyên. `db:wipe` xóa mọi bảng, kể cả bảng do bản mới tạo thêm, nên chỉ chạy khi `gunzip -t` không báo lỗi. `mysql` hỏi mật khẩu trong `DB_PASSWORD`.
 
 Vào site bằng link bí mật, xem thực đơn và vài đơn gần nhất. Đúng rồi thì `php artisan up`.
 

@@ -3,6 +3,8 @@
 set -Eeuo pipefail
 
 TEP_BAO_TRI=storage/framework/down
+# Có tệp này khi một lần chạy --kiem-tra đã tới bước migrate mà site chưa được mở bán lại.
+TEP_CHO_KIEM_TRA=storage/framework/cho-kiem-tra
 
 buoc_hien_tai="khởi động"
 lan_dau=0
@@ -11,6 +13,7 @@ ban_moi=
 ban_cu=
 tep_sao_luu=
 trang_thai=
+lenh_chay_lai=./deploy.sh
 
 buoc() {
     buoc_hien_tai=$1
@@ -24,19 +27,21 @@ tinh_trang_site() {
         if [ "$chua_doi_gi" = 1 ]; then
             echo "Code và dữ liệu chưa đổi. Muốn bán tiếp bằng bản cũ: php artisan up"
         else
-            echo "Sửa lỗi rồi chạy lại ./deploy.sh, hoặc làm theo mục Quay lui trong DEPLOYMENT.md."
+            echo "Muốn bỏ bản mới thì làm theo mục Quay lui trong DEPLOYMENT.md."
         fi
     elif [ "$lan_dau" = 1 ]; then
-        echo "Đang cài lần đầu nên không bật bảo trì. Sửa lỗi rồi chạy lại ./deploy.sh."
+        echo "Đang cài lần đầu nên không bật bảo trì."
     else
         echo "Site đang chạy chưa bị đụng tới."
     fi
+    echo "Xử lý xong thì chạy lại: $lenh_chay_lai"
 }
 
 bao_loi() {
     # Lỗi trong $( ) được báo một lần ở shell chính.
     (( BASH_SUBSHELL == 0 )) || exit "$1"
-    trap - ERR INT TERM
+    trap - ERR
+    trap '' HUP INT TERM
     {
         echo
         echo "LỖI ở bước: $buoc_hien_tai"
@@ -52,16 +57,63 @@ tu_choi() {
     exit 1
 }
 
+dat_lenh_chay_lai() {
+    lenh_chay_lai="./deploy.sh$1"
+    if [ -n "${BACKUP_DIR:-}" ]; then
+        lenh_chay_lai="BACKUP_DIR=$(printf %q "$BACKUP_DIR") $lenh_chay_lai"
+    fi
+}
+
 doc_bi_mat() {
     [ -e "$TEP_BAO_TRI" ] || return 0
     php -r 'echo json_decode(file_get_contents($argv[1]), true)["secret"] ?? "";' "$TEP_BAO_TRI"
 }
 
-# Cài lần đầu thì chưa có gì để bảo trì hay sao lưu. Site đang bảo trì chắc chắn không phải cài lần đầu.
+# Bản sao lưu có thông tin khách, để trong dự án thì có thể tải được từ web hoặc bị đưa vào git.
+xem_thu_muc_sao_luu() {
+    if [[ $1 != /* ]]; then
+        tu_choi "BACKUP_DIR phải là đường dẫn đầy đủ, bắt đầu bằng dấu /: $1"
+    fi
+    if [[ "$(realpath -m "$1")/" == "$(realpath .)"/* ]]; then
+        tu_choi "BACKUP_DIR phải nằm ngoài thư mục dự án: $1"
+    fi
+}
+
+# Lần chạy --kiem-tra trước có thể đã đổi dữ liệu mà chưa ai xem. Site không còn bảo trì
+# nghĩa là người triển khai đã tự mở bán, nên dấu này hết tác dụng.
+xem_lan_kiem_tra_truoc() {
+    if [ ! -e "$TEP_CHO_KIEM_TRA" ]; then return; fi
+    if [ ! -e "$TEP_BAO_TRI" ]; then
+        rm "$TEP_CHO_KIEM_TRA"
+    elif [ "$kiem_tra" = 0 ]; then
+        dat_lenh_chay_lai ' --kiem-tra'
+        tu_choi "Lần chạy --kiem-tra trước chưa được mở bán lại, nên lần này cũng phải có --kiem-tra." \
+            "Nếu đã kiểm tra xong và mọi thứ đúng, chỉ cần mở bán lại: php artisan up"
+    fi
+}
+
+# Tìm tệp chưa theo dõi mà bản mới sẽ ghi đè. git pull báo lỗi với tệp lạ,
+# nhưng ghi đè tệp trong .gitignore mà không báo.
+xem_tep_bi_ghi_de() {
+    local tep loi bi_de=()
+    while IFS= read -r -d '' tep; do
+        if [ -L "$tep" ] || { [ -e "$tep" ] && [ ! -d "$tep" ]; }; then bi_de+=("  $tep"); fi
+    done < <(git diff --name-only -z --no-renames --diff-filter=A HEAD "$ban_moi")
+    if (( ${#bi_de[@]} > 0 )); then
+        tu_choi "Bản mới sẽ ghi đè tệp đang có trên máy chủ. Chuyển các tệp này đi chỗ khác:" "${bi_de[@]}"
+    fi
+    # Chạy thử đúng phép thay tệp của git pull, để bắt các xung đột còn lại giữa tệp và thư mục.
+    loi=$(git -c core.fileMode=false read-tree -n -m -u HEAD "$ban_moi" 2>&1) \
+        || tu_choi "Không kéo được bản mới về vì vướng tệp trên máy chủ:" "$loi"
+}
+
+# Chỉ khi chưa có bảng migration mới là cài lần đầu: chưa có gì để bảo trì hay sao lưu.
+# Thiếu vendor thì chưa đủ để kết luận, vì clone mới có thể trỏ vào cơ sở dữ liệu đã có đơn.
 xem_co_phai_lan_dau() {
-    if [ ! -e "$TEP_BAO_TRI" ] && [ ! -d vendor ]; then
-        lan_dau=1
-    elif ! trang_thai=$(php artisan migrate:status --no-ansi 2>&1); then
+    if [ ! -d vendor ]; then
+        composer install --no-dev --optimize-autoloader --no-interaction
+    fi
+    if ! trang_thai=$(php artisan migrate:status --no-ansi 2>&1); then
         if [ ! -e "$TEP_BAO_TRI" ] && [[ $trang_thai == *"Migration table not found"* ]]; then
             lan_dau=1
         else
@@ -83,15 +135,19 @@ xem_dau_can_kiem_tra() {
         grep -Eq "^[[:space:]]*${ten}[[:space:]].*Ran[[:space:]]*$" <<< "$trang_thai" || cho+=("  $ten")
     done <<< "$danh_sach"
     if (( ${#cho[@]} > 0 )); then
-        tu_choi "Bản này có migration phải kiểm tra tay trước khi mở bán:" "${cho[@]}" "Chạy: ./deploy.sh --kiem-tra"
+        dat_lenh_chay_lai ' --kiem-tra'
+        tu_choi "Bản này có migration phải kiểm tra tay trước khi mở bán, nên phải chạy với --kiem-tra:" "${cho[@]}"
     fi
 }
 
 main() {
-    local kiem_tra=0 tham_so sua_do bi_mat='' ket_qua dia_chi thu_muc_sao_luu
+    local kiem_tra=0 tham_so sua_do kieu_bao_tri bi_mat='' ket_qua dia_chi thu_muc_sao_luu
     cd "$(dirname "$0")"
     trap 'bao_loi $?' ERR
-    trap 'bao_loi 130' INT TERM
+    trap 'bao_loi 129' HUP
+    trap 'bao_loi 130' INT
+    trap 'bao_loi 143' TERM
+    dat_lenh_chay_lai ''
 
     for tham_so in "$@"; do
         case "$tham_so" in
@@ -99,7 +155,17 @@ main() {
             *) tu_choi "Không hiểu tham số: $tham_so" "Cách dùng: ./deploy.sh [--kiem-tra]" ;;
         esac
     done
+    if [ "$kiem_tra" = 1 ]; then dat_lenh_chay_lai ' --kiem-tra'; fi
     thu_muc_sao_luu=${BACKUP_DIR:-$HOME/sao-luu/$(basename "$PWD")}
+    xem_thu_muc_sao_luu "$thu_muc_sao_luu"
+
+    exec 9> "$(git rev-parse --git-dir)/deploy.lock"
+    if ! flock -n 9; then
+        echo "Một lần triển khai khác đang chạy. Đợi nó xong rồi chạy lại: $lenh_chay_lai" >&2
+        exit 1
+    fi
+
+    xem_lan_kiem_tra_truoc
 
     buoc "kiểm tra thư mục code"
     # Bước chmod ở cuối đổi quyền vài tệp trong storage, đó không phải là sửa code.
@@ -112,14 +178,20 @@ main() {
     ban_cu=$(git rev-parse --short HEAD)
     ban_moi=$(git rev-parse --symbolic-full-name '@{u}')
     git fetch
-    if ! git merge-base --is-ancestor HEAD "$ban_moi" && ! git merge-base --is-ancestor "$ban_moi" HEAD; then
-        tu_choi "Máy chủ có commit riêng nên không kéo thẳng bản mới về được."
+    if ! git merge-base --is-ancestor HEAD "$ban_moi"; then
+        tu_choi "Máy chủ có commit riêng, chưa có trên repo. Đẩy commit đó lên repo hoặc bỏ nó đi."
     fi
+    xem_tep_bi_ghi_de
     xem_co_phai_lan_dau
 
     if [ "$lan_dau" = 0 ]; then
         if [ "$kiem_tra" = 0 ]; then
             xem_dau_can_kiem_tra
+        fi
+        # Script nhận biết site đang bảo trì qua tệp down, nên không dùng được kiểu lưu khác.
+        kieu_bao_tri=$(php artisan config:show app.maintenance.driver --no-ansi)
+        if [[ ! $kieu_bao_tri =~ [[:space:]]file[[:space:]]*$ ]]; then
+            tu_choi "Đặt APP_MAINTENANCE_DRIVER=file trong .env rồi chạy php artisan config:cache."
         fi
 
         buoc "bật bảo trì"
@@ -157,6 +229,9 @@ main() {
     npm run build
 
     buoc "cập nhật cơ sở dữ liệu"
+    if [ "$kiem_tra" = 1 ] && [ "$lan_dau" = 0 ]; then
+        touch "$TEP_CHO_KIEM_TRA"
+    fi
     php artisan migrate --force
 
     buoc "nạp lại cache"

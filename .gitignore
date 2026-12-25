@@ -19,6 +19,7 @@
 /public/hot
 /public/storage
 /storage/*.key
+/storage/framework/cho-kiem-tra
 /storage/pail
 /vendor
 Homestead.json
