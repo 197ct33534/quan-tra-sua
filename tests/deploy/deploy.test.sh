@@ -74,12 +74,18 @@ GIA
 CO_FLOCK=1
 if ! command -v flock > /dev/null; then
     CO_FLOCK=0
-    printf '#!/usr/bin/env bash\necho "flock $*" >> "$NHAT_KY"\n[ ! -e "$O/dang-khoa" ]\n' > "$TAM/bin/flock"
+    cat > "$TAM/bin/flock" <<'GIA'
+#!/usr/bin/env bash
+echo "flock $*" >> "$NHAT_KY"
+case "$*" in
+    *dang-ghi.lock*) [ ! -e "$O/dang-ghi" ] ;;
+    *) [ ! -e "$O/dang-khoa" ] ;;
+esac
+GIA
 fi
 # chmod chạy thật, vì đổi quyền tệp đã theo dõi có thể làm lần triển khai sau tưởng code bị sửa.
 printf '#!/usr/bin/env bash\necho "sudo $*" >> "$NHAT_KY"\n[ "$1" != chmod ] || "$@"\n' > "$TAM/bin/sudo"
 printf '#!/usr/bin/env bash\necho "git $*" >> "$NHAT_KY"\nexec "$GIT_THAT" "$@"\n' > "$TAM/bin/git"
-printf '#!/usr/bin/env bash\necho "sleep $*" >> "$NHAT_KY"\n' > "$TAM/bin/sleep"
 chmod +x "$TAM/bin/"*
 
 # ---------------------------------------------------------------- repo mẫu
@@ -173,9 +179,24 @@ th_binh_thuong() {
     grep -Eq '^php artisan down --render=errors::503 --retry=60 --secret=[0-9a-f]{32}$' "$NHAT_KY" || hong "sai lệnh down"
     grep -qxF "php artisan shop:backup $O/nha/sao-luu/quan --no-ansi" "$NHAT_KY" || hong "sai thư mục sao lưu mặc định"
     grep -qxF "php artisan migrate --force" "$NHAT_KY" || hong "sai lệnh migrate"
-    grep -A1 '^php artisan down' "$NHAT_KY" | grep -qx 'sleep 12' || hong "không chờ đơn đang đặt dở trước khi sao lưu"
+    if [ "$CO_FLOCK" = 0 ]; then
+        grep -A1 '^php artisan down' "$NHAT_KY" | grep -Eqx 'flock -x -w [0-9]+ storage/framework/dang-ghi.lock true' || hong "không chờ đơn đang ghi trước khi sao lưu"
+    fi
     grep -qxF "php artisan storage:link" "$NHAT_KY" || hong "thiếu storage:link"
     co_chu "$O/nha/sao-luu/quan/ban-sao.sql.gz"
+}
+
+th_don_dang_ghi_khong_xong() {
+    # Có flock thật thì giữ khóa thật, như một yêu cầu đang ghi đơn.
+    touch "$O/dang-ghi"
+    if [ "$CO_FLOCK" = 1 ]; then
+        ( flock -s 7; exec sleep 30 ) 7> "$O/quan/storage/framework/dang-ghi.lock" & local giu=$!
+        sleep .5
+    fi
+    CHO_GHI=1 trien_khai
+    if [ "$CO_FLOCK" = 1 ]; then kill "$giu"; fi
+    la_loi; la_buoc "down"; la_phien_ban cu; dang_bao_tri
+    co_chu "Vẫn còn yêu cầu đang ghi dữ liệu"
 }
 
 th_chay_lan_hai() {

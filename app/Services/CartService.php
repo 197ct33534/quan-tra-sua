@@ -158,7 +158,9 @@ class CartService
     /**
      * Đọc lại tên, giá và phụ thu của cả giỏ. Dòng không còn bán được thì giữ nguyên để khách tự xóa.
      *
-     * @return array{changes: list<array{name: string, old: int, new: int}>, error: ?string, products: Collection<int, Product>}
+     * `changes` gồm cả đổi giá (old, new là số tiền) và đổi tên món hay topping (old, new là tên).
+     *
+     * @return array{changes: list<array{name: string, old: int|string, new: int|string}>, error: ?string, products: Collection<int, Product>}
      */
     public function refresh(): array
     {
@@ -199,6 +201,12 @@ class CartService
 
             $extras = array_map(fn ($topping) => $this->toppingSnapshot($toppings->get($topping['id'])), $chosen);
             $fresh[$rowId] = array_replace($item, ['name' => $product->name], $this->priceSnapshot($product, $size, $extras, $item['quantity']));
+            $names = [[$item['name'], $product->name], ...array_map(null, array_column($chosen, 'name'), array_column($extras, 'name'))];
+            foreach ($names as [$old, $new]) {
+                if ($old !== $new) {
+                    $changes[] = ['name' => $new, 'old' => $old, 'new' => $new];
+                }
+            }
             if ($fresh[$rowId]['unit_price'] !== $item['unit_price']) {
                 $changes[] = ['name' => $product->name, 'old' => $item['unit_price'], 'new' => $fresh[$rowId]['unit_price']];
             }
@@ -212,29 +220,33 @@ class CartService
     }
 
     /**
-     * @param  list<array{name: string, old: int, new: int}>  $changes
+     * @param  list<array{name: string, old: int|string, new: int|string}>  $changes
      */
     public static function describeChanges(array $changes): string
     {
         $vnd = fn (int $amount) => number_format($amount, 0, ',', '.').'đ';
 
         // Cùng món khác mức đường, đá là nhiều dòng nhưng đổi giá như nhau, chỉ cần báo một lần.
-        return collect($changes)->map(fn ($change) => $change['name'].': '.$vnd($change['old']).' nay là '.$vnd($change['new']))
-            ->unique()->join('; ');
+        return collect($changes)->map(fn ($change) => is_int($change['old'])
+            ? $change['name'].': '.$vnd($change['old']).' nay là '.$vnd($change['new'])
+            : $change['old'].' nay là '.$change['new'])->unique()->join('; ');
     }
 
     /**
-     * Nối câu báo đổi giá vào sau một thông báo có sẵn (nếu có).
+     * Nối câu báo đổi tên, đổi giá vào sau một thông báo có sẵn (nếu có).
      *
-     * @param  list<array{name: string, old: int, new: int}>  $changes
+     * @param  list<array{name: string, old: int|string, new: int|string}>  $changes
      */
     public static function withChanges(string $message, array $changes): string
     {
-        if (! $changes) {
-            return $message;
-        }
+        [$prices, $names] = collect($changes)->partition(fn ($change) => is_int($change['old']));
+        $sentences = array_filter([
+            $message === '' ? '' : ($changes ? rtrim($message, '.').'.' : $message),
+            $names->isEmpty() ? '' : 'Tên vừa thay đổi. '.self::describeChanges($names->all()).'.',
+            $prices->isEmpty() ? '' : 'Giá vừa thay đổi. '.self::describeChanges($prices->all()).'.',
+        ]);
 
-        return ($message === '' ? '' : rtrim($message, '.').'. ').'Giá vừa thay đổi. '.self::describeChanges($changes).'.';
+        return implode(' ', $sentences);
     }
 
     /**

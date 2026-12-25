@@ -137,7 +137,7 @@ Thay đổi nhỏ so với hiện nay: "100% đường (chuẩn)" trên bill th�
 
 **Tem không được mất chữ.** Tem hiện tự thu chữ tới 4pt rồi ẩn phần thừa. Cách mới:
 
-- Chữ thu nhỏ tới mức thấp nhất là 6pt. Con số này cần in thử trên máy in tem thật rồi mới chốt.
+- Chữ thu nhỏ tới mức thấp nhất là 6pt, kể cả dòng đầu và chân tem. Con số này cần in thử trên máy in tem thật rồi mới chốt.
 - Vẫn không đủ thì phần còn lại sang tem tiếp theo của cùng phần đó. Ngắt giữa các lựa chọn; một đoạn quá dài thì ngắt giữa các từ.
 - Mỗi tem có mã đơn, tên món (tem tiếp theo rút còn một dòng) và số thứ tự: `1/3 · tem 1/2`, `1/3 · tem 2/2`. Số ly không đổi. Ghi chú của khách luôn được in đủ.
 - Trên màn hình, trước nút In, báo "2 phần cần in thêm tem" và viền đậm các tem đó. Dòng báo không in ra giấy.
@@ -171,8 +171,8 @@ Mỗi phần tử trong dòng giỏ hàng và trong `order_items.options` có c�
 3. **Kiểm tra khi thêm giỏ:** mọi id phải thuộc nhóm đang gắn với món và còn bán; chọn một thì tối đa 1; chọn nhiều không vượt `max_select`; nhóm bắt buộc phải có ít nhất 1. Sai thì báo lỗi, nêu tên nhóm.
 4. **Mặc định chỉ dùng khi được yêu cầu:** `is_default` chỉ có ở nhóm chọn một, bắt buộc, mỗi nhóm tối đa một. Form thêm nhanh gửi `defaults` là mã tóm tắt của giá hiển thị và danh sách id mặc định đã sắp xếp, server mới tự chọn mặc định; mặc định hết hoặc mã không khớp thì từ chối. Dùng chung hàm tạo mã với trang đặt hàng (quy tắc 6). Thiếu trường này mà thiếu lựa chọn thì báo lỗi. Nhờ vậy trang món mở từ trước khi nâng cấp không âm thầm tạo đơn sai size.
 5. **Dòng giỏ:** khóa dòng gồm món và danh sách id lựa chọn đã sắp xếp. Cùng cấu hình thì cộng số lượng.
-6. **Làm mới giỏ:** một hàm trong `CartService` dựng lại mọi dòng từ cơ sở dữ liệu (tên, giá, phụ thu, chữ in), kiểm tra lại quy tắc 3 và trả về danh sách thay đổi giá. Gọi khi mở giỏ, mở trang đặt hàng và ngay trước khi tạo đơn. Dòng không còn hợp lệ thì yêu cầu khách sửa hoặc xóa, nêu tên món. Số câu truy vấn không tăng theo số dòng.
-   **Xác nhận khi đặt:** trang đặt hàng mang theo hai mã tóm tắt, một cho giao tận nơi và một cho nhận tại quán. Mỗi mã gồm các dòng, số lượng, đơn giá, mã giảm giá, số tiền giảm, phí giao và tổng tiền của cách nhận đó. Lúc tạo đơn, server làm mới giỏ, tính lại mã giảm giá và phí giao, rồi so với mã của đúng cách nhận khách chọn. Nhờ vậy khách đổi cách nhận không bị hỏi lại vô cớ, và quán đổi phí giao không làm phiền khách tới lấy. Khác hoặc thiếu mã thì không tạo đơn. Cách này đúng cả khi khách mở hai tab. Mã giảm giá không còn dùng được vẫn chặn đặt hàng và báo lý do như hiện nay.
+6. **Làm mới giỏ:** một hàm trong `CartService` dựng lại mọi dòng từ cơ sở dữ liệu (tên, giá, phụ thu, chữ in), kiểm tra lại quy tắc 3 và trả về danh sách thay đổi giá, đổi tên. Gọi khi mở giỏ, mở trang đặt hàng và ngay trước khi tạo đơn. Dòng không còn hợp lệ thì yêu cầu khách sửa hoặc xóa, nêu tên món. Số câu truy vấn không tăng theo số dòng.
+   **Xác nhận khi đặt:** trang đặt hàng mang theo hai mã tóm tắt, một cho giao tận nơi và một cho nhận tại quán. Mỗi mã gồm các dòng (tên món, chữ lựa chọn và ghi chú như khách đọc được, số lượng, đơn giá), mã giảm giá, số tiền giảm, phí giao và tổng tiền của cách nhận đó. Lúc tạo đơn, server làm mới giỏ, tính lại mã giảm giá và phí giao, rồi so với mã của đúng cách nhận khách chọn. Nhờ vậy khách đổi cách nhận không bị hỏi lại vô cớ, và quán đổi phí giao không làm phiền khách tới lấy. Khác hoặc thiếu mã thì không tạo đơn. Đổi tên topping mà giữ giá cũng phải hỏi lại, để khách không nhận nhầm món; đổi lại, quán sửa lỗi chính tả thì vài khách phải bấm đặt hai lần. Cách này đúng cả khi khách mở hai tab. Mã giảm giá không còn dùng được vẫn chặn đặt hàng và báo lý do như hiện nay.
    **Khóa phiên:** mọi yêu cầu trong cùng một phiên chạy lần lượt. Không chỉ khóa các route giỏ hàng, vì Laravel ghi lại toàn bộ phiên ở cuối mọi yêu cầu, kể cả trang chỉ xem; một trang tải chậm vẫn ghi đè giỏ vừa đổi. Đã đo trên code hiện tại: 20 yêu cầu thêm món đồng thời chỉ còn 5 đến 8 ly, bật khóa toàn phiên thì đủ 20. Chờ khóa quá lâu thì báo khách thử lại, không hiện trang lỗi.
 7. **Giỏ cũ trong phiên:** dòng không có khóa `options` (tạo trước nâng cấp) bị coi là không còn hợp lệ, báo khách chọn lại món đó. Trang giỏ vẫn mở được.
 8. **Đặt lại đơn cũ:** dùng id trong JSON và giá hiện tại. Có id null, đã xóa hoặc đã hết thì bỏ qua món đó và báo tên, như hiện nay. Nhóm "chọn một, bắt buộc" mà đơn cũ không có lựa chọn nào (đơn đặt trước khi có đường, đá, cay, hoặc nhóm quán mới thêm) thì lấy mặc định, và báo khách xem lại món đó trong giỏ. Đây là ngoại lệ duy nhất của quy tắc 4. Không có mặc định, mặc định đã hết, hoặc thiếu nhóm "chọn nhiều, bắt buộc" thì bỏ qua món.
@@ -221,7 +221,7 @@ In bảng tóm tắt ra màn hình. Lệch bất kỳ chỗ nào thì dừng, n�
 
 1. Kiểm tra thư mục code không có sửa đổi dở dang.
 2. Bật bảo trì bằng `php artisan down` với trang 503 của quán và một link bí mật để người triển khai vẫn vào được. Lúc này không ai đặt hàng hay sửa thực đơn được.
-3. Sao lưu cơ sở dữ liệu ra thư mục nằm ngoài dự án, tên có ngày giờ, chỉ người triển khai đọc được. Sao lưu lỗi hoặc file không trọn vẹn thì dừng.
+3. Chờ mọi yêu cầu đang ghi dữ liệu xong, bằng khóa tệp mà mỗi yêu cầu ghi đều giữ, rồi sao lưu cơ sở dữ liệu ra thư mục nằm ngoài dự án, tên có ngày giờ, chỉ người triển khai đọc được. Sao lưu lỗi hoặc file không trọn vẹn thì dừng.
 4. Kéo code, cài thư viện, build, migrate, nạp cache.
 5. Mở bán lại. Chạy với `--kiem-tra` thì giữ bảo trì, in link bí mật để đặt thử, và nhắc lệnh `php artisan up`.
 

@@ -20,6 +20,7 @@
 /public/storage
 /storage/*.key
 /storage/framework/cho-kiem-tra
+/storage/framework/dang-ghi.lock
 /storage/pail
 /vendor
 Homestead.json

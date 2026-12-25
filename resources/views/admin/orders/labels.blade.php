@@ -10,7 +10,7 @@
     body { margin: 0; color: #000; background: #fff; font-family: 'Be Vietnam Pro', Arial, sans-serif }
     article { width: 50mm; padding: 1.5mm 2mm; font-size: 9pt; line-height: 1.2; overflow-wrap: anywhere; break-after: page }
     article:last-of-type { break-after: auto }
-    header, footer { display: flex; justify-content: space-between; gap: 2mm; font-size: .85em }
+    header, footer { display: flex; justify-content: space-between; gap: 2mm; font-size: max(.85em, 6pt) }
     header { border-bottom: .3mm dashed #000; padding-bottom: .6mm; margin-bottom: .8mm; font-weight: 700 }
     h1 { margin: 0; font-size: 1.3em; line-height: 1.15 }
     p { margin: .5mm 0 }

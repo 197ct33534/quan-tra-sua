@@ -96,9 +96,14 @@ class CheckoutController extends Controller
                 $reason = $changes
                     ? CartService::withChanges('', $changes)
                     : 'Giỏ hàng, mã giảm giá hoặc phí giao vừa thay đổi.';
+                $vnd = fn (int $amount) => number_format($amount, 0, ',', '.').'đ';
+                $parts = implode(', ', array_filter([
+                    $quote['shipping_fee'] > 0 ? 'phí giao '.$vnd($quote['shipping_fee']) : null,
+                    $quote['discount'] > 0 ? 'đã giảm '.$vnd($quote['discount']) : null,
+                ]));
 
                 return redirect()->route('checkout.index')->withInput($request->except('seen'))
-                    ->with('error', $reason.' Tổng mới là '.number_format($quote['total'], 0, ',', '.').'đ. Bạn xem lại rồi bấm Đặt hàng lần nữa.');
+                    ->with('error', $reason.' Tổng mới là '.$vnd($quote['total']).'.'.($parts ? " Trong đó $parts." : '').' Bạn xem lại rồi bấm Đặt hàng lần nữa.');
             }
 
             $order = Order::create([

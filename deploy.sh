@@ -202,8 +202,13 @@ main() {
             [ -e "$TEP_BAO_TRI" ] || chua_doi_gi=1
             bi_mat=$(openssl rand -hex 16)
             php artisan down --render="errors::503" --retry=60 --secret="$bi_mat"
-            # Đơn bấm ngay trước lúc bảo trì có thể còn chờ khóa phiên tới 10 giây, đợi xong mới sao lưu.
-            sleep 12
+        fi
+
+        buoc "chờ các đơn đang ghi xong"
+        # Mỗi yêu cầu ghi giữ khóa chung trên tệp này (app/Http/Middleware/TrackWrites.php).
+        if ! flock -x -w "${CHO_GHI:-120}" storage/framework/dang-ghi.lock true; then
+            echo "Vẫn còn yêu cầu đang ghi dữ liệu nên chưa sao lưu. Chờ ít phút rồi chạy lại." >&2
+            false
         fi
 
         buoc "sao lưu cơ sở dữ liệu"

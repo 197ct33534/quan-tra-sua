@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Coupon;
+use App\Models\OrderItem;
 use App\Support\Digest;
 
 class PricingService
@@ -48,7 +49,7 @@ class PricingService
     /**
      * Mã xác nhận cho từng cách nhận hàng, để khách đổi cách nhận trên trang mà không cần tải lại.
      *
-     * @param  array<string, array{quantity: int, unit_price: int}>  $items
+     * @param  array<string, array{name: string, quantity: int, unit_price: int, note?: ?string}>  $items
      * @param  array{subtotal: int, discount: int, coupon: ?Coupon}  $quote
      * @return array{delivery: string, takeaway: string}
      */
@@ -57,7 +58,11 @@ class PricingService
         ksort($items, SORT_STRING);
         $lines = [];
         foreach ($items as $rowId => $item) {
-            $lines[] = [(string) $rowId, (int) $item['quantity'], (int) $item['unit_price']];
+            // Cả chữ khách đọc được: đổi tên topping mà giữ giá thì vẫn là món khác.
+            $lines[] = [
+                (string) $rowId, (int) $item['quantity'], (int) $item['unit_price'],
+                $item['name'], OrderItem::variantLine($item), $item['note'] ?? null,
+            ];
         }
 
         $totals = $this->totals($quote);

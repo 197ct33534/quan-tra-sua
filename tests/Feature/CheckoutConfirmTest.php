@@ -229,4 +229,44 @@ class CheckoutConfirmTest extends TestCase
             $this->assertAskedAgain($this->order($seen), '95.000đ');
         }
     }
+
+    /** @return array<string, array{callable(self): void, string}> */
+    public static function sameTotalChanges(): array
+    {
+        return [
+            'đổi tên topping' => [fn (self $t) => $t->topping->update(['name' => 'Pudding']), 'Kem nay là Pudding'],
+            'đổi tên món' => [fn (self $t) => $t->product->update(['name' => 'Trà vải']), 'Trà đào nay là Trà vải'],
+            'đổi tên rồi giỏ đã cập nhật ở tab khác' => [function (self $t) {
+                $t->topping->update(['name' => 'Pudding']);
+                $t->get('/gio-hang')->assertSee('Kem nay là Pudding');
+            }, 'Giỏ hàng'],
+            'sửa ghi chú ở tab khác' => [fn (self $t) => $t->post('/gio-hang/ghi-chu', ['row_id' => array_key_first(session('cart')), 'note' => 'Không lấy đá']), 'Giỏ hàng'],
+        ];
+    }
+
+    #[DataProvider('sameTotalChanges')]
+    public function test_different_item_at_the_same_total_needs_confirmation(callable $change, string $notice): void
+    {
+        $seen = $this->openCheckout();
+        $change($this);
+
+        $response = $this->order($seen);
+        $this->assertSame(0, Order::count());
+        $response->assertRedirect('/thanh-toan')
+            ->assertSessionHas('error', fn ($error) => str_contains($error, $notice) && str_contains($error, 'bấm Đặt hàng lần nữa'));
+
+        $this->order($this->openCheckout())->assertSessionHas('success');
+        $this->assertSame(1, Order::count());
+    }
+
+    public function test_notice_states_shipping_and_discount_when_several_things_change(): void
+    {
+        $this->useCoupon();
+        $seen = $this->openCheckout();
+        $this->product->update(['price' => 26000]);
+        app(ShopSettings::class)->save(['shipping_fee' => 20000]);
+
+        $this->order($seen)->assertSessionHas('error', fn ($error) => str_contains($error, '35.000đ nay là 36.000đ')
+            && str_contains($error, 'Tổng mới là 82.000đ. Trong đó phí giao 20.000đ, đã giảm 10.000đ.'));
+    }
 }

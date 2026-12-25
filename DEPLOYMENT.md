@@ -96,7 +96,7 @@ Script làm lần lượt, lỗi ở bước nào thì dừng ở bước đó:
 
 1. Kiểm tra trước khi đụng tới site. Script từ chối chạy nếu: một lần triển khai khác đang chạy, có tệp code bị sửa mà chưa commit, máy chủ có commit chưa đẩy lên repo, bản mới sẽ ghi đè một tệp lạ đang có trên máy chủ, hoặc `BACKUP_DIR` không hợp lệ.
 2. Xem bản mới có migration nào phải kiểm tra tay không (tệp migration có dòng `@can-kiem-tra`).
-3. Bật bảo trì. Khách thấy trang "Trang đang bảo trì".
+3. Bật bảo trì, rồi chờ mọi yêu cầu đang ghi dữ liệu xong. Khách thấy trang "Trang đang bảo trì". Chờ quá 2 phút thì script dừng và chưa sao lưu, chạy lại là được.
 4. Sao lưu cơ sở dữ liệu và kiểm tra bản sao trọn vẹn.
 5. Kéo code, `composer install`, `npm ci`, `npm run build`, `php artisan migrate --force`, tạo `public/storage` nếu chưa có, nạp lại config/route/view cache, rồi `chown`/`chmod` `storage` và `bootstrap/cache` cho `www-data`.
 6. Mở bán lại.
@@ -155,33 +155,44 @@ Sao lưu riêng, không cần triển khai: `php artisan shop:backup ~/sao-luu/q
 
 Lần này máy chủ vẫn đang chạy `deploy.sh` cũ, chưa tự bảo trì và sao lưu. Script cũ vẫn chạy mọi migration còn thiếu, và quán lâu chưa cập nhật có thể còn migration sửa đơn cũ. Vì vậy làm tay các bước sau, khối nào có lỗi thì dừng lại.
 
-**1. Bật bảo trì và ghi lại bản code đang chạy:**
+**1. Bật bảo trì, dừng hẳn các yêu cầu đang chạy, ghi lại bản code hiện tại.** Bản cũ chưa có cách chờ đơn đang ghi, nên khởi động lại PHP: đơn nào chưa ghi xong thì bị hủy trọn vẹn, không có đơn ghi dở lọt sau bản sao lưu. Sửa `php8.3-fpm` nếu máy dùng phiên bản khác:
 
 ```bash
 cd /var/www/quan-tra-sua
-php artisan down --render="errors::503" --retry=60
-git rev-parse HEAD
+BI_MAT=$(openssl rand -hex 16)
+php artisan down --render="errors::503" --retry=60 --secret="$BI_MAT"
+sudo systemctl restart php8.3-fpm
+echo "Link bí mật: https://example.com/$BI_MAT"
+echo "Bản code lúc bắt đầu: $(git rev-parse --short HEAD)"
 ```
 
-**2. Sao lưu ra ngoài thư mục dự án.** `mysqldump` hỏi mật khẩu cơ sở dữ liệu. Dòng cuối phải in ra `-- Dump completed`:
+Chép lại hai dòng vừa in ra.
+
+**2. Sao lưu ra ngoài thư mục dự án.** `mysqldump` hỏi mật khẩu cơ sở dữ liệu:
 
 ```bash
 mkdir -p -m 700 ~/sao-luu/quan-tra-sua
-( umask 077; mysqldump -u trasua -p --single-transaction --routines --triggers --hex-blob --no-tablespaces --result-file="$HOME/sao-luu/quan-tra-sua/truoc-nang-cap.sql" tra_sua_shop )
-tail -n 1 ~/sao-luu/quan-tra-sua/truoc-nang-cap.sql
+TEP=~/sao-luu/quan-tra-sua/tra_sua_shop-$(date +%Y%m%d-%H%M%S).sql.gz
+( umask 077; mysqldump -u trasua -p --single-transaction --routines --triggers --hex-blob --no-tablespaces tra_sua_shop | gzip > "$TEP" )
+gunzip -c "$TEP" | tail -n 1
+echo "Bản sao lưu: $TEP"
 ```
 
-**3. Cập nhật bằng script cũ:**
+Phải thấy dòng `-- Dump completed`. Không thấy thì bản sao lưu hỏng, dừng lại và làm lại khối này. Chép lại dòng **Bản sao lưu**.
+
+**3. Cập nhật bằng script cũ.** Site vẫn ở chế độ bảo trì sau khi chạy xong:
 
 ```bash
 ./deploy.sh
 ```
 
-**4. Mở bán lại, rồi đặt thử một đơn:**
+**4. Kiểm tra trước khi mở bán.** Vào site bằng link bí mật, đặt thử một đơn, xem tem và bill, rồi hủy đơn thử. Đúng rồi thì mở bán:
 
 ```bash
 php artisan up
 ```
+
+Có lỗi thì làm theo mục **Quay lui**, dùng **Bản code lúc bắt đầu** và **Bản sao lưu** đã chép ở trên.
 
 Phải làm xong bước này trước khi đưa lên bất kỳ bản nào có migration `@can-kiem-tra`: script cũ không biết dấu đó nên sẽ chạy luôn. Từ lần sau chỉ cần `./deploy.sh`.
 
@@ -248,9 +259,9 @@ Trước hết xem quán đã mở bán lại và có đơn mới chưa.
 
 ### Chưa mở bán lại
 
-Khôi phục bản sao lưu và quay về bản code trước. Không mất đơn, vì script chờ các đơn đang đặt dở xong rồi mới sao lưu, và từ đó khách không đặt hàng được.
+Khôi phục bản sao lưu và quay về bản code trước. Không mất đơn: bản sao lưu chỉ được tạo khi mọi đơn đang ghi đã xong, và từ đó khách không đặt hàng được. Đơn bạn tự đặt thử bằng link bí mật sẽ mất, đó là điều bình thường.
 
-`deploy.sh` in sẵn hai thứ cần dùng: **Bản code lúc bắt đầu** và **Bản sao lưu**. Nếu đã chạy lại script nhiều lần vì lỗi, dùng hai giá trị của **lần chạy đầu tiên**, vì các bản sao lưu sau đó có thể chứa dữ liệu đã đổi dở.
+`deploy.sh` in sẵn hai thứ cần dùng: **Bản code lúc bắt đầu** và **Bản sao lưu**. Lần đầu nâng cấp thì đó là hai dòng bạn đã chép lại. Nếu đã chạy lại script nhiều lần vì lỗi, dùng hai giá trị của **lần chạy đầu tiên**, vì các bản sao lưu sau đó có thể chứa dữ liệu đã đổi dở.
 
 Giữ site ở chế độ bảo trì, thay `BAN_CU` và `TEP_SAO_LUU` bằng hai giá trị trên. Chạy lần lượt từng khối, khối nào có lỗi thì dừng lại.
 

@@ -75,12 +75,14 @@ class CartPriceTest extends TestCase
         $this->assertSame(60000, $this->cart->subtotal());
     }
 
-    public function test_renamed_product_updates_silently(): void
+    public function test_renamed_product_and_topping_are_reported_once(): void
     {
         $this->addDrinks();
         $this->product->update(['name' => 'Trà đào cam sả']);
+        $this->topping->update(['name' => 'Pudding']);
 
-        $this->get('/gio-hang')->assertSee('Trà đào cam sả')->assertDontSee('Giá vừa thay đổi')->assertDontSee('nay là');
+        $this->get('/gio-hang')->assertSee('Trà đào nay là Trà đào cam sả; Kem nay là Pudding')->assertDontSee('Giá vừa thay đổi');
+        $this->get('/gio-hang')->assertSee('Trà đào cam sả')->assertDontSee('nay là');
         $this->assertSame('Trà đào cam sả', $this->row()['name']);
     }
 
