@@ -9,20 +9,20 @@ use DOMXPath;
 /** Lấy đúng dữ liệu trình duyệt sẽ gửi khi mở trang rồi bấm Lưu ngay, để test không tự bịa ra form khác với form thật. */
 trait ReadsForms
 {
-    /** Các trường của form có `form_end`, theo thứ tự trên trang. */
-    protected function formFields(string $html): array
+    /** Các trường của form, mặc định là form có `form_end`, theo thứ tự trên trang. */
+    protected function formFields(string $html, string $form = '//form[.//input[@name="form_end"]]'): array
     {
-        return $this->parseFields($this->formPairs($html));
+        return $this->parseFields($this->formPairs($html, $form));
     }
 
     /** @return list<array{string, string}> Từng cặp tên và giá trị như trình duyệt gửi. */
-    protected function formPairs(string $html): array
+    protected function formPairs(string $html, string $form = '//form[.//input[@name="form_end"]]'): array
     {
         $dom = new DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html);
         $xpath = new DOMXPath($dom);
         // Bỏ dòng mẫu trong <template>, trình duyệt không gửi phần đó.
-        $fields = $xpath->query('//form[.//input[@name="form_end"]]//*[self::input or self::select or self::textarea][@name][not(@disabled)][not(ancestor::template)]');
+        $fields = $xpath->query($form.'//*[self::input or self::select or self::textarea][@name][not(@disabled)][not(ancestor::template)]');
         $pairs = [];
         foreach ($fields as $field) {
             /** @var DOMElement $field */
@@ -37,7 +37,7 @@ trait ReadsForms
             };
             $pairs[] = [$field->getAttribute('name'), $value];
         }
-        $this->assertNotEmpty($pairs, 'Trang không có form nào mang form_end.');
+        $this->assertNotEmpty($pairs, "Trang không có form $form.");
 
         return $pairs;
     }
