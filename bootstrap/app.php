@@ -1,8 +1,10 @@
 <?php
 
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -18,5 +20,17 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // Chờ khóa phiên quá lâu. Phiên chưa mở nên không dùng được back()->with().
+        $exceptions->render(function (LockTimeoutException $e, Request $request) {
+            $message = 'Quán đang xử lý thao tác trước của bạn. Bạn thử lại sau vài giây nhé.';
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $message], 409)
+                : response()->view('errors.minimal', [
+                    'title' => 'Bạn chờ chút nhé',
+                    'message' => $message,
+                    'href' => $request->isMethod('GET') ? $request->fullUrl() : route('cart.index'),
+                    'link' => 'Thử lại',
+                ], 409);
+        });
     })->create();
