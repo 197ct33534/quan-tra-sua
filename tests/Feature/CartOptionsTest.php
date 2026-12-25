@@ -263,7 +263,7 @@ class CartOptionsTest extends TestCase
         $change($this);
 
         $this->post('/thanh-toan', self::CUSTOMER + $seen)->assertRedirect(route('checkout.index'))
-            ->assertSessionHas('error', fn ($error) => str_contains($error, $notice) && ! str_contains($error, 'Giỏ hàng, mã giảm giá hoặc phí giao'));
+            ->assertSessionHas('error', fn ($error) => str_contains($error, $notice) && ! str_contains($error, 'Thông tin đơn vừa được cập nhật'));
         $this->assertDatabaseCount('orders', 0);
         $this->post('/thanh-toan', self::CUSTOMER + $this->seen())->assertRedirect(route('checkout.success'));
     }

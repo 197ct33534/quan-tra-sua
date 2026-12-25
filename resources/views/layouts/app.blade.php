@@ -8,12 +8,16 @@
         $themeKey = $settings->theme();
         $preview = $settings->canPreviewTheme() && (app()->environment('demo') || session()->has('theme'));
         $canonical = isset($activeCategory) ? route('menu', ['category' => $activeCategory->slug]) : url()->current();
-        $pageTitle = request()->routeIs('home') ? 'Trà sữa và đồ ăn vặt | Đặt món online'
+        // Trang chủ gọi tên những gì quán đang bán, lấy từ danh mục HomeController đã nạp.
+        $selling = request()->routeIs('home')
+            ? $byCategory->filter(fn ($category) => $category->availableProducts->isNotEmpty())->take(3)->pluck('name')->join(', ')
+            : '';
+        $pageTitle = request()->routeIs('home') ? ($selling !== '' ? "$selling | " : '').'Đặt món online'
             : html_entity_decode(trim($__env->yieldContent('title', 'Đặt món online')), ENT_QUOTES, 'UTF-8');
         $fullTitle = $pageTitle.' — '.$shop['name'];
         $metaDescription = $shop['name'].'. '.$shop['slogan'];
         if (request()->routeIs('home')) {
-            $metaDescription = 'Khám phá thực đơn trà sữa và đồ ăn vặt tại '.$shop['name'].'. Chọn món, chỉnh theo ý bạn và đặt giao hoặc nhận tại quán.';
+            $metaDescription = 'Khám phá thực đơn '.($selling !== '' ? "$selling " : '').'tại '.$shop['name'].'. Chọn món, chỉnh theo ý bạn và đặt giao hoặc nhận tại quán.';
             if (filled($shop['address'])) {
                 $metaDescription .= ' Địa chỉ: '.$shop['address'].'.';
             }
@@ -25,7 +29,7 @@
             $metaDescription = html_entity_decode(trim($__env->yieldContent('meta_description')), ENT_QUOTES, 'UTF-8');
         }
         $metaDescription = Str::limit(Str::squish(strip_tags($metaDescription)), 165);
-        $ogTitle = trim($__env->yieldContent('og_title', $fullTitle));
+        $ogTitle = html_entity_decode(trim($__env->yieldContent('og_title', $fullTitle)), ENT_QUOTES, 'UTF-8');
         $ogImage = trim($__env->yieldContent('og_image', asset('images/og-default.jpg')));
         if ($ogImage !== '' && ! str_starts_with($ogImage, 'http')) {
             $ogImage = url($ogImage);
