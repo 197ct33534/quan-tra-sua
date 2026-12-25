@@ -132,25 +132,6 @@ class ShopFeaturesTest extends TestCase
         $this->assertModelMissing($coupon);
     }
 
-    public function test_admin_manages_sizes_without_reintroducing_defaults(): void
-    {
-        $this->actingAs($this->user('admin'));
-        $data = ['name' => 'Trà cam', 'category_id' => $this->product()->category_id, 'price' => 12000, 'has_options' => 1, 'is_featured' => 1, 'is_available' => 1];
-        $size = ['code' => 'XL', 'label' => 'Rất lớn', 'price' => 3000, 'sort_order' => 0];
-        $this->post('/admin/products', $data)->assertSessionHasErrors('sizes');
-        $this->post('/admin/products', $data + ['sizes' => [$size, ['code' => 'xl'] + $size]])->assertSessionHasErrors('sizes.0.code');
-        $this->post('/admin/products', $data + ['sizes' => [$size, ['code' => 'L'] + $size]])->assertSessionHas('success');
-        $product = Product::where('name', 'Trà cam')->firstOrFail();
-        $this->assertTrue($product->is_featured);
-        $this->assertCount(2, $product->sizes);
-        $this->get("/admin/products/$product->id/edit")->assertSee('Rất lớn');
-        $this->put("/admin/products/$product->id", $data + ['sizes' => [['price' => 4000] + $size]])->assertSessionHas('success');
-        $this->assertSame(['XL' => 4000], $product->fresh()->sizes->pluck('price', 'code')->all());
-        $this->postJson('/gio-hang/them', ['product_id' => $product->id, 'quantity' => 1])->assertOk();
-        $this->assertSame(16000, app(CartService::class)->subtotal());
-        $this->get('/menu')->assertSee('16.000đ');
-    }
-
     public function test_board_transition_logs_labels_filter_and_payment(): void
     {
         $staff = $this->user('staff');

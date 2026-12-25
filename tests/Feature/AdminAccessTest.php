@@ -68,7 +68,7 @@ class AdminAccessTest extends TestCase
         $this->get(route('admin.dashboard'))->assertOk();
         $this->get(route('admin.categories.index'))->assertOk();
         $this->get(route('admin.products.index'))->assertOk();
-        $this->get(route('admin.toppings.index'))->assertOk();
+        $this->get(route('admin.option-groups.index'))->assertOk();
         $this->get(route('admin.orders.index'))->assertOk();
     }
 

@@ -1,3 +1,5 @@
+import { saveWarning, tickCategory } from './option-form.js';
+
 if (document.querySelector('[data-theme-published]') && 'BroadcastChannel' in window) {
     const channel = new BroadcastChannel('shop-theme');
     channel.postMessage('published');
@@ -73,21 +75,162 @@ image?.addEventListener('change', () => {
     if (image.files[0]) document.getElementById('product-image-preview').src = URL.createObjectURL(image.files[0]);
 });
 
-const sizes = document.getElementById('sizes');
-if (sizes) {
-    const options = document.getElementById('has_options');
-    const sync = () => { sizes.disabled = sizes.hidden = !options.checked; };
-    options.addEventListener('change', sync);
-    sync();
+// Form nhóm lựa chọn và form món. Không có script thì vẫn sửa và lưu được các dòng đang có.
+const optionForm = document.querySelector('input[name="form_end"]')?.form;
+if (optionForm) {
     let next = Date.now();
-    sizes.addEventListener('click', (event) => {
-        if (event.target.closest('[data-remove-size]')) event.target.closest('[data-size]').remove();
-        const add = event.target.closest('#add-size');
-        if (add) {
-            add.insertAdjacentHTML('beforebegin', sizes.querySelector('template').innerHTML.replaceAll('INDEX', String(next++)));
-            add.previousElementSibling.querySelector('input').focus();
+    const insert = (button, template, placeholder) => {
+        button.insertAdjacentHTML('beforebegin', template.innerHTML.replaceAll(placeholder, String(next++)));
+        const added = button.previousElementSibling;
+        added.querySelector('input:not([type="hidden"])').focus();
+
+        return added;
+    };
+
+    // Trang mở lại sau khi báo lỗi mang sẵn những gì đã bỏ ở lần gửi trước.
+    const removed = JSON.parse(optionForm.dataset.removed ?? '[]');
+    const remove = (node) => {
+        if (node.dataset.saved) removed.push(node.dataset.saved);
+        node.remove();
+    };
+
+    // Chạy trước phần hỏi `data-confirm` chung ở đầu tệp, vì sự kiện tới form rồi mới lên document.
+    const saveButton = optionForm.querySelector('.save-actions button');
+    optionForm.addEventListener('submit', () => {
+        const detached = [...optionForm.querySelectorAll('[data-attached]:not(:checked)')].map((box) => box.parentElement.textContent.trim());
+        optionForm.dataset.confirm = saveWarning('inUse' in optionForm.dataset ? removed : [], detached);
+    });
+    // Bấm Lưu hai lần thì lần sau bị báo là người khác vừa sửa.
+    document.addEventListener('submit', (event) => {
+        if (event.target === optionForm && !event.defaultPrevented) saveButton.disabled = true;
+    });
+    window.addEventListener('pageshow', () => { saveButton.disabled = false; });
+
+    const price = document.getElementById('price');
+    const money = new Intl.NumberFormat('vi-VN');
+    const showTotals = () => optionForm.querySelectorAll('[data-total]').forEach((output) => {
+        const extra = output.closest('[data-option]').querySelector('[data-extra]');
+        const total = price.valueAsNumber + extra.valueAsNumber;
+        output.textContent = Number.isFinite(total) && price.validity.valid && extra.validity.valid
+            ? `Giá bán ${money.format(total)}đ` : '';
+    });
+
+    optionForm.addEventListener('click', (event) => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        if ('addOption' in button.dataset) {
+            const list = button.closest('[data-options]');
+            const last = Math.max(0, ...[...list.querySelectorAll('[data-order]')].map((input) => Number(input.value)));
+            insert(button, list.querySelector('template'), 'OPTION_KEY').querySelector('[data-order]').value = last + 10;
+        } else if ('addGroup' in button.dataset) {
+            insert(button, button.parentElement.querySelector(':scope > template'), 'GROUP_KEY');
+        } else if ('removeOption' in button.dataset) {
+            const row = button.closest('[data-option]');
+            // Bỏ dòng đang chọn sẵn thì để khách tự chọn, và cho thấy điều đó.
+            if (row.querySelector('[data-default] input').checked) {
+                row.closest('[data-options]').querySelector('[data-no-default]').checked = true;
+            }
+            remove(row);
+        } else if ('removeGroup' in button.dataset) {
+            remove(button.closest('[data-own-group]'));
+        } else {
+            return;
+        }
+        optionForm.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    const checkAll = (category) => {
+        const boxes = [...category.querySelectorAll('[name="products[]"]')];
+        const all = category.querySelector('[data-check-all]');
+        const count = boxes.filter((box) => box.checked).length;
+        all.checked = count === boxes.length;
+        all.indeterminate = count > 0 && count < boxes.length;
+    };
+    optionForm.querySelectorAll('[data-category]').forEach(checkAll);
+    optionForm.addEventListener('change', (event) => {
+        const category = event.target.closest('[data-category]');
+        if (category) {
+            if ('checkAll' in event.target.dataset) {
+                tickCategory([...category.querySelectorAll('[name="products[]"]')], event.target.checked);
+            }
+            checkAll(category);
+        }
+        // Ô "Tối đa" bị ẩn khi chọn một, còn số cũ thì máy chủ từ chối.
+        if ('single' in event.target.dataset) {
+            event.target.closest('[data-editor]').querySelector('[name$="max_select]"], [name="max_select"]').value = '';
         }
     });
+    optionForm.addEventListener('input', showTotals);
+    showTotals();
+}
+
+// Tem mẫu: gửi form đang sửa, vẽ trang tem thật trong khung rồi đếm số tem. Hỏng thì ẩn mục này, không chặn việc lưu.
+const labelPreview = document.querySelector('[data-label-preview]');
+if (labelPreview && optionForm) {
+    const box = labelPreview.querySelector('[data-label-frame]');
+    const MM = 96 / 25.4;
+    let turn = 0;
+    let timer;
+
+    // labels.js khóa nút In trong lúc chia tem, và chỉ giữ lớp `ready` khi chia xong.
+    const settled = (frame) => new Promise((resolve, reject) => {
+        const deadline = Date.now() + 5000;
+        const check = () => {
+            const page = frame.contentDocument;
+            if (page.body.classList.contains('ready') && !page.getElementById('print-labels').disabled) resolve(page);
+            else if (Date.now() > deadline) reject(new Error('Tem mẫu chưa chia xong'));
+            else setTimeout(check, 50);
+        };
+        frame.addEventListener('load', check, { once: true });
+    });
+
+    const draw = async () => {
+        const mine = ++turn;
+        const data = new FormData(optionForm);
+        ['_method', 'image', 'products[]'].forEach((name) => data.delete(name));
+        const frame = document.createElement('iframe');
+        try {
+            const response = await fetch(labelPreview.dataset.labelPreview, {
+                method: 'POST', headers: { Accept: 'text/html' }, body: new URLSearchParams(data),
+            });
+            if (!response.ok || response.redirected) throw new Error('Không tải được tem mẫu');
+            const html = await response.text();
+            if (mine !== turn) return;
+
+            // Khung phải được bày ra thì mới đo được chữ, nên giấu bằng visibility chứ không dùng hidden.
+            labelPreview.hidden = false;
+            frame.title = 'Tem mẫu';
+            frame.tabIndex = -1;
+            frame.style.cssText = `position:absolute;top:0;left:0;visibility:hidden;border:0;transform-origin:0 0;pointer-events:none;width:50mm;height:30mm`;
+            frame.srcdoc = html.replace('</head>', `<style>button,#label-warning{display:none!important}html{overflow:hidden}
+                @media screen{article,article.multi{margin:0 0 2mm;outline:1px solid #000;outline-offset:-1px}}</style></head>`);
+            const ready = settled(frame);
+            box.append(frame);
+            const count = (await ready).querySelectorAll('article').length;
+            if (mine !== turn) return;
+
+            const height = count * 32 - 2;
+            const scale = Math.min(1.6, box.clientWidth / (50 * MM));
+            box.style.height = `${height * MM * scale}px`;
+            frame.style.height = `${height}mm`;
+            frame.style.transform = `scale(${scale})`;
+            frame.style.visibility = 'visible';
+            box.replaceChildren(frame);
+            labelPreview.querySelector('[data-label-result]').textContent = count === 1 ? 'Vừa 1 tem' : `Cần ${count} tem, nên đặt chữ in ngắn hơn`;
+            labelPreview.querySelector('[data-label-note]').textContent = decodeURIComponent(response.headers.get('X-Label-Note') ?? '');
+        } catch {
+            if (mine === turn) labelPreview.hidden = true;
+        } finally {
+            if (frame.style.visibility !== 'visible') frame.remove();
+        }
+    };
+    const later = () => {
+        clearTimeout(timer);
+        timer = setTimeout(draw, 500);
+    };
+    optionForm.addEventListener('input', later);
+    optionForm.addEventListener('change', later);
+    draw();
 }
 
 // Bàn đơn: hỏi máy chủ mỗi 20 giây, chỉ vẽ lại khi có thay đổi. Chuông chỉ kêu sau khi người dùng bật.
@@ -227,21 +370,4 @@ if (discountType) {
     discountType.addEventListener('change', syncDiscount);
     amount.addEventListener('input', syncDiscount);
     syncDiscount();
-}
-
-if (sizes) {
-    const price = document.getElementById('price');
-    const format = new Intl.NumberFormat('vi-VN');
-    const updatePrices = () => {
-        sizes.querySelectorAll('[data-size]').forEach(row => {
-            const extra = row.querySelector('input[name$="[price]"]');
-            const total = price.valueAsNumber + extra.valueAsNumber;
-            row.querySelector('[data-size-total]').textContent = Number.isFinite(total) && price.validity.valid && extra.validity.valid
-                ? 'Giá bán ' + format.format(total) + 'đ' : '';
-        });
-    };
-    price.addEventListener('input', updatePrices);
-    sizes.addEventListener('input', updatePrices);
-    sizes.addEventListener('click', updatePrices);
-    updatePrices();
 }

@@ -127,7 +127,11 @@ html:has(.save-actions) { scroll-padding-bottom: 5.5rem; }
     .desk-tools button:disabled { display: none; }
     .desk-tools select { padding-inline: .35rem; font-size: .9rem; }
     .settings-jump { display: grid; grid-template-columns: 1fr 1fr; text-align: center; }
-    [data-size] .field { min-width: 0; width: 100%; }
     .admin-actions .btn { min-height: 44px; }
 }
 @media (max-height: 510px) { .save-actions { position: static; } }
+
+/* Form nhóm lựa chọn: chỉ nhóm "Chọn một, bắt buộc" có chọn sẵn, chỉ "Chọn nhiều" có tối đa. Làm bằng CSS để không cần script. */
+[data-editor]:has([data-single]:checked) [data-max],
+[data-editor]:not(:has([data-single]:checked):has([data-required]:checked)) [data-default] { display: none; }
+[data-option] .switch > i { margin-block: .25rem; }

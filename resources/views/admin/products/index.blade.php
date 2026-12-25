@@ -39,7 +39,8 @@
                         <div><p class="font-semibold">{{ $product->name }}</p>@if($product->is_featured)<span class="rounded bg-yolk px-1.5 text-sm font-medium">Nổi bật</span>@endif</div></div></td>
                     <td class="max-md:text-sm max-md:text-ink-soft">{{ $product->category->name ?? '—' }}</td>
                     <td class="text-right"><b class="money">@vnd($product->price)</b>
-                        @if($product->has_options)<p class="text-sm text-ink-soft">@forelse($product->sizes as $size)<span class="inline-block">{{ $size->code }} +@vnd($size->price){{ $loop->last ? '' : ',' }}</span> @empty<span class="font-semibold text-sate-ink">Chưa có size, khách chưa mua được</span>@endforelse</p>@endif</td>
+                        @if($blocked = $product->blockedGroup())<p class="text-sm font-semibold text-sate-ink">{{ $blocked->name }}: hết lựa chọn, khách chưa mua được</p>
+                        @elseif($product->optionGroups->isNotEmpty())<p class="text-sm text-ink-soft">{{ $product->optionGroups->pluck('name')->join(', ') }}</p>@endif</td>
                     <td>@include('admin.partials.switch', ['name' => 'Còn bán '.$product->name, 'url' => route('admin.products.availability', $product), 'field' => 'available', 'on' => 'Còn', 'off' => 'Hết', 'checked' => $product->is_available])</td>
                     @if(auth()->user()->isAdmin())
                         <td><div class="flex flex-wrap justify-end gap-x-4"><a href="{{ route('admin.products.edit', $product) }}" class="link py-2" aria-label="Sửa {{ $product->name }}">Sửa</a>
