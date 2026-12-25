@@ -1,4 +1,4 @@
-@props(['name', 'line' => null, 'top' => null, 'corner' => null, 'tone' => 'taro', 'price' => null, 'heading' => 'p', 'live' => false])
+@props(['name', 'line' => null, 'top' => null, 'corner' => null, 'tone' => 'taro', 'price' => null, 'pricePrefix' => '', 'heading' => 'p', 'live' => false])
 {{-- Tem dán ly: dùng chung ở trang món, giỏ hàng, đơn hàng và bàn điều hành. `live`: luôn có chỗ cho dòng lựa chọn để script điền vào. --}}
 <div {{ $attributes->class(['tem', 'tone-'.$tone]) }}>
     <div class="tem-paper">
@@ -9,7 +9,7 @@
         @endif
         {{ $slot }}
         @if($price !== null)
-            <p class="money mt-2 text-xl font-bold" data-tem-price>@vnd($price)</p>
+            <p class="money mt-2 text-xl font-bold" data-tem-price>{{ $pricePrefix }}@vnd($price)</p>
         @endif
     </div>
 </div>

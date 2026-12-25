@@ -118,6 +118,19 @@ class ProductOptionsPageTest extends TestCase
         $this->assertStringContainsString('200.000đ', $this->text($page, '//button[contains(@class, "btn-go")]'));
     }
 
+    public function test_button_never_shows_a_price_nobody_can_buy_at(): void
+    {
+        $cake = $this->product();
+        $size = $this->group($cake, 'Size', ['Nhỏ' => 5000, 'Lớn' => 50000]);
+        $price = fn (DOMXPath $page) => trim($page->query('//*[@data-total]')->item(0)->textContent);
+
+        $this->assertSame('từ 205.000đ', $price($this->page($cake)));
+        $this->assertStringContainsString('Bánh kem giá từ 205.000đ', $this->page($cake)->query('//meta[@name="description"]')->item(0)->getAttribute('content'));
+
+        $size->options()->where('name', 'Lớn')->update(['is_default' => true]);
+        $this->assertSame('250.000đ', $price($this->page($cake)));
+    }
+
     public function test_optional_single_choice_starts_at_none(): void
     {
         $cake = $this->product();

@@ -1,6 +1,8 @@
 @php
     // Chỉ nhắc những nhóm thực đơn thật sự có.
-    $names = $byCategory->flatMap->availableProducts->flatMap->optionGroups->pluck('name')->unique();
+    $groups = $byCategory->flatMap->availableProducts->flatMap->optionGroups;
+    $names = $groups->pluck('name')->unique();
+    $limited = $groups->where('name', 'Topping')->contains(fn ($group) => $group->max_select !== null);
     $say = fn ($groups) => Str::ucfirst(Str::lower($groups->join(', ')));
     $taste = $names->intersect(['Size', 'Đường', 'Đá'])->sortBy(fn ($name) => array_search($name, ['Size', 'Đường', 'Đá']));
     $hasTopping = $names->contains('Topping');
@@ -8,7 +10,7 @@
     $steps = [
         ['Chọn món', 'Lọc theo nhóm hoặc gõ tên'],
         $taste->isNotEmpty() ? ['Chỉnh vị', $say($taste).' theo ý bạn'] : ['Chỉnh theo ý', 'Theo lựa chọn của từng món'],
-        $hasTopping ? ['Thêm topping', 'Thêm bao nhiêu cũng được'] : ['Chọn thêm nếu thích', 'Không cần thì bỏ qua'],
+        $hasTopping ? ['Thêm topping', $limited ? 'Chọn loại bạn thích' : 'Thêm bao nhiêu cũng được'] : ['Chọn thêm nếu thích', 'Không cần thì bỏ qua'],
         ['Nhận món', 'Giao tận nơi hoặc ghé quán'],
     ];
 @endphp

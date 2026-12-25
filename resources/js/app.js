@@ -142,19 +142,28 @@ if (product) {
     const groups = [...product.querySelectorAll('[data-group]')].map((el) => ({
         name: el.dataset.group,
         multiple: 'multiple' in el.dataset,
+        required: 'required' in el.dataset,
         max: Number(el.dataset.max) || Infinity,
         inputs: [...el.querySelectorAll('input')],
     }));
-    const render = () => {
+    const render = (lock = true) => {
         const count = Math.min(50, Math.max(1, parseInt(quantity.value, 10) || 1));
         const parts = [];
         let fees = 0;
+        let from = '';
         let last = null;
-        groups.forEach(({ name, multiple, max, inputs }) => {
+        groups.forEach(({ name, multiple, required, max, inputs }) => {
             const picked = inputs.filter((el) => el.checked && el.value !== '');
             // Đủ số tối đa thì khóa các ô còn lại, bỏ bớt một ô là mở lại.
-            if (multiple) inputs.forEach((el) => { el.disabled = !el.checked && picked.length >= max; });
-            if (!picked.length) return;
+            if (multiple && lock) inputs.forEach((el) => { el.disabled = !el.checked && picked.length >= max; });
+            if (!picked.length) {
+                // Nhóm bắt buộc chưa chọn: tính mức thấp nhất và ghi "từ".
+                if (required) {
+                    from = 'từ ';
+                    fees += Math.min(...inputs.map((el) => Number(el.dataset.fee)));
+                }
+                return;
+            }
             fees += picked.reduce((sum, el) => sum + Number(el.dataset.fee), 0);
             const labels = picked.map((el) => el.dataset.label).join(', ');
             if (multiple && last === name) parts[parts.length - 1] += `, ${labels}`;
@@ -164,19 +173,19 @@ if (product) {
         const line = parts.join(' | ');
         product.querySelectorAll('[data-tem-line]').forEach((el) => { el.textContent = line; });
         product.querySelectorAll('[data-tem-corner]').forEach((el) => { el.textContent = `× ${count}`; });
-        const total = vnd((Number(product.dataset.price) + fees) * count);
+        const total = from + vnd((Number(product.dataset.price) + fees) * count);
         product.querySelectorAll('[data-tem-price], [data-total]').forEach((el) => { el.textContent = total; });
     };
-    product.addEventListener('input', render);
+    product.addEventListener('input', () => render());
     product.addEventListener('click', (event) => {
         const step = event.target.closest('[data-step]');
         if (!step) return;
         quantity.value = Math.min(50, Math.max(1, (parseInt(quantity.value, 10) || 1) + Number(step.dataset.step)));
         render();
     });
-    render();
-    // Bấm nút quay lại: trình duyệt điền lại các ô sau khi script đã chạy.
-    window.addEventListener('pageshow', render);
+    // Bấm nút quay lại: trình duyệt điền lại các ô sau khi script đã chạy, ô bị khóa sớm sẽ mất lựa chọn. Đợi điền xong mới khóa.
+    render(false);
+    window.addEventListener('pageshow', () => render());
 }
 
 // Đặt hàng: đổi cách nhận thì cập nhật phí giao và ô địa chỉ.
