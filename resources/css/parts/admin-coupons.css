@@ -1,1 +1,136 @@
 /* Mã giảm giá: form tạo, sửa và danh sách. */
+
+/* Màu theo trạng thái. Danh sách và phiếu xem trước dùng chung. */
+[data-state] { --stub-bg: #e5ebef; --stub-ink: #42565f; --state-bg: #e5ebef; --state-ink: #3c4f5a; }
+[data-state="running"] { --stub-bg: #106652; --stub-ink: #fff; --state-bg: #d9f5e9; --state-ink: #0c493b; }
+[data-state="upcoming"] { --stub-bg: #dbe9fc; --stub-ink: #1c4779; --state-bg: #e2efff; --state-ink: #1c4779; }
+[data-state="used_up"] { --state-bg: #fff1d5; --state-ink: #744500; }
+[data-state="expired"] { --state-bg: #fbe6e0; --state-ink: #8a2c17; }
+
+/* Phiếu: cuống màu bên trái có răng cưa, hai khuyết tròn ở đường xé. Mask cắt mất box-shadow nên bóng nằm ở lớp bọc ngoài. */
+.coupon-paper { display: grid; min-width: 0; filter: drop-shadow(0 0 .6px #6f8792) drop-shadow(0 2px 5px #152e3712); }
+.coupon-ticket { --stub: 9.25rem; --notch: .5rem; display: grid; grid-template-columns: var(--stub) minmax(0,1fr); background: var(--color-paper); border-radius: .75rem;
+    mask: radial-gradient(circle var(--notch) at var(--stub) 0, #0000 96%, #000), radial-gradient(circle var(--notch) at var(--stub) 100%, #0000 96%, #000), radial-gradient(circle .25rem at 0 50%, #0000 94%, #000) 0 0 / 100% .875rem repeat-x;
+    mask-repeat: no-repeat, no-repeat, no-repeat round; mask-composite: intersect; }
+.coupon-stub { display: grid; align-content: center; justify-items: center; gap: .25rem; min-width: 0; padding: .75rem .375rem .75rem .625rem; text-align: center; background: var(--stub-bg); color: var(--stub-ink); border-right: 2px dashed color-mix(in srgb, var(--stub-ink) 55%, var(--stub-bg)); }
+.coupon-stub > span { font-weight: 600; line-height: 1.2; }
+.coupon-stub b { display: flex; align-items: baseline; font-size: min(3.25rem, calc((var(--stub) - 1rem) * 1.55 / var(--len))); font-weight: 700; line-height: 1.05; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.coupon-stub small { font-size: .62em; margin-left: .06em; }
+.coupon-body { min-width: 0; padding: .875rem 1rem; }
+.coupon-code { font-size: 1.375rem; font-weight: 700; line-height: 1.25; letter-spacing: .03em; overflow-wrap: anywhere; }
+.coupon-body .is-blank { color: #6c7f8b; }
+.coupon-stub.is-blank b { opacity: .5; }
+
+/* Danh sách */
+.coupon-group + .coupon-group { margin-top: 1.75rem; }
+.coupon-list { display: grid; gap: 1rem; margin-top: .75rem; }
+@media (min-width: 64rem) { .coupon-list { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (min-width: 100rem) { .coupon-list { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+.coupon-list > li { container-type: inline-size; }
+.coupon-list .coupon-body { display: flex; flex-direction: column; }
+.coupon-state { display: inline-flex; align-items: center; gap: .3rem; border-radius: 9rem; padding: .2rem .7rem .2rem .5rem; background: var(--state-bg); color: var(--state-ink); font-size: .875rem; font-weight: 600; white-space: nowrap; }
+.coupon-facts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem 1rem; margin-block: .75rem; padding-top: .75rem; border-top: 1px solid var(--color-line); font-size: .875rem; }
+.coupon-facts dt { color: var(--color-ink-soft); }
+.coupon-facts dd { color: var(--color-ink-soft); font-variant-numeric: tabular-nums; }
+.coupon-facts dt + dd { font-size: 1rem; color: var(--color-ink); }
+.coupon-facts b { font-weight: 700; }
+.coupon-facts dt + .is-low { color: #8f4b00; }
+.coupon-facts .is-low span { font-size: .875rem; font-weight: 600; }
+.coupon-meter { height: .5rem; margin-block: .25rem .375rem; border-radius: 9rem; background: #e1e9ed; overflow: hidden; }
+.coupon-meter i { display: block; height: 100%; min-width: .5rem; border-radius: inherit; background: #178368; }
+.is-low + .coupon-meter i { background: #de8914; }
+:not([data-state="running"]) > .coupon-ticket .coupon-meter i { background: #718398; }
+.coupon-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: auto; padding-top: .25rem; }
+.coupon-actions .btn { padding-inline: .875rem; border-color: #a8b7c0; }
+.coupon-actions .btn:hover { border-color: var(--color-ink); }
+.coupon-actions form:last-child { margin-left: auto; }
+.coupon-actions form:last-child .btn { border-color: transparent; padding-inline: .625rem; }
+.coupon-actions form:last-child .btn:hover { background: #fbe6e0; }
+
+.coupon-empty { display: grid; justify-items: center; gap: .75rem; padding: 3rem 1rem; text-align: center; }
+.coupon-empty .coupon-paper { --stub-bg: #106652; --stub-ink: #fff; width: min(100%,20rem); margin-bottom: .75rem; rotate: -4deg; }
+.coupon-empty .coupon-body { display: grid; align-content: center; gap: .75rem; min-height: 7rem; }
+.coupon-empty i { height: .75rem; border-radius: 9rem; background: #dbe5ea; }
+.coupon-empty i + i { width: 60%; }
+
+/* Form */
+.coupon-layout { display: grid; grid-template-columns: minmax(0,1fr); gap: 1.25rem; max-width: 72rem; }
+.coupon-preview { display: grid; gap: .75rem; }
+.coupon-preview .coupon-ticket { --stub: 8rem; min-height: 7rem; }
+.coupon-preview .coupon-body { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; align-content: center; column-gap: .75rem; }
+.coupon-preview .coupon-body > * { grid-column: 1; }
+.coupon-preview .coupon-use { grid-area: 1 / 2 / 3; border: 1.5px solid var(--color-ink); border-radius: .625rem; padding: .375rem .75rem; font-size: .9375rem; font-weight: 600; }
+.coupon-preview:not([data-state="running"]) .coupon-use { visibility: hidden; }
+.coupon-sample { border-radius: .75rem; padding: .75rem 1rem; background: #e1f2ec; }
+.coupon-sum { display: flex; flex-wrap: wrap; align-items: end; white-space: nowrap; justify-content: space-between; gap: .75rem; font-size: .9375rem; }
+.coupon-sum > svg { margin-bottom: .3rem; color: #106652; }
+.coupon-sum b { display: block; font-size: 1.125rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.coupon-sum span:last-child { text-align: right; }
+.coupon-sum span:last-child b { font-size: 1.5rem; line-height: 1.2; color: #0c5a47; }
+.coupon-free { display: flex; gap: .375rem; margin-top: .5rem; font-size: .875rem; font-weight: 600; color: #7a3d00; }
+.coupon-free svg { margin-top: .2rem; }
+.coupon-terms { display: grid; gap: .5rem; font-size: .9375rem; }
+.coupon-terms li { display: flex; gap: .625rem; }
+.coupon-terms svg { color: #178368; }
+.coupon-verdict { font-size: .9375rem; font-weight: 600; }
+@media (max-width: 1023px) { .coupon-terms, .coupon-verdict [data-verdict="running"] { display: none; } .coupon-verdict:not(:has(> :not([hidden], [data-verdict="running"]))) { display: none; } .coupon-preview h2 { font-size: .9375rem; } }
+@media (min-width: 64rem) {
+    .coupon-layout { grid-template-columns: minmax(0,1fr) clamp(17.5rem, 26vw, 21rem); gap: 1.5rem; }
+    .coupon-preview { order: 1; position: sticky; top: 1.5rem; align-self: start; gap: 1rem; }
+    /* Máy tính có chỗ nên phiếu dựng đứng, cuống nằm trên. */
+    .coupon-preview .coupon-ticket { --stub: 9rem; grid-template-columns: minmax(0,1fr); grid-template-rows: var(--stub) auto;
+        mask: radial-gradient(circle var(--notch) at 0 var(--stub), #0000 96%, #000), radial-gradient(circle var(--notch) at 100% var(--stub), #0000 96%, #000); mask-composite: intersect; }
+    .coupon-preview .coupon-stub { padding: .75rem; border-right: 0; border-bottom: 2px dashed color-mix(in srgb, var(--stub-ink) 55%, var(--stub-bg)); }
+    .coupon-preview .coupon-stub b { font-size: min(5rem, calc(15.5rem * 1.6 / var(--len))); }
+    .coupon-preview .coupon-body { padding: 1.125rem 1.25rem 1.25rem; }
+    .coupon-preview .coupon-code { font-size: 1.625rem; }
+}
+
+[data-coupon-form]:has([name="type"][value="percent"]:checked) [data-if="fixed"],
+[data-coupon-form]:has([name="type"][value="fixed"]:checked) [data-if="percent"] { display: none; }
+.coupon-code-field { font-size: 1.125rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.coupon-code-field::placeholder { font-weight: 500; }
+.coupon-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1.25rem; }
+.coupon-type { position: relative; display: flex; align-items: center; gap: .75rem; min-height: 4.5rem; padding: .75rem; border: 1.5px solid #a8b7c0; border-radius: .75rem; cursor: pointer; transition: background-color .12s, border-color .12s; }
+.coupon-type:hover { border-color: #106652; }
+.coupon-type i { display: grid; flex-shrink: 0; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: .625rem; background: #e5ebef; font-size: 1.375rem; font-style: normal; font-weight: 700; }
+.coupon-type b, .coupon-type small { display: block; line-height: 1.35; }
+.coupon-type small { font-size: .875rem; color: var(--color-ink-soft); }
+.coupon-type:has(:checked) { border-color: #106652; background: #e6f6ef; box-shadow: inset 0 0 0 1px #106652; }
+.coupon-type:has(:checked) i { background: #106652; color: #fff; }
+.coupon-type:has(:focus-visible) { outline: 3px solid var(--color-ink); outline-offset: 2px; }
+.coupon-amount { position: relative; }
+.coupon-amount .field { padding-right: 3.25rem; appearance: textfield; }
+.coupon-amount .field::-webkit-inner-spin-button { display: none; }
+.coupon-amount span { position: absolute; inset-block: 0; right: .875rem; display: flex; align-items: center; font-weight: 600; color: var(--color-ink-soft); pointer-events: none; }
+.coupon-value { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.coupon-value .coupon-amount { width: 12rem; }
+.coupon-value .field { min-height: 3.5rem; font-size: 1.75rem; font-weight: 700; }
+.coupon-value .coupon-amount span { font-size: 1.375rem; }
+.coupon-quick { display: flex; flex-wrap: wrap; gap: .5rem; }
+.coupon-quick button { min-height: 2.75rem; min-width: 3.25rem; padding: .375rem .875rem; border: 1px solid #a8b7c0; border-radius: 9rem; background: var(--color-paper); font-weight: 600; font-size: .9375rem; transition: background-color .12s, border-color .12s; }
+.coupon-quick button:hover { border-color: #106652; background: #f0f9f6; }
+.coupon-quick button[aria-pressed="true"] { border-color: #106652; background: #d9f5e9; color: #0c493b; box-shadow: inset 0 0 0 1px #106652; }
+.coupon-date { position: relative; }
+.coupon-date span { display: none; position: absolute; inset-block: 0; left: .85rem; align-items: center; pointer-events: none; font-weight: 500; }
+.coupon-date.is-blank:not(:focus-within) span { display: flex; }
+.coupon-date.is-blank:not(:focus-within) input { color: transparent; }
+.coupon-when { display: flex; margin-top: 1.25rem; gap: .625rem; border-radius: .625rem; padding: .625rem .875rem; background: var(--color-mist); font-weight: 500; }
+.coupon-when svg { margin-top: .125rem; color: #178368; }
+.coupon-when.is-wrong { background: #fff1d5; color: #744500; }
+.coupon-when.is-wrong svg { color: inherit; }
+/* Thẻ hẹp (điện thoại, hoặc hai cột trên máy tính bảng) thì cuống nằm trên. */
+@container (width < 27rem) {
+    .coupon-list .coupon-ticket { --stub: 4.5rem; grid-template-columns: minmax(0,1fr); grid-template-rows: var(--stub) auto;
+        mask: radial-gradient(circle var(--notch) at 0 var(--stub), #0000 96%, #000), radial-gradient(circle var(--notch) at 100% var(--stub), #0000 96%, #000); mask-composite: intersect; }
+    .coupon-list .coupon-stub { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; align-content: center; padding: .75rem 1rem; border-right: 0; border-bottom: 2px dashed color-mix(in srgb, var(--stub-ink) 55%, var(--stub-bg)); }
+    .coupon-list .coupon-stub b { font-size: min(2.75rem, calc(13rem * 1.7 / var(--len))); }
+}
+@media (width < 30rem) { .coupon-type { flex-direction: column; align-items: flex-start; } }
+@media (width < 22.5rem) {
+    .coupon-preview .coupon-ticket { --stub: 6.75rem; }
+    .coupon-preview .coupon-body { column-gap: .5rem; padding-inline: .75rem; }
+    .coupon-preview .coupon-code { font-size: 1.125rem; }
+    .coupon-actions .btn { padding-inline: .625rem; }
+    .coupon-actions form:last-child .btn { padding-inline: .375rem; }
+}
