@@ -3,9 +3,8 @@
 namespace App\Http\Requests;
 
 use App\Models\OptionGroup;
+use App\Support\Text;
 use Illuminate\Contracts\Validation\Validator;
-use Illuminate\Support\Str;
-use Normalizer;
 
 /** Phần chung của form nhóm và form món: chặn form thiếu hoặc cũ, và kiểm tra một nhóm lựa chọn. */
 trait ChecksOptionGroups
@@ -91,12 +90,12 @@ trait ChecksOptionGroups
             if (! is_string($row['name'] ?? null)) {
                 continue;
             }
-            $name = $this->comparable($row['name']);
+            $name = Text::comparable($row['name']);
             if (isset($names[$name])) {
                 $validator->errors()->add("{$prefix}options.$key.name", "Tên \"{$row['name']}\" bị trùng với một lựa chọn ở trên. Bạn đổi tên một trong hai rồi lưu lại nhé, những gì đã gõ vẫn còn.");
             }
             // Trùng chữ in thì nhân viên không phân biệt được trên tem. Đã báo trùng tên thì thôi.
-            $print = is_string($row['label'] ?? null) ? $this->comparable($row['label']) : $name;
+            $print = is_string($row['label'] ?? null) ? Text::comparable($row['label']) : $name;
             if (isset($prints[$print]) && ! isset($names[$name])) {
                 $validator->errors()->add("{$prefix}options.$key.label", "\"{$prints[$print]}\" và \"{$row['name']}\" in ra tem giống nhau. Bạn đổi chữ in trên tem của một trong hai rồi lưu lại nhé, những gì đã gõ vẫn còn.");
             }
@@ -108,11 +107,5 @@ trait ChecksOptionGroups
         if (! is_scalar($default) || ($default !== '' && ! isset($rows[$default]))) {
             $validator->errors()->add($prefix.'default', 'Lựa chọn chọn sẵn không còn trong danh sách.');
         }
-    }
-
-    /** Chữ hoa, khoảng trắng thừa hay cách gõ dấu khác nhau thì người đọc vẫn thấy như nhau. */
-    private function comparable(string $text): string
-    {
-        return mb_strtolower(Normalizer::normalize(Str::squish($text)) ?: $text);
     }
 }
