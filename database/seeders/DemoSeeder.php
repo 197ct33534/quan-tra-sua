@@ -21,6 +21,8 @@ use RuntimeException;
 
 class DemoSeeder extends Seeder
 {
+    private const CUSTOMERS = ['An', 'Minh', 'Trang', 'Quân', 'Hương', 'Ngọc', 'Phúc', 'Lan', 'Khánh', 'Đạt', 'Linh', 'Hà', 'Tâm', 'Tú', 'Khoa', 'Vy', 'My', 'Thảo', 'Mai', 'Phong', 'Long', 'Bảo', 'Như', 'Nam'];
+
     public function run(): void
     {
         if (app()->environment('production')) {
@@ -33,8 +35,29 @@ class DemoSeeder extends Seeder
                 'bank_id' => '', 'account_no' => '', 'account_name' => '', 'shipping_fee' => 15000, 'free_shipping_from' => 150000,
             ]);
             $this->catalog();
-            $this->orders();
+            $password = bcrypt('password');
+            foreach (['admin' => 'Quản trị viên', 'staff' => 'Nhân viên'] as $role => $name) {
+                $operators[$role] = User::create(compact('role', 'name', 'password') + ['email' => $role.'@trasua.test', 'phone' => $role === 'admin' ? '0900000001' : '0900000003']);
+            }
+            $this->orders($operators['staff'], $password);
         });
+    }
+
+    /** Làm mới đơn mẫu trên bản demo đang chạy. Giữ đơn khách tự đặt, thực đơn, thông tin quán và tài khoản khác. */
+    public function refreshOrders(User $staff): void
+    {
+        DB::transaction(function () use ($staff) {
+            $samples = User::where('role', 'customer')->whereIn('email', array_map($this->customerEmail(...), array_keys(self::CUSTOMERS)))->pluck('id');
+            Order::whereIn('user_id', $samples)->delete();
+            User::whereKey($samples)->delete();
+            // Không ai cần đăng nhập bằng khách mẫu, nên không để mật khẩu đoán được.
+            $this->orders($staff, bcrypt(Str::random(40)));
+        });
+    }
+
+    private function customerEmail(int $i): string
+    {
+        return ($i ? 'khach'.($i + 1) : 'khach').'@trasua.test';
     }
 
     private function copyImage(string $slug): ?string
@@ -196,18 +219,13 @@ class DemoSeeder extends Seeder
 
     }
 
-    private function orders(): void
+    private function orders(User $staff, string $password): void
     {
         $random = new Randomizer(new Mt19937(23122026));
         $now = now()->startOfSecond();
-        $names = ['An', 'Minh', 'Trang', 'Quân', 'Hương', 'Ngọc', 'Phúc', 'Lan', 'Khánh', 'Đạt', 'Linh', 'Hà', 'Tâm', 'Tú', 'Khoa', 'Vy', 'My', 'Thảo', 'Mai', 'Phong', 'Long', 'Bảo', 'Như', 'Nam'];
-        $password = bcrypt('password');
-        foreach (['admin' => 'Quản trị viên', 'staff' => 'Nhân viên'] as $role => $name) {
-            $operators[$role] = User::create(compact('role', 'name', 'password') + ['email' => $role.'@trasua.test', 'phone' => $role === 'admin' ? '0900000001' : '0900000003']);
-        }
-        foreach ($names as $i => $name) {
+        foreach (self::CUSTOMERS as $i => $name) {
             $customers[] = User::create([
-                'name' => $name, 'email' => ($i ? 'khach'.($i + 1) : 'khach').'@trasua.test', 'role' => 'customer',
+                'name' => $name, 'email' => $this->customerEmail($i), 'role' => 'customer',
                 'password' => $password, 'phone' => sprintf('0900000%03d', $i ? $i + 3 : 2), 'address' => ($i + 1).' Đường Hoa Nắng',
             ]);
         }
@@ -218,12 +236,17 @@ class DemoSeeder extends Seeder
             ['HETHAN', 'fixed', 5000, 0, 'Đã kết thúc'],
             ['HETLUOT', 'fixed', 5000, 0, 'Ưu đãi mở bán'],
         ] as [$code,$type,$value,$minimum,$description]) {
-            $coupons[] = Coupon::create(compact('code', 'type', 'value', 'description') + [
+            $coupons[] = Coupon::updateOrCreate(['code' => $code], compact('type', 'value', 'description') + [
                 'starts_at' => $now->copy()->subDays(61), 'expires_at' => $code === 'HETHAN' ? $now->copy()->subDay() : $now->copy()->addMonth(),
                 'min_order_value' => $minimum, 'usage_limit' => $code === 'HETLUOT' ? 1 : null, 'is_active' => true,
             ]);
         }
-        $products = Product::with('sizes')->orderBy('id')->get();
+        // Món pha chế chưa có size thì khách không mua được, nên đơn mẫu cũng bỏ qua.
+        $products = Product::with('sizes')->orderBy('id')->get()
+            ->reject(fn ($product) => $product->has_options && $product->sizes->isEmpty())->values();
+        if ($products->isEmpty()) {
+            throw new RuntimeException('Chưa có món nào để tạo đơn mẫu.');
+        }
         $toppings = Topping::active()->orderBy('id')->get();
         $pricing = app(PricingService::class);
         $hours = [8, 9, 10, 11, 11, 12, 12, 12, 13, 13, 14, 15, 16, 17, 17, 18, 18, 19, 19, 20, 20, 21];
@@ -265,9 +288,9 @@ class DemoSeeder extends Seeder
             $subtotal = 0;
             $lines = $random->getInt(1, 3);
             for ($line = 0; $line < $lines; $line++) {
-                $product = $products[$line === 0 && $n % 4 === 0 ? 1 : $random->getInt(0, count($products) - 1)];
-                $size = $product->has_options ? $product->sizes[$random->getInt(0, 2)] : null;
-                $extras = $size && $random->getInt(0, 1) ? [$toppings[$random->getInt(0, 7)]->only('id', 'name', 'price')] : [];
+                $product = $products[$line === 0 && $n % 4 === 0 ? min(1, count($products) - 1) : $random->getInt(0, count($products) - 1)];
+                $size = $product->has_options ? $product->sizes[$random->getInt(0, count($product->sizes) - 1)] : null;
+                $extras = $size && $toppings->isNotEmpty() && $random->getInt(0, 1) ? [$toppings[$random->getInt(0, count($toppings) - 1)]->only('id', 'name', 'price')] : [];
                 $fee = ($size?->price ?? 0) + array_sum(array_column($extras, 'price'));
                 $price = $product->price + $fee;
                 $quantity = $random->getInt(1, 2);
@@ -305,7 +328,7 @@ class DemoSeeder extends Seeder
             $logs = [];
             foreach ($steps as $i => $step) {
                 $logs[] = ['order_id' => $order->id, 'from_status' => $steps[$i - 1] ?? null, 'to_status' => $step,
-                    'user_id' => $i ? $operators['staff']->id : $customer->id, 'note' => $step === 'cancelled' ? $reason : null,
+                    'user_id' => $i ? $staff->id : $customer->id, 'note' => $step === 'cancelled' ? $reason : null,
                     'created_at' => $at->copy()->addMinutes($elapsed[$i])->min($now)];
             }
             DB::table('order_status_logs')->insert($logs);

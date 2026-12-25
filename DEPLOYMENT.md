@@ -103,6 +103,22 @@ php artisan admin:create
 
 Không chạy `DemoSeeder` trên production: nó tạo tài khoản có mật khẩu `password` và đơn hàng giả. Nếu máy chủ từng chạy bản cũ có seed, xóa hoặc đổi mật khẩu `admin@trasua.test`, `staff@trasua.test`, `khach@trasua.test` trước khi mở bán.
 
+### Site demo để giới thiệu cho khách
+
+Chỉ làm trên site demo, không làm trên quán đang bán thật.
+
+1. Đặt `APP_ENV=demo` trong `.env`, rồi chạy `php artisan config:cache`. Khách xem được mọi giao diện ở `/giao-dien`, còn đổi giao diện chung vẫn chỉ chủ quán làm được.
+2. Vào **Cài đặt quán** điền tên, số điện thoại, địa chỉ.
+3. Chạy lệnh tạo đơn mẫu:
+
+```bash
+php artisan demo:orders
+```
+
+Lệnh tạo 600 đơn trong 60 ngày, 5 mã giảm giá và tài khoản nhân viên `staff@trasua.test` với mật khẩu ngẫu nhiên, chỉ hiện một lần. Đưa khách dùng thử tài khoản này, không đưa tài khoản chủ quán.
+
+Chạy lại lệnh trước khi giới thiệu cho khách mới để số liệu theo ngày hiện tại. Đơn mẫu cũ được thay, đơn khách tự đặt, thực đơn, thông tin quán và mật khẩu nhân viên giữ nguyên. Thêm `--new-password` để đổi mật khẩu nhân viên.
+
 ## 5. Nginx
 
 ```bash

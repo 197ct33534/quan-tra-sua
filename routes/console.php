@@ -1,12 +1,15 @@
 <?php
 
 use App\Http\Requests\RegisterRequest;
+use App\Models\Product;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -55,3 +58,39 @@ Artisan::command('demo:prepare {--keep}', function () {
 
     return $this->call('migrate:fresh', $options + ['--seed' => true, '--seeder' => DemoSeeder::class]);
 })->purpose('Chuẩn bị SQLite cho bản demo');
+
+Artisan::command('demo:orders {--new-password : Đổi mật khẩu tài khoản nhân viên dùng thử}', function () {
+    if (! app()->environment('demo')) {
+        $this->error('Lệnh này tạo đơn giả nên chỉ chạy khi APP_ENV=demo. Sửa .env rồi chạy php artisan config:cache.');
+
+        return 1;
+    }
+    if (Product::doesntExist()) {
+        $this->error('Chưa có món nào. Thêm thực đơn trước rồi chạy lại.');
+
+        return 1;
+    }
+
+    [$staff, $password] = DB::transaction(function () {
+        $staff = User::firstOrNew(['email' => 'staff@trasua.test']);
+        $password = null;
+        if (! $staff->exists || $this->option('new-password') || Hash::check('password', $staff->password)) {
+            $staff->password = $password = Str::password(14, symbols: false);
+        }
+        $staff->fill(['name' => $staff->name ?? 'Nhân viên', 'phone' => $staff->phone ?? '0900000003', 'role' => 'staff'])->save();
+        (new DemoSeeder)->refreshOrders($staff);
+
+        return [$staff, $password];
+    });
+
+    $this->info('Đã tạo 600 đơn mẫu trong 60 ngày gần nhất và 5 mã giảm giá.');
+    $this->line('Tài khoản nhân viên cho khách dùng thử: '.$staff->email);
+    $this->line($password ? 'Mật khẩu: '.$password.' (chỉ hiện lần này)' : 'Mật khẩu giữ như cũ. Cần đổi thì thêm --new-password.');
+
+    $admin = User::where('email', 'admin@trasua.test')->first();
+    if ($admin && Hash::check('password', $admin->password)) {
+        $this->warn('admin@trasua.test vẫn dùng mật khẩu "password". Đổi mật khẩu hoặc xóa tài khoản này ngay.');
+    }
+
+    return 0;
+})->purpose('Tạo hoặc làm mới đơn mẫu trên bản demo đang chạy');
