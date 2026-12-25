@@ -115,7 +115,7 @@ class ProductOptionsPageTest extends TestCase
         $this->assertSame($page->query('//fieldset//input')->length, $page->query('//fieldset//input[@type="radio"][@required]')->length);
         $this->assertSame(1, $page->query("//input[@name='options[$size->id]']")->length);
         $this->assertStringNotContainsString('20 cm', $page->document->textContent);
-        $this->assertStringContainsString('200.000đ', $this->text($page, '//button[contains(@class, "btn-go")]'));
+        $this->assertStringContainsString('từ 250.000đ', $this->text($page, '//button[contains(@class, "btn-go")]'));
     }
 
     public function test_button_never_shows_a_price_nobody_can_buy_at(): void
