@@ -202,6 +202,8 @@ main() {
             [ -e "$TEP_BAO_TRI" ] || chua_doi_gi=1
             bi_mat=$(openssl rand -hex 16)
             php artisan down --render="errors::503" --retry=60 --secret="$bi_mat"
+            # Đơn bấm ngay trước lúc bảo trì có thể còn chờ khóa phiên tới 10 giây, đợi xong mới sao lưu.
+            sleep 12
         fi
 
         buoc "sao lưu cơ sở dữ liệu"

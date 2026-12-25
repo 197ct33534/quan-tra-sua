@@ -79,6 +79,7 @@ fi
 # chmod chạy thật, vì đổi quyền tệp đã theo dõi có thể làm lần triển khai sau tưởng code bị sửa.
 printf '#!/usr/bin/env bash\necho "sudo $*" >> "$NHAT_KY"\n[ "$1" != chmod ] || "$@"\n' > "$TAM/bin/sudo"
 printf '#!/usr/bin/env bash\necho "git $*" >> "$NHAT_KY"\nexec "$GIT_THAT" "$@"\n' > "$TAM/bin/git"
+printf '#!/usr/bin/env bash\necho "sleep $*" >> "$NHAT_KY"\n' > "$TAM/bin/sleep"
 chmod +x "$TAM/bin/"*
 
 # ---------------------------------------------------------------- repo mẫu
@@ -172,6 +173,7 @@ th_binh_thuong() {
     grep -Eq '^php artisan down --render=errors::503 --retry=60 --secret=[0-9a-f]{32}$' "$NHAT_KY" || hong "sai lệnh down"
     grep -qxF "php artisan shop:backup $O/nha/sao-luu/quan --no-ansi" "$NHAT_KY" || hong "sai thư mục sao lưu mặc định"
     grep -qxF "php artisan migrate --force" "$NHAT_KY" || hong "sai lệnh migrate"
+    grep -A1 '^php artisan down' "$NHAT_KY" | grep -qx 'sleep 12' || hong "không chờ đơn đang đặt dở trước khi sao lưu"
     grep -qxF "php artisan storage:link" "$NHAT_KY" || hong "thiếu storage:link"
     co_chu "$O/nha/sao-luu/quan/ban-sao.sql.gz"
 }

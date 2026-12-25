@@ -26,6 +26,9 @@ class OrderController extends Controller
         $statuses['delivering'] = 'Đang giao / Sẵn sàng lấy';
         $columns = array_intersect_key($statuses, array_flip(Order::OPEN_STATUSES));
         $partial = $request->boolean('partial');
+        if ($partial) {
+            $this->keepFlash();
+        }
         $snapshot = $partial ? [] : $this->snapshot();
         $deskCounts = [];
         $refunds = collect();
@@ -90,6 +93,8 @@ class OrderController extends Controller
 
     public function checkNew(Request $request): JsonResponse
     {
+        $this->keepFlash();
+
         return response()->json($this->snapshot($request->integer('after_id')));
     }
 

@@ -24,12 +24,15 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (LockTimeoutException $e, Request $request) {
             $message = 'Quán đang xử lý thao tác trước của bạn. Bạn thử lại sau vài giây nhé.';
 
+            $referer = (string) $request->headers->get('referer');
+            $back = str_starts_with($referer, url('/').'/') ? $referer : route('cart.index');
+
             return $request->expectsJson()
                 ? response()->json(['message' => $message], 409)
                 : response()->view('errors.minimal', [
                     'title' => 'Bạn chờ chút nhé',
                     'message' => $message,
-                    'href' => $request->isMethod('GET') ? $request->fullUrl() : route('cart.index'),
+                    'href' => $request->isMethod('GET') ? $request->fullUrl() : $back,
                     'link' => 'Thử lại',
                 ], 409);
         });

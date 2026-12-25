@@ -18,6 +18,7 @@
     button { padding: 10px 16px }
     /* Khung tem cố định chỉ bật khi script đã chia chữ, nếu không sẽ mất chữ. */
     .ready article { height: 30mm; overflow: hidden }
+    .ready article header { flex-wrap: wrap; row-gap: 0 }
     .ready article header span { white-space: nowrap }
     .ready article .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
     /* Tên khách tối đa hai dòng, dài hơn thì "…". Dãn dòng rộng để dấu của dòng thứ ba không lộ ra. */

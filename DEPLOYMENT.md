@@ -83,7 +83,7 @@ Muốn nhận qua Zalo (dùng riêng hoặc song song với Telegram):
 
 Mỗi tin tính vào hạn mức tháng của bot. Tin dài quá 2.000 ký tự được rút bớt món và ghi rõ còn bao nhiêu món. Gửi lỗi thì đơn vẫn được lưu, lý do nằm trong `storage/logs`.
 
-`SESSION_DRIVER` và `CACHE_STORE` giữ `database`. Bảng được tạo lúc migrate.
+`SESSION_DRIVER` và `CACHE_STORE` giữ `database`. Bảng được tạo lúc migrate. Khóa giữ giỏ hàng khi khách mở nhiều tab nằm trong `CACHE_STORE`: đặt `array` hoặc `null` thì khóa mất tác dụng và khách có thể mất món.
 
 ## 4. Deploy
 
@@ -153,7 +153,37 @@ Sao lưu riêng, không cần triển khai: `php artisan shop:backup ~/sao-luu/q
 
 ### Lần đầu nâng cấp lên bản có bảo trì và sao lưu
 
-Lần này máy chủ vẫn đang chạy `deploy.sh` cũ, nên chưa bật bảo trì và chưa sao lưu. Bản đó không đổi cơ sở dữ liệu nên chấp nhận được. Từ lần sau mới có đủ các bước trên.
+Lần này máy chủ vẫn đang chạy `deploy.sh` cũ, chưa tự bảo trì và sao lưu. Script cũ vẫn chạy mọi migration còn thiếu, và quán lâu chưa cập nhật có thể còn migration sửa đơn cũ. Vì vậy làm tay các bước sau, khối nào có lỗi thì dừng lại.
+
+**1. Bật bảo trì và ghi lại bản code đang chạy:**
+
+```bash
+cd /var/www/quan-tra-sua
+php artisan down --render="errors::503" --retry=60
+git rev-parse HEAD
+```
+
+**2. Sao lưu ra ngoài thư mục dự án.** `mysqldump` hỏi mật khẩu cơ sở dữ liệu. Dòng cuối phải in ra `-- Dump completed`:
+
+```bash
+mkdir -p -m 700 ~/sao-luu/quan-tra-sua
+( umask 077; mysqldump -u trasua -p --single-transaction --routines --triggers --hex-blob --no-tablespaces --result-file="$HOME/sao-luu/quan-tra-sua/truoc-nang-cap.sql" tra_sua_shop )
+tail -n 1 ~/sao-luu/quan-tra-sua/truoc-nang-cap.sql
+```
+
+**3. Cập nhật bằng script cũ:**
+
+```bash
+./deploy.sh
+```
+
+**4. Mở bán lại, rồi đặt thử một đơn:**
+
+```bash
+php artisan up
+```
+
+Phải làm xong bước này trước khi đưa lên bất kỳ bản nào có migration `@can-kiem-tra`: script cũ không biết dấu đó nên sẽ chạy luôn. Từ lần sau chỉ cần `./deploy.sh`.
 
 ### Tạo tài khoản chủ quán
 
@@ -218,7 +248,7 @@ Trước hết xem quán đã mở bán lại và có đơn mới chưa.
 
 ### Chưa mở bán lại
 
-Khôi phục bản sao lưu và quay về bản code trước. Không mất gì, vì từ lúc sao lưu chưa có ai đặt hàng.
+Khôi phục bản sao lưu và quay về bản code trước. Không mất đơn, vì script chờ các đơn đang đặt dở xong rồi mới sao lưu, và từ đó khách không đặt hàng được.
 
 `deploy.sh` in sẵn hai thứ cần dùng: **Bản code lúc bắt đầu** và **Bản sao lưu**. Nếu đã chạy lại script nhiều lần vì lỗi, dùng hai giá trị của **lần chạy đầu tiên**, vì các bản sao lưu sau đó có thể chứa dữ liệu đã đổi dở.
 

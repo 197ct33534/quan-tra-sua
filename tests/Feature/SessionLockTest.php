@@ -59,6 +59,16 @@ class SessionLockTest extends TestCase
             ->assertSee('href="'.url($method === 'get' ? $uri : '/gio-hang').'"', false);
     }
 
+    public function test_failed_post_links_back_to_its_own_page(): void
+    {
+        $this->holdLock();
+
+        $this->put('/admin/orders/1', [], ['referer' => url('/admin/orders/1')])->assertStatus(409)
+            ->assertSee('href="'.url('/admin/orders/1').'"', false);
+        $this->put('/admin/orders/1', [], ['referer' => 'https://example.org/'])->assertStatus(409)
+            ->assertSee('href="'.url('/gio-hang').'"', false);
+    }
+
     public function test_lock_timeout_is_json_for_quick_add(): void
     {
         $this->holdLock();
