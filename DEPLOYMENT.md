@@ -155,8 +155,6 @@ Sao lưu riêng, không cần triển khai: `php artisan shop:backup ~/sao-luu/q
 
 Các mục dưới đây có lệnh `mysql` và `mysqldump`. Gõ `mysql -u trasua -p` trống không thì nó nối tới máy chủ mặc định, có thể khác máy chủ của quán khi đổi cổng, dùng `DB_SOCKET` hoặc máy có nhiều MySQL. Vì vậy mọi lệnh dùng chung tệp `~/.tra-sua.cnf`, do chính Laravel ghi ra. Làm mục này một lần trước, và làm lại khi đổi `DB_*` trong `.env`.
 
-Dùng `DB_SOCKET` thì đặt `DB_HOST=localhost`. Bản `add5ecf` sao lưu theo `DB_HOST` trước, để `127.0.0.1` thì có thể sao lưu nhầm máy chủ khác.
-
 **1. Ghi tệp kết nối.** Tệp có mật khẩu nên chỉ bạn đọc được:
 
 ```bash
@@ -214,22 +212,22 @@ TEP=~/sao-luu/quan-tra-sua/tra_sua_shop-$(date +%Y%m%d-%H%M%S).sql.gz
 
 Phải thấy dòng `-- Dump completed` và dòng **Bản sao lưu**, chép lại dòng sau. Thấy `SAO LƯU LỖI` thì không làm khối 3, sửa lỗi rồi làm lại khối này.
 
-**3. Đưa lên đúng bản `add5ecf`, không dùng `./deploy.sh` cũ.** Script cũ kéo thẳng bản mới nhất, trong đó có bản chuyển dữ liệu cần thử trước. `add5ecf` là bản có script mới nhưng chưa chuyển gì. Site vẫn ở chế độ bảo trì sau khi chạy xong:
+**3. Đưa lên đúng bản có nhãn `dot-a`, không dùng `./deploy.sh` cũ.** Script cũ kéo thẳng bản mới nhất, trong đó có thể có bản chuyển dữ liệu cần thử trước. `dot-a` là bản có script mới nhưng chưa chuyển gì. Site vẫn ở chế độ bảo trì sau khi chạy xong:
 
 ```bash
 cd /var/www/quan-tra-sua \
-  && git fetch \
-  && git -c core.fileMode=false merge --ff-only add5ecf \
+  && git fetch --tags \
+  && git -c core.fileMode=false merge --ff-only dot-a \
   && composer install --no-dev --optimize-autoloader --no-interaction \
   && npm ci && npm run build \
   && php artisan migrate --force \
   && php artisan config:cache && php artisan route:cache && php artisan view:cache \
   && sudo chown -R www-data:www-data storage bootstrap/cache \
   && sudo chmod -R ug+rwx storage bootstrap/cache \
-  && echo "Đã lên bản $(git rev-parse --short HEAD)" || echo "LỖI, chưa mở bán"
+  && echo "Đã lên bản $(git describe --tags)" || echo "LỖI, chưa mở bán"
 ```
 
-Phải thấy `Đã lên bản add5ecf`. Báo lỗi thì sửa rồi chạy lại đúng khối này. Máy chủ đã ở bản mới hơn `add5ecf` thì không cần mục này. Vẫn giữ **Bản code lúc bắt đầu** và **Bản sao lưu** của lần đầu.
+Phải thấy `Đã lên bản dot-a`. Báo lỗi thì sửa rồi chạy lại đúng khối này. Máy chủ đã có script mới thì không cần mục này. Vẫn giữ **Bản code lúc bắt đầu** và **Bản sao lưu** của lần đầu.
 
 **4. Kiểm tra trước khi mở bán.** Vào site bằng link bí mật, đặt thử một đơn, xem tem và bill, rồi hủy đơn thử. Đúng rồi thì mở bán:
 
@@ -249,7 +247,12 @@ Khách đang có món trong giỏ sẽ phải chọn lại món đó, giỏ hàn
 
 **1. Trước ngày nâng cấp**, phải có đủ ba điều:
 
-- Máy chủ đã chạy bản có bảo trì và sao lưu (mục ở trên). Kiểm tra bằng `grep -c can-kiem-tra deploy.sh`, ra số lớn hơn 0 là được. Ra 0 thì **không chạy `./deploy.sh`**, làm mục ở trên trước. Script cũ không biết dấu `@can-kiem-tra` nên sẽ chuyển dữ liệu rồi mở bán luôn.
+- Máy chủ đang chạy bản `dot-a` hoặc mới hơn. `deploy.sh` sao lưu **trước** khi kéo code mới, nên lần này nó dùng lệnh sao lưu đang có trên máy chủ; bản trước `dot-a` có thể sao lưu nhầm máy chủ khi dùng `DB_SOCKET`. Kiểm tra bằng khối dưới đây. Thấy `CHƯA ĐỦ` thì **không chạy `./deploy.sh --kiem-tra`**: máy chủ còn script cũ (`grep -c can-kiem-tra deploy.sh` ra 0) thì làm mục ở trên, đã có script mới thì `php artisan down`, chạy khối 3 của mục đó, rồi `php artisan up` (giữa hai bản này không có thay đổi cơ sở dữ liệu).
+
+  ```bash
+  cd /var/www/quan-tra-sua && git fetch --tags && git merge-base --is-ancestor dot-a HEAD && echo "Đủ" || echo "CHƯA ĐỦ"
+  ```
+
 - Đã tập khôi phục một lần trên bản demo, theo mục **Quay lui**.
 - Đã làm mục **Kết nối MySQL cho các lệnh làm tay** và thấy `Cùng một cơ sở dữ liệu`.
 
