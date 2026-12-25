@@ -74,6 +74,16 @@ class OrderItem extends Model
         return $first && ! $first['multiple'] ? self::optionLabel($first) : null;
     }
 
+    /** Vì sao món này không đặt lại được, theo đúng điều kiện của Product::scopeAvailable(). Null là đang bán. */
+    public function unavailableNote(): ?string
+    {
+        return match (true) {
+            ! $this->product?->category?->is_active => 'Đã ngừng bán',
+            ! $this->product->is_available => 'Đang tạm hết',
+            default => null,
+        };
+    }
+
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
