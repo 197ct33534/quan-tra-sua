@@ -150,6 +150,27 @@ class AnyTradeTest extends TestCase
 
         $this->get('/')->assertOk();
 
-        $this->assertCount(1, array_filter(DB::getQueryLog(), fn ($query) => preg_match('/from .categories./', $query['query']) && ! str_contains($query['query'], 'exists')));
+        // Câu đọc bảng categories là câu có FROM đầu tiên trỏ vào nó; điều kiện exists trong câu đọc món không tính.
+        $this->assertCount(1, preg_grep('/^select (?:(?! from ).)* from .categories./', array_column(DB::getQueryLog(), 'query')));
+    }
+
+    /** @return list<string> Tên các mốc trong đường dẫn khai cho máy tìm kiếm. */
+    private function breadcrumbs(string $url): array
+    {
+        preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $this->get($url)->assertOk()->getContent(), $match);
+        $graph = json_decode($match[1], true, flags: JSON_THROW_ON_ERROR)['@graph'];
+
+        return array_column(collect($graph)->firstWhere('@type', 'BreadcrumbList')['itemListElement'], 'name');
+    }
+
+    public function test_breadcrumbs_match_the_page(): void
+    {
+        $this->product($this->category('Phở', 1), ['name' => 'Phở bò', 'slug' => 'pho-bo']);
+        $this->product($this->category('Bún', 2));
+
+        $this->assertSame(['Trang chủ', 'Thực đơn'], $this->breadcrumbs('/menu'));
+        $this->assertSame(['Trang chủ', 'Thực đơn', 'Phở'], $this->breadcrumbs('/menu?category=dm-1'));
+        $this->assertSame(['Trang chủ', 'Thực đơn'], $this->breadcrumbs('/menu?category=khong-co'));
+        $this->assertSame(['Trang chủ', 'Thực đơn', 'Phở', 'Phở bò'], $this->breadcrumbs('/san-pham/pho-bo'));
     }
 }

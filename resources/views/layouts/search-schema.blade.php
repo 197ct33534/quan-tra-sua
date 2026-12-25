@@ -4,14 +4,15 @@
         'name' => $shop['name'], 'inLanguage' => 'vi-VN']];
     if (request()->routeIs('home') && filled($shop['address']) && filled($shop['phone'])) {
         $graph[] = [
-            '@type' => 'CafeOrCoffeeShop', '@id' => $home.'#shop',
+            '@type' => 'FoodEstablishment', '@id' => $home.'#shop',
             'name' => $shop['name'], 'url' => $home, 'telephone' => $shop['phone'],
             'image' => $ogImage, 'hasMenu' => route('menu'),
             'address' => ['@type' => 'PostalAddress', 'streetAddress' => $shop['address'], 'addressCountry' => 'VN'],
         ];
     }
     if (request()->routeIs('menu', 'products.show')) {
-        $category = $activeCategory ?? $product->category ?? null;
+        // Trang thực đơn còn sót $product từ vòng lặp món, chỉ trang món mới được dùng nó.
+        $category = request()->routeIs('products.show') ? $product->category : ($activeCategory ?? null);
         $trail = [['Trang chủ', $home], ['Thực đơn', route('menu')]];
         if ($category) {
             $trail[] = [$category->name, route('menu', ['category' => $category->slug])];

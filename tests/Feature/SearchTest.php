@@ -21,7 +21,7 @@ class SearchTest extends TestCase
         config(['shop.indexable' => true, 'shop.phone' => null, 'shop.address' => null]);
         $this->get('/menu')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         app(ShopSettings::class)->save(['name' => 'Tiệm thử', 'phone' => '0900000000', 'address' => 'Địa chỉ thử']);
-        $this->get('/')->assertOk()->assertHeaderMissing('X-Robots-Tag')->assertSee('CafeOrCoffeeShop');
+        $this->get('/')->assertOk()->assertHeaderMissing('X-Robots-Tag')->assertSee('FoodEstablishment');
         $this->get('/robots.txt')->assertSee('Sitemap: '.url('/sitemap.xml'));
         foreach (['/gio-hang', '/menu?q=tra', '/dang-nhap', '/menu?category=missing', '/track-order'] as $path) {
             $this->get($path)->assertHeader('X-Robots-Tag', 'noindex, nofollow');
