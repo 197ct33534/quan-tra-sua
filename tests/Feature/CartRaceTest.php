@@ -79,7 +79,12 @@ class CartRaceTest extends TestCase
     private function seedDatabase(): Product
     {
         touch($this->dir.'/database.sqlite');
-        config(['database.connections.sqlite.database' => $this->dir.'/database.sqlite']);
+        // Ép cả kết nối mặc định: biến DB_CONNECTION xuất sẵn ngoài shell không được kéo việc ghi sang CSDL khác.
+        config([
+            'database.default' => 'sqlite',
+            'database.connections.sqlite.url' => null,
+            'database.connections.sqlite.database' => $this->dir.'/database.sqlite',
+        ]);
         DB::purge('sqlite');
         Artisan::call('migrate', ['--force' => true]);
 
@@ -92,14 +97,21 @@ class CartRaceTest extends TestCase
 
     private function startServers(): void
     {
-        $env = array_merge(getenv(), [
+        // Trên Windows, proc_open bỏ biến có giá trị rỗng và máy chủ con sẽ lấy giá trị trong .env.
+        // env() của Laravel đổi chuỗi "(empty)" thành rỗng.
+        $blank = array_fill_keys([
+            'DB_URL',
+            'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID',
+            'ZALO_BOT_TOKEN', 'ZALO_CHAT_ID',
+            'SLACK_BOT_USER_OAUTH_TOKEN', 'LOG_SLACK_WEBHOOK_URL',
+        ], '(empty)');
+        $env = array_merge(getenv(), $blank, [
             'APP_ENV' => 'local',
             'APP_KEY' => 'base64:'.base64_encode(random_bytes(32)),
             // Trỏ tới tệp không tồn tại để config đã cache của dự án không đè lên các biến bên dưới.
             'APP_CONFIG_CACHE' => $this->dir.'/config.php',
             'DB_CONNECTION' => 'sqlite',
             'DB_DATABASE' => $this->dir.'/database.sqlite',
-            'DB_URL' => '',
             'SESSION_DRIVER' => 'file',
             'SESSION_ENCRYPT' => 'false',
             'SESSION_DOMAIN' => 'null',
@@ -107,8 +119,6 @@ class CartRaceTest extends TestCase
             'CACHE_STORE' => 'file',
             'LOG_CHANNEL' => 'single',
             'LARAVEL_STORAGE_PATH' => $this->dir,
-            'TELEGRAM_BOT_TOKEN' => '',
-            'ZALO_BOT_TOKEN' => '',
         ]);
         $router = base_path('vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php');
 
@@ -119,10 +129,13 @@ class CartRaceTest extends TestCase
 
             $log = ['file', $this->dir."/server-$i.log", 'a'];
             // Thiếu variables_order thì LARAVEL_STORAGE_PATH bị bỏ qua và phiên ghi vào dự án thật.
-            $this->servers[] = proc_open(
+            $server = proc_open(
                 [PHP_BINARY, '-d', 'variables_order=EGPCS', '-S', $address, $router],
                 [1 => $log, 2 => $log], $pipes, public_path(), $env
             );
+            // Chỉ giữ tiến trình mở được, để tearDown luôn tắt hết các máy còn lại và xóa thư mục tạm.
+            $this->assertIsResource($server, "Không chạy được máy chủ thử ở $address");
+            $this->servers[] = $server;
             $this->urls[] = 'http://'.$address;
         }
 
@@ -135,7 +148,9 @@ class CartRaceTest extends TestCase
     private function waitFor(string $url): void
     {
         $deadline = microtime(true) + 10;
-        while (@file_get_contents($url) === false) {
+        // Máy chủ nhận kết nối mà không trả lời cũng không được treo quá hạn chờ.
+        $context = stream_context_create(['http' => ['timeout' => 1]]);
+        while (@file_get_contents($url, false, $context) === false) {
             $this->assertLessThan($deadline, microtime(true), "Máy chủ thử không trả lời: $url");
             usleep(50_000);
         }
