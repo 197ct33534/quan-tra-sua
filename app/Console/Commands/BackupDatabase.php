@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Database\Connection;
+use Illuminate\Process\InvokedProcess;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
@@ -18,11 +19,22 @@ class BackupDatabase extends Command
 
     protected $description = 'Sao lưu cơ sở dữ liệu và kiểm tra bản sao trọn vẹn';
 
-    /** Tệp đang ghi dở, xóa khi lệnh kết thúc dù thành công hay lỗi. */
+    /** Tệp đang ghi dở, xóa khi lệnh kết thúc dù thành công, lỗi hay bị ngắt. */
     private array $partials = [];
+
+    /** Thư mục tạm chứa mật khẩu cho mysqldump. */
+    private ?string $home = null;
+
+    private ?object $process = null;
 
     public function handle(): int
     {
+        // Ctrl+C, bị kill hay mất kết nối SSH: PHP dừng ngay, không chạy finally. Máy không có pcntl thì bỏ qua.
+        $this->trap(fn () => [SIGINT, SIGTERM, SIGHUP], function (int $signal) {
+            $this->cleanUp();
+            exit(128 + $signal);
+        });
+
         try {
             $connection = DB::connection();
             $schema = $connection->getSchemaBuilder();
@@ -39,8 +51,20 @@ class BackupDatabase extends Command
 
             return self::FAILURE;
         } finally {
-            File::delete($this->partials);
+            $this->cleanUp();
         }
+    }
+
+    public function cleanUp(): void
+    {
+        // Dừng mysqldump trước, để nó không ghi tiếp sau khi tệp đã xóa.
+        if ($this->process instanceof InvokedProcess) {
+            $this->process->stop(5);
+        }
+        if ($this->home !== null) {
+            File::deleteDirectory($this->home);
+        }
+        File::delete($this->partials);
     }
 
     private function backup(Connection $connection): string
@@ -87,46 +111,44 @@ class BackupDatabase extends Command
 
     private function dump(Connection $connection, string $path): void
     {
-        $home = sys_get_temp_dir().DIRECTORY_SEPARATOR.'shop-backup-'.Str::random(16);
+        $this->home = $home = sys_get_temp_dir().DIRECTORY_SEPARATOR.'shop-backup-'.Str::random(16);
         if (! mkdir($home, 0700)) {
             throw new RuntimeException("Không tạo được thư mục tạm {$home}.");
         }
 
-        try {
-            $options = "[client]\n";
-            foreach ([
-                'host' => $connection->getConfig('host'),
-                'port' => $connection->getConfig('port'),
-                'socket' => $connection->getConfig('unix_socket'),
-                'user' => $connection->getConfig('username'),
-                'password' => $connection->getConfig('password'),
-                'default-character-set' => 'utf8mb4',
-            ] as $name => $value) {
-                if (filled($value) || $name === 'password') {
-                    $options .= $name.'="'.addcslashes((string) $value, '\\"')."\"\n";
-                }
+        $options = "[client]\n";
+        foreach ([
+            'host' => $connection->getConfig('host'),
+            'port' => $connection->getConfig('port'),
+            'socket' => $connection->getConfig('unix_socket'),
+            'user' => $connection->getConfig('username'),
+            'password' => $connection->getConfig('password'),
+            'default-character-set' => 'utf8mb4',
+        ] as $name => $value) {
+            if (filled($value) || $name === 'password') {
+                $options .= $name.'="'.addcslashes((string) $value, '\\"')."\"\n";
             }
-            $file = $home.DIRECTORY_SEPARATOR.'my.cnf';
-            if (file_put_contents($file, $options) === false || ! chmod($file, 0600)) {
-                throw new RuntimeException('Không ghi được tệp cấu hình tạm.');
-            }
-
-            // ~/.my.cnf được đọc sau tệp này và ghi đè mật khẩu, nên trỏ HOME sang thư mục tạm.
-            $result = Process::forever()->env(['HOME' => $home])->run([
-                config('database.dump_binary'),
-                '--defaults-extra-file='.$file,
-                '--single-transaction',
-                '--quick',
-                '--routines',
-                '--triggers',
-                '--hex-blob',
-                '--no-tablespaces',
-                '--result-file='.$path,
-                $connection->getDatabaseName(),
-            ]);
-        } finally {
-            File::deleteDirectory($home);
         }
+        $file = $home.DIRECTORY_SEPARATOR.'my.cnf';
+        if (file_put_contents($file, $options) === false || ! chmod($file, 0600)) {
+            throw new RuntimeException('Không ghi được tệp cấu hình tạm.');
+        }
+
+        // ~/.my.cnf được đọc sau tệp này và ghi đè mật khẩu, nên trỏ HOME sang thư mục tạm.
+        $this->process = Process::forever()->env(['HOME' => $home])->start([
+            config('database.dump_binary'),
+            '--defaults-extra-file='.$file,
+            '--single-transaction',
+            '--quick',
+            '--routines',
+            '--triggers',
+            '--hex-blob',
+            '--no-tablespaces',
+            '--result-file='.$path,
+            $connection->getDatabaseName(),
+        ]);
+        $result = $this->process->wait();
+        File::deleteDirectory($home);
 
         if ($result->failed()) {
             throw new RuntimeException(trim($result->errorOutput()) ?: "mysqldump trả mã {$result->exitCode()}.");

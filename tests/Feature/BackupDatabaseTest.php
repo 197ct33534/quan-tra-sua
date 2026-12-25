@@ -9,7 +9,9 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
 use PDO;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
+use Symfony\Component\Process\Process as SymfonyProcess;
 use Tests\TestCase;
 
 class BackupDatabaseTest extends TestCase
@@ -123,9 +125,10 @@ class BackupDatabaseTest extends TestCase
     {
         $this->mysql();
         $configFile = null;
+        $checked = false; // Lệnh bắt mọi lỗi, kể cả assertion sai trong closure dưới.
         // Dài hơn một lần đọc, để dòng kết thúc không nằm trong khối đầu tiên.
         $dump = str_repeat("INSERT INTO `orders` VALUES (1);\n", 60000)."-- Dump completed on 2026-12-25 10:00:00\n";
-        Process::fake(function ($process) use (&$configFile, $succeeds, $dump) {
+        Process::fake(function ($process) use (&$configFile, &$checked, $succeeds, $dump) {
             $this->assertSame('mysqldump', $process->command[0]);
             $this->assertStringStartsWith('--defaults-extra-file=', $process->command[1]);
             $this->assertStringNotContainsString(self::PASSWORD, implode("\n", $process->command));
@@ -144,6 +147,7 @@ class BackupDatabaseTest extends TestCase
             $this->assertSame(dirname($configFile), $process->environment['HOME']);
             $this->assertPrivate($configFile, 0600);
             $this->assertPrivate($this->argument($process->command, 'result-file'), 0600);
+            $checked = true;
             if ($succeeds) {
                 File::put($this->argument($process->command, 'result-file'), $dump);
             }
@@ -153,6 +157,7 @@ class BackupDatabaseTest extends TestCase
 
         [$code, $output] = $this->backup();
 
+        $this->assertTrue($checked, $output);
         $this->assertSame($succeeds ? 0 : 1, $code, $output);
         $this->assertNotNull($configFile);
         $this->assertFileDoesNotExist($configFile);
@@ -198,6 +203,83 @@ class BackupDatabaseTest extends TestCase
         $this->assertSame(1, $code);
         $this->assertStringContainsString('Access denied', $output);
         $this->assertSame([], File::allFiles($this->dir));
+    }
+
+    public function test_stopping_midway_leaves_no_password_or_customer_data(): void
+    {
+        $this->mysql();
+        $cleaned = false;
+        Process::fake(function ($process) use (&$cleaned) {
+            File::put($this->argument($process->command, 'result-file'), 'khách An 0900000001');
+            $home = dirname($this->argument($process->command, 'defaults-extra-file'));
+            $this->assertDirectoryExists($home);
+
+            // Việc mà lệnh làm khi nhận SIGINT, SIGTERM hoặc SIGHUP, trước khi thoát.
+            Artisan::all()['shop:backup']->cleanUp();
+
+            $this->assertDirectoryDoesNotExist($home);
+            $this->assertSame([], File::allFiles($this->dir));
+            $cleaned = true;
+
+            return Process::result();
+        });
+
+        [$code, $output] = $this->backup();
+
+        $this->assertTrue($cleaned, $output);
+        $this->assertSame(1, $code);
+        $this->assertSame([], File::allFiles($this->dir));
+    }
+
+    /** Gửi tín hiệu thật tới một tiến trình sao lưu thật, với mysqldump giả ghi dở rồi đứng chờ. */
+    #[RequiresPhpExtension('pcntl')]
+    #[RequiresPhpExtension('posix')]
+    #[TestWith([2])]
+    #[TestWith([15])]
+    #[TestWith([1])]
+    public function test_signals_stop_the_dump_and_clean_up(int $signal): void
+    {
+        File::makeDirectory($this->root.'/tmp');
+        File::put($this->root.'/mysqldump', <<<'SH'
+            #!/bin/sh
+            for a in "$@"; do case "$a" in --result-file=*) echo 'khach An 0900000001' > "${a#*=}" ;; esac; done
+            echo $$ > "$(dirname "$0")/pid.tmp" && mv "$(dirname "$0")/pid.tmp" "$(dirname "$0")/pid"
+            exec sleep 60
+            SH);
+        chmod($this->root.'/mysqldump', 0755);
+        File::put($this->root.'/chay.php', <<<'PHP'
+            <?php
+            [, $base, $root, $dir] = $argv;
+            require $base.'/vendor/autoload.php';
+            $app = require $base.'/bootstrap/app.php';
+            $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
+            $kernel->bootstrap();
+            config(['database.dump_binary' => $root.'/mysqldump', 'database.default' => 'quan', 'database.connections.quan' => [
+                'driver' => 'mysql', 'host' => '127.0.0.1', 'port' => '1', 'database' => 'tra_sua_shop', 'username' => 'trasua', 'password' => 'mat-khau',
+            ]]);
+            Illuminate\Support\Facades\DB::extend('quan', fn ($config) => new Illuminate\Database\SQLiteConnection(new PDO('sqlite::memory:'), 'tra_sua_shop', '', $config));
+            Illuminate\Support\Facades\Schema::create('orders', fn ($table) => $table->id());
+            exit($kernel->call('shop:backup', ['dir' => $dir]));
+            PHP);
+
+        $backup = new SymfonyProcess(
+            [PHP_BINARY, $this->root.'/chay.php', base_path(), $this->root, $this->dir],
+            env: ['APP_ENV' => 'local', 'TMPDIR' => $this->root.'/tmp'],
+        );
+        $backup->start();
+        for ($i = 0; $i < 200 && $backup->isRunning() && ! File::exists($this->root.'/pid'); $i++) {
+            usleep(50000);
+        }
+        $this->assertFileExists($this->root.'/pid', $backup->getOutput().$backup->getErrorOutput());
+        $this->assertCount(1, File::directories($this->root.'/tmp'));
+
+        $backup->signal($signal);
+        $backup->wait();
+
+        $this->assertSame(128 + $signal, $backup->getExitCode());
+        $this->assertSame([], File::directories($this->root.'/tmp'));
+        $this->assertSame([], File::allFiles($this->dir));
+        $this->assertFalse(posix_kill((int) File::get($this->root.'/pid'), 0), 'mysqldump vẫn còn chạy');
     }
 
     public function test_empty_database_is_skipped(): void
