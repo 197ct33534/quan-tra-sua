@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\OptionGroup;
 use App\Models\Product;
 use App\Services\OptionGroupWriter;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -71,17 +72,24 @@ class ProductController extends Controller
         $old = request()->old('form_end') === null ? null : request()->old();
         $rows = fn (string $key) => array_filter(is_array($old[$key] ?? null) ? $old[$key] : [], 'is_array');
         $attached = $product->optionGroups->keyBy('id');
+        $drafts = array_map(OptionGroupWriter::draft(...), $rows('own'));
+        $removed = $old ? $product->ownGroups()->flatMap(function (OptionGroup $group) use ($drafts) {
+            $draft = collect($drafts)->firstWhere('id', $group->id);
+
+            return $draft ? OptionGroupWriter::removed($group, $draft) : [$group->name];
+        })->values()->all() : [];
 
         return view($product->exists ? 'admin.products.edit' : 'admin.products.create', [
             'product' => $product,
             'version' => $old ? ($old['version'] ?? null) : ($product->exists ? $product->formVersion() : null),
+            'removed' => $removed,
             'categories' => Category::orderBy('sort_order')->get(),
             'sharedGroups' => OptionGroup::shared()->with('options')->orderBy('sort_order')->orderBy('id')->get(),
             'chosenGroups' => $old
                 ? array_map(fn ($row) => ['on' => (bool) ($row['on'] ?? false), 'sort_order' => is_scalar($row['sort_order'] ?? null) ? $row['sort_order'] : null], $rows('groups'))
                 : $attached->map(fn (OptionGroup $group) => ['on' => true, 'sort_order' => $group->pivot->sort_order])->all(),
             'ownGroups' => $old
-                ? array_map(OptionGroupWriter::draft(...), $rows('own'))
+                ? $drafts
                 : $product->ownGroups()->keyBy('id')->each(fn (OptionGroup $group) => $group
                     ->setAttribute('sort_order', $group->pivot->sort_order)
                     ->setRelation('options', $group->options->keyBy('id')))->all(),
@@ -116,9 +124,11 @@ class ProductController extends Controller
     {
         $data['sort_order'] ??= 0;
         $data['is_featured'] = $request->boolean('is_featured');
-        $oldImage = DB::transaction(function () use ($product, $data, $request) {
-            if ($product->exists) {
-                $product = Product::lockForUpdate()->findOrFail($product->id);
+        $id = $product->id;
+        // Hai người lưu cùng lúc có thể khóa chéo nhau, MySQL hủy một bên thì chạy lại từ đầu.
+        $oldImage = DB::transaction(function () use ($id, $data, $request) {
+            $product = $id ? Product::lockForUpdate()->findOrFail($id) : new Product;
+            if ($id) {
                 OptionGroup::where('product_id', $product->id)->lockForUpdate()->pluck('id');
                 $request->assertFresh($product->formVersion());
             }
@@ -128,10 +138,14 @@ class ProductController extends Controller
                 $data['image'] = $request->file('image')->store('products', 'public');
             }
             $product->fill($data)->saveQuietly();
-            $this->saveGroups($product, $data['groups'] ?? [], $data['own'] ?? []);
+            try {
+                $this->saveGroups($product, $data['groups'] ?? [], $data['own'] ?? []);
+            } catch (UniqueConstraintViolationException) {
+                $request->refuseStale();
+            }
 
             return isset($data['image']) ? $oldImage : null;
-        });
+        }, 3);
         if ($oldImage) {
             Storage::disk('public')->delete($oldImage);
         }

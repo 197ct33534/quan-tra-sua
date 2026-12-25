@@ -9,7 +9,7 @@
                 <div><label class="label" for="category_id">Danh mục</label>
                     <select name="category_id" id="category_id" class="field" required><option value="">Chọn danh mục</option>@foreach($categories as $cat)<option value="{{ $cat->id }}" @selected(old('category_id', $product->category_id) == $cat->id)>{{ $cat->name }}</option>@endforeach</select>
                     @error('category_id')<p class="field-error">{{ $message }}</p>@enderror</div>
-                <x-input name="price" label="Giá (đ)" type="number" min="0" step="1000" inputmode="numeric" :value="$product->price" required />
+                <x-input name="price" label="Giá (đ)" type="number" min="0" step="1" inputmode="numeric" :value="$product->price" required />
                 <x-input name="sort_order" label="Thứ tự" type="number" min="0" :value="$product->sort_order ?? 0" hint="Số nhỏ đứng trước." />
             </div>
         </section>

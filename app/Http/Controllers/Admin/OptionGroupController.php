@@ -9,13 +9,16 @@ use App\Models\Category;
 use App\Models\Option;
 use App\Models\OptionGroup;
 use App\Models\Order;
+use App\Models\Product;
 use App\Services\LabelSample;
 use App\Services\OptionGroupWriter;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /** Nhóm lựa chọn dùng chung. Nhóm riêng của món sửa trong form món. */
@@ -112,20 +115,31 @@ class OptionGroupController extends Controller
 
     private function save(OptionGroup $group, OptionGroupRequest $request): void
     {
-        DB::transaction(function () use ($group, $request) {
-            if ($group->exists) {
-                $group = OptionGroup::lockForUpdate()->findOrFail($group->id);
+        $id = $group->id;
+        $data = $request->validated();
+        $chosen = array_unique(array_map('intval', $data['products'] ?? []));
+        // Hai người lưu cùng lúc có thể khóa chéo nhau, MySQL hủy một bên thì chạy lại từ đầu.
+        DB::transaction(function () use ($id, $request, $data, $chosen) {
+            // Khóa hết rồi mới đọc, để mọi câu đọc sau đó thấy dữ liệu mới nhất.
+            $group = $id ? OptionGroup::lockForUpdate()->findOrFail($id) : new OptionGroup;
+            Product::whereKey($chosen)->orderBy('id')->lockForUpdate()->pluck('id');
+            if ($id) {
                 $request->assertFresh(OptionGroupWriter::version($group));
             }
-            $data = $request->validated();
+            if ($error = $request->limitError()) {
+                throw ValidationException::withMessages(['products' => $error]);
+            }
             $this->writer->save($group, $data);
 
             // Món đã gắn giữ thứ tự riêng của nó, chỉ món mới gắn nhận thứ tự của nhóm.
-            $chosen = array_map('intval', $data['products'] ?? []);
             $attached = $group->products()->pluck('products.id')->all();
             $group->products()->detach(array_diff($attached, $chosen));
-            $group->products()->attach(array_diff(array_unique($chosen), $attached), ['sort_order' => $group->sort_order]);
-        });
+            try {
+                $group->products()->attach(array_diff($chosen, $attached), ['sort_order' => $group->sort_order]);
+            } catch (UniqueConstraintViolationException) {
+                $request->refuseStale();
+            }
+        }, 3);
     }
 
     /** @param  OptionGroup  $values  Dữ liệu điền vào form khi chưa có gì nhập dở. */
@@ -136,7 +150,9 @@ class OptionGroupController extends Controller
         $old = $request->old('form_end') === null ? null : $request->old();
         $version = $old ? ($old['version'] ?? null) : ($group->exists ? OptionGroupWriter::version($group) : null);
         $attached = $group->exists ? $group->products()->pluck('products.id')->all() : [];
-        $values = $old ? OptionGroupWriter::draft($old) : $values->setRelation('options', $values->exists ? $values->options->keyBy('id') : $values->options);
+        $draft = $old ? OptionGroupWriter::draft($old) : null;
+        $removed = $draft && $group->exists ? OptionGroupWriter::removed($group, $draft) : [];
+        $values = $draft ?? $values->setRelation('options', $values->exists ? $values->options->keyBy('id') : $values->options);
         if (! $old && $request->boolean('them')) {
             $values->options->put('moi', new Option(['sort_order' => $values->options->max('sort_order') + 10]));
         }
@@ -146,6 +162,7 @@ class OptionGroupController extends Controller
             'values' => $values,
             'version' => $version,
             'attached' => $attached,
+            'removed' => $removed,
             'chosen' => $old ? (array) ($old['products'] ?? []) : $attached,
             'categories' => Category::with(['products' => fn ($query) => $query->orderBy('sort_order')->orderBy('name')->select('id', 'category_id', 'name')])
                 ->has('products')->orderBy('sort_order')->orderBy('id')->get(),

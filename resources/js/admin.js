@@ -1,3 +1,5 @@
+import { saveWarning, tickCategory } from './option-form.js';
+
 if (document.querySelector('[data-theme-published]') && 'BroadcastChannel' in window) {
     const channel = new BroadcastChannel('shop-theme');
     channel.postMessage('published');
@@ -85,16 +87,24 @@ if (optionForm) {
         return added;
     };
 
-    // Bỏ thứ đã lưu mà món đang dùng thì hỏi lại lúc bấm Lưu.
-    const removed = [];
+    // Trang mở lại sau khi báo lỗi mang sẵn những gì đã bỏ ở lần gửi trước.
+    const removed = JSON.parse(optionForm.dataset.removed ?? '[]');
     const remove = (node) => {
-        const saved = node.dataset.saved;
-        if (saved && 'inUse' in optionForm.dataset) {
-            removed.push(saved);
-            optionForm.dataset.confirm = `Bạn vừa bỏ: ${removed.join(', ')}. Lưu xong khách sẽ không chọn được nữa. Lưu chứ?`;
-        }
+        if (node.dataset.saved) removed.push(node.dataset.saved);
         node.remove();
     };
+
+    // Chạy trước phần hỏi `data-confirm` chung ở đầu tệp, vì sự kiện tới form rồi mới lên document.
+    const saveButton = optionForm.querySelector('.save-actions button');
+    optionForm.addEventListener('submit', () => {
+        const detached = [...optionForm.querySelectorAll('[data-attached]:not(:checked)')].map((box) => box.parentElement.textContent.trim());
+        optionForm.dataset.confirm = saveWarning('inUse' in optionForm.dataset ? removed : [], detached);
+    });
+    // Bấm Lưu hai lần thì lần sau bị báo là người khác vừa sửa.
+    document.addEventListener('submit', (event) => {
+        if (event.target === optionForm && !event.defaultPrevented) saveButton.disabled = true;
+    });
+    window.addEventListener('pageshow', () => { saveButton.disabled = false; });
 
     const price = document.getElementById('price');
     const money = new Intl.NumberFormat('vi-VN');
@@ -141,7 +151,7 @@ if (optionForm) {
         const category = event.target.closest('[data-category]');
         if (category) {
             if ('checkAll' in event.target.dataset) {
-                category.querySelectorAll('[name="products[]"]').forEach((box) => { box.checked = event.target.checked; });
+                tickCategory([...category.querySelectorAll('[name="products[]"]')], event.target.checked);
             }
             checkAll(category);
         }

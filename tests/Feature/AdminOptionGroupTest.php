@@ -7,8 +7,11 @@ use App\Models\Option;
 use App\Models\OptionGroup;
 use App\Models\Product;
 use App\Models\User;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\BuildsOptions;
 use Tests\Concerns\ReadsForms;
@@ -290,16 +293,8 @@ class AdminOptionGroupTest extends TestCase
         $this->assertSame($form['version'], $refilled['version']);
         $pearl->update(['is_available' => false]);
 
-        $this->withoutFollowing()->saveGroup($group, ['name' => 'Topping'] + $refilled)->assertSessionHas('error', 'Nhóm này '.self::STALE);
+        $this->saveGroup($group, ['name' => 'Topping'] + $refilled)->assertSessionHas('error', 'Nhóm này '.self::STALE);
         $this->assertFalse($pearl->fresh()->is_available);
-    }
-
-    /** `followingRedirects()` giữ nguyên cho các lần gọi sau. */
-    private function withoutFollowing(): static
-    {
-        $this->followRedirects = false;
-
-        return $this;
     }
 
     public function test_the_second_of_two_owners_editing_the_same_group_is_refused(): void
@@ -422,7 +417,7 @@ class AdminOptionGroupTest extends TestCase
 
         // Đổi tên rồi lưu lại ngay trên trang đó là xong, giá đã gõ vẫn còn.
         $form['own'][$own->id]['options'][$twins[1]->id]['name'] = 'Rất lớn';
-        $this->withoutFollowing()->saveProduct($product, $form)->assertSessionHas('success');
+        $this->saveProduct($product, $form)->assertSessionHas('success');
         $this->assertSame(['Rất lớn', 35000], [$twins[1]->fresh()->name, $twins[1]->fresh()->price]);
         $this->assertSame(110000, $product->fresh()->price);
     }
@@ -435,6 +430,147 @@ class AdminOptionGroupTest extends TestCase
         $this->assertNotNull($row);
         $this->assertStringContainsString($message, $row->textContent);
         $this->assertSame(1, (new \DOMXPath($dom))->query('//*[@data-option]//*[contains(@class, "field-error")]')->length);
+    }
+
+    public function test_prices_accept_every_whole_number_the_server_accepts(): void
+    {
+        $product = $this->product();
+        [$topping, $own] = [$this->topping($product), $this->ownGroup($product)];
+        $this->owner();
+        foreach ([route('admin.option-groups.edit', $topping), route('admin.products.edit', $product)] as $url) {
+            preg_match_all('/<input name="[^"]*price[^"]*"[^>]*>|<input[^>]*name="price"[^>]*>/', $this->get($url)->getContent(), $inputs);
+            $this->assertNotEmpty($inputs[0]);
+            foreach ($inputs[0] as $input) {
+                $this->assertStringContainsString('step="1"', $input);
+            }
+        }
+
+        $form = $this->openProduct($product);
+        $form['price'] = '30500';
+        $form['own'][$own->id]['options'][$own->options()->first()->id]['price'] = '5500';
+        $this->saveProduct($product, $form)->assertSessionHas('success');
+        $this->assertSame([30500, 5500], [$product->fresh()->price, $own->options()->first()->price]);
+    }
+
+    /** Lần lưu sau khi sửa lỗi vẫn phải hỏi lại, nên trang mở lại phải nhớ đã bỏ những gì. */
+    public function test_removed_options_are_remembered_after_a_validation_error(): void
+    {
+        $product = $this->product();
+        [$topping, $size, $box] = [$this->topping($product), $this->ownGroup($product), $this->ownGroup($product, 'Hộp')];
+        $this->owner();
+        $this->get(route('admin.option-groups.edit', $topping))->assertSee('data-removed="[]"', false);
+
+        $form = $this->openGroup($topping);
+        unset($form['options'][$topping->options()->first()->id]);
+        $page = $this->followingRedirects()->saveGroup($topping, ['name' => ''] + $form)->getContent();
+        $this->assertSame(['Trân châu đen'], $this->removedOn($page));
+
+        $form = $this->openProduct($product);
+        unset($form['own'][$box->id], $form['own'][$size->id]['options'][$size->options()->get()->last()->id]);
+        $page = $this->followingRedirects()->saveProduct($product, ['name' => ''] + $form)->getContent();
+        $this->assertSame(['Lớn', 'Hộp'], $this->removedOn($page));
+    }
+
+    private function removedOn(string $html): array
+    {
+        $this->assertSame(1, preg_match('/data-removed="([^"]*)"/', $html, $match));
+
+        return json_decode(html_entity_decode($match[1]), true);
+    }
+
+    public function test_attached_products_are_marked_even_when_the_form_is_refilled(): void
+    {
+        [$attached, $other] = [$this->product('Bánh dâu'), $this->product('Bánh xoài')];
+        $group = $this->topping($attached);
+        $this->owner();
+        $marked = function (string $html) {
+            preg_match_all('/<input type="checkbox" name="products\[\]" value="(\d+)"[^>]*data-attached/', $html, $matches);
+
+            return array_map('intval', $matches[1]);
+        };
+        $this->assertSame([$attached->id], $marked($this->get(route('admin.option-groups.edit', $group))->getContent()));
+
+        $form = ['name' => '', 'products' => [$other->id]] + $this->openGroup($group);
+        $this->assertSame([$attached->id], $marked($this->followingRedirects()->saveGroup($group, $form)->getContent()));
+    }
+
+    public function test_options_that_print_the_same_text_are_refused_by_name(): void
+    {
+        $this->owner();
+        $option = fn (string $name, ?string $label = null) => ['name' => $name, 'label' => $label, 'price' => '0', 'is_available' => '1', 'sort_order' => '0'];
+        $cases = [
+            [$option('Vani Pháp', 'Vani'), $option('Vani Nhật', ' VANI ')],
+            [$option('Vani'), $option('Vani Nhật', 'vani')],
+            [$option('Vani Nhật', 'Vani'), $option('vani')],
+        ];
+        foreach ($cases as [$first, $second]) {
+            $message = '"'.$first['name'].'" và "'.$second['name'].'" in ra tem giống nhau. Bạn đổi chữ in trên tem của một trong hai rồi lưu lại nhé, những gì đã gõ vẫn còn.';
+            $form = $this->newGroup();
+            $form['options'] = ['a' => $first, 'b' => $second];
+            $this->post(route('admin.option-groups.store'), $form)->assertSessionHasErrors(['options.b.label' => $message])->assertSessionDoesntHaveErrors('options.b.name');
+            $page = $this->get(route('admin.option-groups.create'))->getContent();
+            $this->assertErrorInsideRow($page, 'options[b][label]', $message);
+            $this->assertSame($first['name'], $this->formFields($page)['options']['a']['name']);
+            $this->post(route('admin.products.store'), $this->newProduct(['own' => ['g' => $form]]))->assertSessionHasErrors(['own.g.options.b.label' => $message]);
+        }
+        $this->assertSame(0, OptionGroup::count());
+
+        // Trùng tên thì chỉ báo một lần, ở ô tên.
+        $this->post(route('admin.option-groups.store'), ['options' => ['a' => $option('Vani'), 'b' => $option('Vani')]] + $this->newGroup())
+            ->assertSessionHasErrors('options.b.name')->assertSessionDoesntHaveErrors('options.b.label');
+        $this->post(route('admin.option-groups.store'), ['options' => ['a' => $option('Vani', 'V1'), 'b' => $option('Vani Nhật', 'Vani')]] + $this->newGroup())
+            ->assertSessionHas('success');
+    }
+
+    public function test_limit_is_checked_again_after_the_group_is_locked(): void
+    {
+        $product = $this->product('Bánh cưới');
+        foreach (range(1, 9) as $i) {
+            $this->attachGroup($product, OptionGroup::create(['name' => "Nhóm $i"]));
+        }
+        $last = OptionGroup::create(['name' => 'Nhóm của người khác']);
+        $group = $this->topping();
+        $this->owner();
+        $form = ['name' => 'Tên mới', 'products' => [$product->id]] + $this->openGroup($group);
+
+        // Người khác gắn nhóm thứ 10 sau khi form này đã qua bước kiểm tra.
+        $this->interruptAt(TransactionBeginning::class, fn () => $this->attachGroup($product, $last));
+        $this->saveGroup($group, $form)
+            ->assertRedirect(route('admin.option-groups.edit', $group))
+            ->assertSessionHasErrors(['products' => 'Mỗi món có tối đa 10 nhóm. Đã đủ: Bánh cưới.'])->assertSessionHasInput('name', 'Tên mới');
+        $this->assertSame('Topping', $group->fresh()->name);
+        $this->assertSame(0, $group->products()->count());
+    }
+
+    public function test_an_attachment_made_by_someone_else_meanwhile_is_a_message_not_a_crash(): void
+    {
+        $product = $this->product();
+        $group = $this->topping();
+        $this->owner();
+        $attach = fn () => DB::table('option_group_product')->insert(['product_id' => $product->id, 'option_group_id' => $group->id]);
+
+        $form = ['products' => [$product->id]] + $this->openGroup($group);
+        $this->interruptAt(QueryExecuted::class, $attach, fn ($query) => str_starts_with($query->sql, 'select "products"."id"') && ! str_contains($query->sql, 'order by'));
+        $this->saveGroup($group, $form)->assertRedirect(route('admin.option-groups.edit', $group))->assertSessionHas('error', 'Nhóm này '.self::STALE);
+
+        $form = ['groups' => [$group->id => ['on' => '1', 'sort_order' => '5']]] + $this->openProduct($product);
+        $this->interruptAt(QueryExecuted::class, $attach, fn ($query) => str_starts_with($query->sql, 'select * from "option_group_product"'));
+        $this->saveProduct($product, $form)->assertRedirect(route('admin.products.edit', $product))->assertSessionHas('error', 'Món này '.self::STALE);
+    }
+
+    /** Chạy một lần khi sự kiện xảy ra, để giả lập người khác chen vào đúng lúc đó. */
+    private function interruptAt(string $event, \Closure $action, ?\Closure $when = null): void
+    {
+        $done = false;
+        Event::listen($event, function ($payload) use (&$done, $action, $when) {
+            if (! $done && (! $when || $when($payload))) {
+                $done = true;
+                $action();
+            }
+        });
+        $this->beforeApplicationDestroyed(function () use (&$done) {
+            $this->assertTrue($done, 'Tình huống chen ngang chưa xảy ra, test không chứng minh được gì.');
+        });
     }
 
     public function test_a_product_holds_at_most_ten_groups(): void

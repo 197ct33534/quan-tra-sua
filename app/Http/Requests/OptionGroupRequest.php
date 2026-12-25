@@ -53,12 +53,19 @@ class OptionGroupRequest extends FormRequest
             if (Product::whereKey($ids)->count() !== count($ids)) {
                 $validator->errors()->add('products', 'Có món vừa bị xóa. Bạn xem lại danh sách món nhé.');
             }
-            $full = Product::whereKey($ids)->has('optionGroups', '>=', OptionGroup::MAX_PER_PRODUCT)
-                ->whereDoesntHave('optionGroups', fn ($query) => $query->whereKey($this->group()?->id ?? 0))->pluck('name');
-            if ($full->isNotEmpty()) {
-                $validator->errors()->add('products', 'Mỗi món có tối đa '.OptionGroup::MAX_PER_PRODUCT.' nhóm. Đã đủ: '.$full->join(', ').'.');
+            if ($error = $this->limitError()) {
+                $validator->errors()->add('products', $error);
             }
         }];
+    }
+
+    /** Món được chọn đã đủ nhóm. Gọi lại trong transaction sau khi khóa món, vì người khác có thể vừa gắn thêm. */
+    public function limitError(): ?string
+    {
+        $full = Product::whereKey($this->input('products') ?? [])->has('optionGroups', '>=', OptionGroup::MAX_PER_PRODUCT)
+            ->whereDoesntHave('optionGroups', fn ($query) => $query->whereKey($this->group()?->id ?? 0))->pluck('name');
+
+        return $full->isEmpty() ? null : 'Mỗi món có tối đa '.OptionGroup::MAX_PER_PRODUCT.' nhóm. Đã đủ: '.$full->join(', ').'.';
     }
 
     public function messages(): array

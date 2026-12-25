@@ -45,6 +45,16 @@ class OptionGroupWriter
     }
 
     /**
+     * Tên những lựa chọn đã lưu mà bản nháp không còn, để trang mở lại sau khi báo lỗi vẫn hỏi trước khi xóa.
+     *
+     * @return list<string>
+     */
+    public static function removed(OptionGroup $saved, OptionGroup $draft): array
+    {
+        return $saved->options->whereNotIn('id', $draft->options->pluck('id')->filter()->all())->pluck('name')->values()->all();
+    }
+
+    /**
      * Cập nhật lựa chọn theo id để giỏ của khách và nút đặt lại không hỏng, tạo dòng không có id, xóa dòng không gửi lên.
      *
      * @param  array<string, mixed>  $data  Dữ liệu đã qua FormRequest: id trong `options` chắc chắn thuộc nhóm này.

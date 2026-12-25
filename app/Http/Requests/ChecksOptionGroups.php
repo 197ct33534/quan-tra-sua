@@ -32,8 +32,13 @@ trait ChecksOptionGroups
     public function assertFresh(string $current): void
     {
         if ($this->input('version') !== $current) {
-            $this->refuse($this->subject().' vừa được người khác cập nhật. Bạn tải lại để tránh ghi đè thay đổi nhé.');
+            $this->refuseStale();
         }
+    }
+
+    public function refuseStale(): never
+    {
+        $this->refuse($this->subject().' vừa được người khác cập nhật. Bạn tải lại để tránh ghi đè thay đổi nhé.');
     }
 
     /** Mở lại trang với dữ liệu mới nhất, cố ý không giữ dữ liệu đã nhập. */
@@ -100,7 +105,7 @@ trait ChecksOptionGroups
     {
         $rows = array_filter(is_array($input['options'] ?? null) ? $input['options'] : [], 'is_array');
         $ids = $group ? $group->options->modelKeys() : [];
-        $names = [];
+        $names = $prints = [];
         foreach ($rows as $key => $row) {
             if (isset($row['id'])) {
                 $position = array_search($row['id'], $ids);
@@ -113,17 +118,28 @@ trait ChecksOptionGroups
             if (! is_string($row['name'] ?? null)) {
                 continue;
             }
-            // Chữ hoa, khoảng trắng thừa hay cách gõ dấu khác nhau đều in ra giống nhau.
-            $name = mb_strtolower(Normalizer::normalize(Str::squish($row['name'])) ?: $row['name']);
+            $name = $this->comparable($row['name']);
             if (isset($names[$name])) {
                 $validator->errors()->add("{$prefix}options.$key.name", "Tên \"{$row['name']}\" bị trùng với một lựa chọn ở trên. Bạn đổi tên một trong hai rồi lưu lại nhé, những gì đã gõ vẫn còn.");
             }
+            // Trùng chữ in thì nhân viên không phân biệt được trên tem. Đã báo trùng tên thì thôi.
+            $print = is_string($row['label'] ?? null) ? $this->comparable($row['label']) : $name;
+            if (isset($prints[$print]) && ! isset($names[$name])) {
+                $validator->errors()->add("{$prefix}options.$key.label", "\"{$prints[$print]}\" và \"{$row['name']}\" in ra tem giống nhau. Bạn đổi chữ in trên tem của một trong hai rồi lưu lại nhé, những gì đã gõ vẫn còn.");
+            }
             $names[$name] = true;
+            $prints[$print] ??= $row['name'];
         }
 
         $default = $input['default'] ?? '';
         if (! is_scalar($default) || ($default !== '' && ! isset($rows[$default]))) {
             $validator->errors()->add($prefix.'default', 'Lựa chọn chọn sẵn không còn trong danh sách.');
         }
+    }
+
+    /** Chữ hoa, khoảng trắng thừa hay cách gõ dấu khác nhau thì người đọc vẫn thấy như nhau. */
+    private function comparable(string $text): string
+    {
+        return mb_strtolower(Normalizer::normalize(Str::squish($text)) ?: $text);
     }
 }

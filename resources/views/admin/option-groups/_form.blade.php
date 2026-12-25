@@ -21,7 +21,7 @@
                 </div>
                 <div class="grid sm:grid-cols-2 lg:grid-cols-3">
                     @foreach($category->products as $product)
-                        <label class="flex min-h-11 cursor-pointer items-center gap-3 py-1"><input type="checkbox" name="products[]" value="{{ $product->id }}" class="size-5 shrink-0 accent-ink" @checked(in_array($product->id, $chosen))>{{ $product->name }}</label>
+                        <label class="flex min-h-11 cursor-pointer items-center gap-3 py-1"><input type="checkbox" name="products[]" value="{{ $product->id }}" class="size-5 shrink-0 accent-ink" @checked(in_array($product->id, $chosen)) @if(in_array($product->id, $attached)) data-attached @endif>{{ $product->name }}</label>
                     @endforeach
                 </div>
             </fieldset>
