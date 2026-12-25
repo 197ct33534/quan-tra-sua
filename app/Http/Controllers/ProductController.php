@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
-use App\Models\Topping;
 use App\Services\CartService;
 use Illuminate\View\View;
 
@@ -13,14 +12,10 @@ class ProductController extends Controller
     {
         $product = Product::where('slug', $slug)
             ->available()
-            ->with(['category', 'sizes'])
+            ->with(['category', 'optionGroups.options'])
             ->firstOrFail();
 
-        $toppings = $product->has_options
-            ? Topping::active()->orderBy('name')->get()
-            : collect();
-
-        $related = $product->category->products()->where('is_available', true)->with('sizes')->chaperone('category')
+        $related = $product->category->products()->where('is_available', true)->with('optionGroups.options')->chaperone('category')
             ->where('id', '!=', $product->id)
             ->take(4)
             ->get();
@@ -33,6 +28,6 @@ class ProductController extends Controller
             abort_unless($item && $item['product_id'] === $product->id, 404);
         }
 
-        return view('products.show', compact('product', 'toppings', 'related', 'rowId', 'item'));
+        return view('products.show', compact('product', 'related', 'rowId', 'item'));
     }
 }

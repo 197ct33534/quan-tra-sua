@@ -12,9 +12,9 @@
         </div>
     </a>
     <div class="flex items-center justify-between gap-2 px-2 pb-3 min-[375px]:px-3 sm:px-4 sm:pb-4">
-        <p class="money text-lg font-bold">@vnd($price)@if($size)<small class="block text-xs font-medium text-ink-soft">Size {{ $size->code }}</small>@endif</p>
+        <p class="money text-lg font-bold">@include('partials.price')@if($priceNote)<small class="block text-xs font-medium text-ink-soft">{{ $priceNote }}</small>@endif</p>
         <div class="flex items-center gap-2">
-            @if($size)
+            @if($customizable)
                 <a href="{{ route('products.show', $product->slug) }}" class="customize" aria-label="Tùy chọn {{ $product->name }}">Tùy chọn</a>
             @endif
             @include('partials.quick-add')

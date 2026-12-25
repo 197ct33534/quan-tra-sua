@@ -12,11 +12,11 @@ class HomeController extends Controller
     public function index(): View
     {
         $byCategory = Category::where('is_active', true)
-            ->with(['availableProducts' => fn ($q) => $q->chaperone('category')->with('sizes')->orderBy('sort_order')])
+            ->with(['availableProducts' => fn ($q) => $q->chaperone('category')->with('optionGroups.options')->orderBy('sort_order')])
             ->orderBy('sort_order')
             ->get();
 
-        // Dùng lại món, danh mục và size đã tải, chỉ lấy số phần bán được từ bảng đơn.
+        // Dùng lại món, danh mục và nhóm lựa chọn đã tải, chỉ lấy số phần bán được từ bảng đơn.
         $products = $byCategory->flatMap->availableProducts->keyBy('id');
         $featured = new Collection;
         foreach (Product::bestSellerQuery()->pluck('sales.sold', 'products.id') as $id => $sold) {

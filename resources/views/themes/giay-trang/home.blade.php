@@ -3,7 +3,7 @@
         <a href="{{ route('products.show', $hero->slug) }}" class="halo block w-full max-w-[min(30rem,62svh)]" aria-label="{{ $hero->name }}"><img src="{{ $hero->image_url }}" alt="" width="1024" height="1024" fetchpriority="high" class="pour aspect-square w-full {{ $hero->hasCutout() ? 'scale-90' : '' }} object-cover"></a>
     @endif
     <h1 class="mt-8 max-w-3xl text-[clamp(2rem,4.6vw,3.75rem)] leading-tight">{{ $shop['slogan'] ?: $shop['name'] }}</h1>
-    @if($hero)<p class="mt-3 text-ink-soft">{{ $isBest ? 'Gọi nhiều nhất tháng này' : 'Quán gợi ý' }}: {{ $hero->name }}, <span class="money">@vnd($heroPrice)</span></p>@endif
+    @if($hero)<p class="mt-3 text-ink-soft">{{ $isBest ? 'Gọi nhiều nhất tháng này' : 'Quán gợi ý' }}: {{ $hero->name }}, <span class="money">@include('partials.price', ['product' => $hero, 'prefix' => 'từ '])</span></p>@endif
     <a href="{{ route('menu') }}" class="btn btn-line mt-7 px-8 py-3">Xem thực đơn</a>
 </section>
 

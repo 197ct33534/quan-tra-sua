@@ -7,7 +7,7 @@
         </div>
         @if($hero)<a href="{{ route('products.show', $hero->slug) }}" class="relative mx-auto block w-full max-w-md lg:max-w-none" aria-label="{{ $hero->name }}"><img src="{{ $hero->image_url }}" alt="" width="1024" height="1024" fetchpriority="high" class="pour aspect-square w-full object-cover {{ $hero->hasCutout() ? 'lg:scale-110' : 'border-2 border-ink' }}"></a>@endif
     </div>
-    @if($hero)<p class="mono relative z-10 bg-yolk px-4 py-2.5 text-center font-medium border-t-2 border-ink">{{ $isBest ? 'Tháng này bà con mua nhiều nhất' : 'Hôm nay quán mời' }}: {{ $hero->name }}, <span class="money">@vnd($heroPrice)</span></p>@endif
+    @if($hero)<p class="mono relative z-10 bg-yolk px-4 py-2.5 text-center font-medium border-t-2 border-ink">{{ $isBest ? 'Tháng này bà con mua nhiều nhất' : 'Hôm nay quán mời' }}: {{ $hero->name }}, <span class="money">@include('partials.price', ['product' => $hero, 'prefix' => 'từ '])</span></p>@endif
 </section>
 
 <section class="mx-auto max-w-7xl px-4 py-12 lg:px-8 lg:py-16">

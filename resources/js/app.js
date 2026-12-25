@@ -46,7 +46,8 @@ document.addEventListener('keydown', (event) => {
 
 const toast = document.getElementById('toast');
 let toastTimer;
-function notify(message, ok, cartLink = ok) {
+/** @param {{ href: string, text: string }} [link] */
+function notify(message, ok, link) {
     toast.replaceChildren();
     const box = document.createElement('p');
     box.className = `notice border-[1.5px] border-ink ${ok ? 'notice-ok' : 'notice-bad'}`;
@@ -54,12 +55,12 @@ function notify(message, ok, cartLink = ok) {
     text.className = 'grow';
     text.textContent = message;
     box.append(text);
-    if (cartLink) {
-        const link = document.createElement('a');
-        link.href = document.querySelector('a[href$="/gio-hang"]').href;
-        link.className = 'link shrink-0';
-        link.textContent = 'Xem giỏ';
-        box.append(link);
+    if (link) {
+        const anchor = document.createElement('a');
+        anchor.href = link.href;
+        anchor.className = 'link shrink-0';
+        anchor.textContent = link.text;
+        box.append(anchor);
     }
     toast.append(box);
     toast.hidden = false;
@@ -84,7 +85,9 @@ document.addEventListener('submit', async (event) => {
             return;
         }
         const data = await response.json();
-        notify(response.status === 404 ? 'Món này quán vừa ngừng bán.' : data.message, response.ok);
+        // Giá hay lựa chọn vừa đổi thì server trả về địa chỉ trang món để khách xem lại.
+        const link = response.ok ? { href: document.querySelector('a[href$="/gio-hang"]').href, text: 'Xem giỏ' } : data.url && { href: data.url, text: 'Xem món' };
+        notify(response.status === 404 ? 'Món này quán vừa ngừng bán.' : data.message, response.ok, link);
         if (response.ok) {
             const strip = document.querySelector('.basket-strip');
             if (strip) {
@@ -117,7 +120,7 @@ document.addEventListener('change', (event) => {
     const form = event.target.closest('form[data-note]');
     if (!form) return;
     savingNote = fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } })
-        .then(async (response) => notify(response.status === 419 ? 'Trang mở đã lâu, bạn tải lại rồi ghi chú lại nhé.' : (await response.json()).message, response.ok, false))
+        .then(async (response) => notify(response.status === 419 ? 'Trang mở đã lâu, bạn tải lại rồi ghi chú lại nhé.' : (await response.json()).message, response.ok))
         .catch(() => notify('Mạng đang chập chờn, ghi chú chưa được lưu.', false))
         .finally(() => { savingNote = null; });
 });
@@ -136,24 +139,29 @@ document.addEventListener('click', (event) => {
 const product = document.querySelector('[data-product]');
 if (product) {
     const quantity = product.querySelector('#qty');
-    const picked = (name) => product.querySelector(`input[name="${name}"]:checked`);
-    const level = (name, what, title) => {
-        const input = picked(name);
-        if (!input) return null;
-        return input.value === '0' ? `Không ${what}` : `${input.value}% ${title}`;
-    };
+    const groups = [...product.querySelectorAll('[data-group]')].map((el) => ({
+        name: el.dataset.group,
+        multiple: 'multiple' in el.dataset,
+        max: Number(el.dataset.max) || Infinity,
+        inputs: [...el.querySelectorAll('input')],
+    }));
     const render = () => {
         const count = Math.min(50, Math.max(1, parseInt(quantity.value, 10) || 1));
-        const toppings = [...product.querySelectorAll('input[name="toppings[]"]:checked')];
-        const size = picked('size');
-        const fees = [size, ...toppings].reduce((sum, el) => sum + Number(el?.dataset.fee || 0), 0);
-        const line = [
-            size && `Size ${size.value}`,
-            level('sugar', 'đường', 'Đường'),
-            level('ice', 'đá', 'Đá'),
-            picked('spice')?.dataset.name,
-            toppings.length && `Topping ${toppings.map((el) => el.dataset.name).join(', ')}`,
-        ].filter(Boolean).join(' | ');
+        const parts = [];
+        let fees = 0;
+        let last = null;
+        groups.forEach(({ name, multiple, max, inputs }) => {
+            const picked = inputs.filter((el) => el.checked && el.value !== '');
+            // Đủ số tối đa thì khóa các ô còn lại, bỏ bớt một ô là mở lại.
+            if (multiple) inputs.forEach((el) => { el.disabled = !el.checked && picked.length >= max; });
+            if (!picked.length) return;
+            fees += picked.reduce((sum, el) => sum + Number(el.dataset.fee), 0);
+            const labels = picked.map((el) => el.dataset.label).join(', ');
+            if (multiple && last === name) parts[parts.length - 1] += `, ${labels}`;
+            else parts.push(multiple ? `${name} ${labels}` : labels);
+            last = multiple ? name : null;
+        });
+        const line = parts.join(' | ');
         product.querySelectorAll('[data-tem-line]').forEach((el) => { el.textContent = line; });
         product.querySelectorAll('[data-tem-corner]').forEach((el) => { el.textContent = `× ${count}`; });
         const total = vnd((Number(product.dataset.price) + fees) * count);
@@ -167,6 +175,8 @@ if (product) {
         render();
     });
     render();
+    // Bấm nút quay lại: trình duyệt điền lại các ô sau khi script đã chạy.
+    window.addEventListener('pageshow', render);
 }
 
 // Đặt hàng: đổi cách nhận thì cập nhật phí giao và ô địa chỉ.

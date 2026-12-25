@@ -13,7 +13,7 @@
         $fullTitle = $pageTitle.' — '.$shop['name'];
         $metaDescription = $shop['name'].'. '.$shop['slogan'];
         if (request()->routeIs('home')) {
-            $metaDescription = 'Khám phá thực đơn trà sữa và đồ ăn vặt tại '.$shop['name'].'. Chọn món, tùy chỉnh topping và đặt giao hoặc nhận tại quán.';
+            $metaDescription = 'Khám phá thực đơn trà sữa và đồ ăn vặt tại '.$shop['name'].'. Chọn món, chỉnh theo ý bạn và đặt giao hoặc nhận tại quán.';
             if (filled($shop['address'])) {
                 $metaDescription .= ' Địa chỉ: '.$shop['address'].'.';
             }

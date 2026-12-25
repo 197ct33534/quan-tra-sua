@@ -15,7 +15,7 @@ class MenuController extends Controller
             ->orderBy('sort_order')
             ->get();
 
-        $query = Product::where('is_available', true)->with('sizes');
+        $query = Product::where('is_available', true)->with('optionGroups.options');
 
         $activeCategory = null;
         if ($request->filled('category')) {

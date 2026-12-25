@@ -33,7 +33,7 @@
                     <h3 class="copper border-b border-[#d39a69] pb-1 text-2xl uppercase"><a href="{{ route('menu', ['category' => $category->slug]) }}">{{ $category->name }}</a></h3>
                     <ul class="mt-2">
                         @foreach($category->availableProducts as $product)
-                            <li><a href="{{ route('products.show', $product->slug) }}" class="flex min-h-11 items-center gap-2 hover:text-[#edbd93]"><span>{{ $product->name }}</span><span class="leader"></span><span class="money font-semibold">@vnd($product->price + ($product->has_options ? ($product->sizes->first()?->price ?? 0) : 0))</span></a></li>
+                            <li><a href="{{ route('products.show', $product->slug) }}" class="flex min-h-11 items-center gap-2 hover:text-[#edbd93]"><span>{{ $product->name }}</span><span class="leader"></span><span class="money font-semibold">@include('partials.price')</span></a></li>
                         @endforeach
                     </ul>
                 </div>

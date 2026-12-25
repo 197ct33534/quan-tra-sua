@@ -1,8 +1,22 @@
+@php
+    // Chỉ nhắc những nhóm thực đơn thật sự có.
+    $names = $byCategory->flatMap->availableProducts->flatMap->optionGroups->pluck('name')->unique();
+    $say = fn ($groups) => Str::ucfirst(Str::lower($groups->join(', ')));
+    $taste = $names->intersect(['Size', 'Đường', 'Đá'])->sortBy(fn ($name) => array_search($name, ['Size', 'Đường', 'Đá']));
+    $hasTopping = $names->contains('Topping');
+    $asked = $hasTopping ? $taste->concat(['Topping']) : $taste;
+    $steps = [
+        ['Chọn món', 'Lọc theo nhóm hoặc gõ tên'],
+        $taste->isNotEmpty() ? ['Chỉnh vị', $say($taste).' theo ý bạn'] : ['Chỉnh theo ý', 'Theo lựa chọn của từng món'],
+        $hasTopping ? ['Thêm topping', 'Thêm bao nhiêu cũng được'] : ['Chọn thêm nếu thích', 'Không cần thì bỏ qua'],
+        ['Nhận món', 'Giao tận nơi hoặc ghé quán'],
+    ];
+@endphp
 <section class="relative overflow-hidden">
     <div class="mx-auto grid max-w-7xl items-center px-4 pt-10 lg:min-h-[40rem] lg:grid-cols-[1.15fr_1fr] lg:px-8 lg:pt-0">
         <div class="relative z-10">
             <h1 class="text-[clamp(3.25rem,9vw,7.5rem)] leading-[1.02] text-sate">{{ $shop['slogan'] ?: $shop['name'] }}</h1>
-            <p class="mt-5 max-w-md text-lg">{{ $settings->statusText() }}. Size, đường, đá, topping, bạn chỉnh sao quán pha vậy.</p>
+            <p class="mt-5 max-w-md text-lg">{{ $settings->statusText() }}. {{ $asked->isEmpty() ? 'Chọn đúng ý bạn, quán làm đúng vậy.' : $say($asked).', bạn chỉnh sao quán pha vậy.' }}</p>
             <a href="{{ route('menu') }}" class="btn mt-7 bg-[#19b892] px-8 py-3 text-lg font-bold text-[#1c0633] hover:bg-[#3fd0ad]">Chọn món ngay</a>
         </div>
         @if($hero)
@@ -22,7 +36,7 @@
     <div class="mx-auto max-w-7xl px-4 pb-14 pt-6 lg:px-8 lg:pb-20">
         <h2 class="text-3xl lg:text-5xl">Một ly đúng ý, bốn bước</h2>
         <ol class="mt-7 grid grid-cols-2 gap-x-4 gap-y-7 lg:grid-cols-4">
-            @foreach(['Chọn món' => 'Lọc theo nhóm hoặc gõ tên', 'Chỉnh vị' => 'Size, đường, đá theo ý bạn', 'Thêm topping' => 'Thêm bao nhiêu cũng được', 'Nhận món' => 'Giao tận nơi hoặc ghé quán'] as $step => $text)
+            @foreach($steps as [$step, $text])
                 <li><span class="flex size-12 items-center justify-center rounded-full bg-[#19b892] font-display text-xl text-[#1c0633]">{{ $loop->iteration }}</span><p class="mt-3 text-xl font-bold">{{ $step }}</p><p class="mt-1 text-white/85">{{ $text }}</p></li>
             @endforeach
         </ol>

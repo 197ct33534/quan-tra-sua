@@ -3,13 +3,15 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\Option;
 use App\Services\ShopSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\PostsCartForms;
 use Tests\TestCase;
 
 class SearchTest extends TestCase
 {
-    use RefreshDatabase;
+    use PostsCartForms, RefreshDatabase;
 
     public function test_demo_stays_out_of_search_until_explicitly_enabled_and_configured(): void
     {
@@ -29,8 +31,8 @@ class SearchTest extends TestCase
     public function test_sitemap_canonicals_and_product_data_follow_availability(): void
     {
         $group = Category::create(['name' => 'Trà', 'slug' => 'tra']);
-        $item = $group->products()->create(['name' => 'Trà & sữa', 'slug' => 'tra-sua', 'price' => 25000, 'has_options' => true]);
-        $item->sizes()->update(['price' => 3000]);
+        $this->asDrink($group->products()->create(['name' => 'Trà & sữa', 'slug' => 'tra-sua', 'price' => 25000]));
+        Option::where('label', 'Size S')->update(['price' => 3000]);
         $group->products()->create(['name' => 'Ẩn', 'slug' => 'an', 'price' => 10000, 'is_available' => false]);
         $xml = simplexml_load_string($this->get('/sitemap.xml')->assertOk()->getContent());
         $urls = array_map('strval', $xml->xpath('//*[local-name()="loc"]'));

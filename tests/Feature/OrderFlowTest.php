@@ -144,16 +144,16 @@ class OrderFlowTest extends TestCase
     public function test_trang_do_uong_render_size_tu_db_va_duong_da(): void
     {
         $product = $this->product();
-        $product->sizes()->where('code', 'L')->update(['price' => 12000]);
+        Option::where('label', 'Size L')->update(['price' => 12000]);
 
         $this->get(route('products.show', $product->slug))
             ->assertOk()
             ->assertSee('data-fee="12000"', false)
-            ->assertSee('name="sugar"', false)
-            ->assertSee('name="ice"', false)
+            ->assertSee('data-group="Đường"', false)
+            ->assertSee('data-group="Đá"', false)
             ->assertSee('Không đường')
             ->assertSee('Không đá')
-            ->assertDontSee('name="spice"', false)
+            ->assertDontSee('data-group="Độ cay"', false)
             ->assertSee('property="og:title"', false)
             ->assertSee('property="og:image"', false)
             ->assertSee($product->name.' — 25.000đ', false)
@@ -164,14 +164,15 @@ class OrderFlowTest extends TestCase
     public function test_trang_banh_trang_render_muc_cay(): void
     {
         $product = $this->product();
-        $product->update(['has_options' => false]);
+        $product->optionGroups()->detach();
+        $this->asSnack($product);
 
         $this->get(route('products.show', $product->slug))
             ->assertOk()
-            ->assertSee('name="spice"', false)
+            ->assertSee('data-group="Độ cay"', false)
             ->assertSee('Cay vừa')
             ->assertSee('Không cay')
-            ->assertDontSee('name="sugar"', false);
+            ->assertDontSee('data-group="Đường"', false);
     }
 
     public function test_gio_hang_in_tom_tat_bien_the(): void

@@ -5,5 +5,5 @@
         <h3 class="mt-2 text-lg leading-snug sm:text-xl">{{ $product->name }}</h3>
         <p class="mt-1 line-clamp-2 text-sm text-ink-soft">{{ $product->description }}</p>
     </a>
-    <div class="mt-3 flex items-center justify-between gap-2"><p class="money text-lg font-bold">@vnd($price)</p>@include('partials.quick-add', ['addClass' => 'btn btn-go w-11 px-0'])</div>
+    <div class="mt-3 flex flex-wrap items-center justify-between gap-2"><p class="money text-lg font-bold">@include('partials.price')</p>@include('partials.quick-add', ['addClass' => 'btn btn-go w-11 px-0'])</div>
 </article>

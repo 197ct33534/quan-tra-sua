@@ -27,7 +27,7 @@ class ThemeTest extends TestCase
     {
         $category = Category::firstOrCreate(['slug' => 'tra'], ['name' => 'Trà quán', 'tone' => 'yolk']);
 
-        return $category->products()->create($extra + ['name' => 'Trà thử', 'slug' => 'tra-thu', 'price' => 21000, 'has_options' => true, 'is_featured' => true]);
+        return $category->products()->create($extra + ['name' => 'Trà thử', 'slug' => 'tra-thu', 'price' => 21000, 'is_featured' => true]);
     }
 
     #[DataProvider('themes')]
@@ -39,8 +39,8 @@ class ThemeTest extends TestCase
             $this->get($url)->assertOk()->assertSee('data-theme="'.$theme.'"', false)->assertDontSee('class="switcher"', false);
         }
 
-        $product = $this->product();
-        $this->product(['name' => 'Bánh thử', 'slug' => 'banh-thu', 'has_options' => false]);
+        $product = $this->asDrink($this->product());
+        $this->asSnack($this->product(['name' => 'Bánh thử', 'slug' => 'banh-thu']));
         foreach (['/', '/menu'] as $url) {
             $this->get($url)->assertOk()->assertSee('Trà thử')->assertSee('21.000đ')->assertSee(route('products.show', 'tra-thu'));
         }

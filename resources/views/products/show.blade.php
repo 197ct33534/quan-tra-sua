@@ -7,21 +7,30 @@
 
     $shareImage = $product->image_url;
     $shareImage = str_starts_with($shareImage, 'http') ? $shareImage : url($shareImage);
-    $sharePrice = number_format($product->price + ($product->has_options ? (int) $product->sizes->first()?->price : 0), 0, ',', '.').'đ';
+    $sharePrice = $product->priceLabel();
     $tone = $product->category->tone;
     $quantity = (int) old('quantity', $item['quantity'] ?? 1);
-    $chosenSize = $product->sizes->firstWhere('code', old('size', $item['size'] ?? null)) ?? $product->sizes->first();
-    $chosenToppings = array_map('intval', (array) old('toppings', session()->hasOldInput() ? [] : array_column($item['toppings'] ?? [], 'id')));
-    $chosen = [
-        'size' => $product->has_options ? $chosenSize?->code : null,
-        'sugar' => $product->has_options ? (int) old('sugar', $item['sugar'] ?? 100) : null,
-        'ice' => $product->has_options ? (int) old('ice', $item['ice'] ?? 100) : null,
-        'spice' => $product->has_options ? null : old('spice', $item['spice'] ?? 'none'),
-        'toppings' => $toppings->whereIn('id', $chosenToppings)->values()->all(),
-    ];
-    $unit = $product->price + ($product->has_options ? (int) $chosenSize?->price : 0) + $toppings->whereIn('id', $chosenToppings)->sum('price');
-    $canBuy = ! $product->has_options || $product->sizes->isNotEmpty();
+    $blocked = $product->blockedGroup();
+    // Nhóm không còn gì để bán thì không hỏi.
+    $groups = $product->optionGroups->filter(fn ($group) => $group->availableOptions()->isNotEmpty());
+    // Form vừa báo lỗi hoặc đang sửa món: giữ đúng những gì khách đã chọn, chỗ thiếu để trống chứ không điền mặc định.
+    $chosenIds = match (true) {
+        old('product_id') == $product->id => array_map('intval', array_filter(Arr::flatten((array) old('options')), is_scalar(...))),
+        isset($item['options']) => array_column($item['options'], 'id'),
+        default => array_column($product->defaultSelection(), 'id'),
+    };
+    $chosen = $groups->flatMap(fn ($group) => $group->availableOptions()->whereIn('id', $chosenIds)->map->snapshot($group))->all();
+    $line = OrderItem::variantLine(['options' => $chosen]);
+    $unit = $product->price + array_sum(array_column($chosen, 'price'));
     $action = $item ? 'Lưu thay đổi' : 'Thêm vào giỏ';
+    $hint = fn ($group) => match (true) {
+        ! $group->is_multiple => null,
+        $group->is_required && $group->max_select === 1 => '(chọn 1)',
+        $group->is_required && $group->max_select => "(chọn 1 đến {$group->max_select})",
+        $group->is_required => '(chọn ít nhất 1)',
+        (bool) $group->max_select => "(tối đa {$group->max_select})",
+        default => '(chọn bao nhiêu cũng được)',
+    };
 @endphp
 @section('og_title', $product->name.' — '.$sharePrice)
 @section('og_image', $shareImage)
@@ -43,7 +52,7 @@
                     <a href="{{ route('menu', ['category' => $product->category->slug]) }}" class="inline-flex min-h-11 items-center hover:underline">{{ $product->category->name }}</a>
                 </nav>
                 <img src="{{ $product->image_url }}" alt="{{ $product->name }}" width="1024" height="1024" fetchpriority="high" class="mx-auto aspect-square w-full max-w-[min(38svh,24rem)] object-cover lg:max-w-[min(100%,calc(100dvh-9rem))]">
-                <x-tem live class="absolute bottom-8 left-8 hidden w-72 -rotate-2 lg:block" aria-hidden="true" :name="$product->name" :line="OrderItem::variantLine($chosen)" :tone="$tone === 'yolk' ? 'taro' : 'yolk'" :corner="'× '.$quantity" />
+                <x-tem :live="$groups->isNotEmpty()" class="absolute bottom-8 left-8 hidden w-72 -rotate-2 lg:block" aria-hidden="true" :name="$product->name" :line="$line" :tone="$tone === 'yolk' ? 'taro' : 'yolk'" :corner="'× '.$quantity" />
             </div>
         </div>
 
@@ -55,61 +64,42 @@
                     @if($item)<p class="notice mt-4 bg-yolk">Bạn đang sửa món trong giỏ. Giá tính theo thực đơn hiện tại.</p>@endif
                 </div>
 
-                @if($product->has_options)
-                    @if($product->sizes->isEmpty())
-                        <p class="notice notice-bad">Món này chưa có kích cỡ để chọn. Bạn gọi quán giúp nhé.</p>
-                    @else
-                        <fieldset>
-                            <legend class="label text-lg">Size</legend>
-                            <div class="grid grid-cols-3 gap-2">
-                                @foreach($product->sizes as $size)
-                                    <label class="opt">
-                                        <input type="radio" name="size" value="{{ $size->code }}" data-fee="{{ (int) $size->price }}" @checked($chosenSize->is($size))>
-                                        <span class="flex-col gap-0 px-1 py-3"><b class="font-semibold">{{ $size->label }}</b><small class="text-sm">{{ $size->price > 0 ? '+'.number_format($size->price, 0, ',', '.').'đ' : 'Giá gốc' }}</small></span>
+                @if($blocked)
+                    <p class="notice notice-bad">Món này tạm chưa có lựa chọn cho {{ $blocked->name }}. Bạn gọi quán giúp nhé.</p>
+                @endif
+                @foreach($groups as $group)
+                    @php($options = $group->availableOptions())
+                    @php($paid = $options->max('price') > 0)
+                    <fieldset data-group="{{ $group->name }}" @if($group->is_multiple) data-multiple data-max="{{ $group->max_select }}" @endif>
+                        <legend class="label text-lg wrap-anywhere">{{ $group->name }}@if($text = $hint($group)) <span class="font-normal text-ink-soft">{{ $text }}</span>@endif</legend>
+                        @if($group->is_multiple)
+                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                                @foreach($options as $option)
+                                    <label class="opt"><input type="checkbox" name="options[{{ $group->id }}][]" value="{{ $option->id }}" data-fee="{{ $option->price }}" data-label="{{ $option->printLabel() }}" @checked(in_array($option->id, $chosenIds, true))><span class="justify-between"><b class="min-w-0 text-left font-semibold wrap-anywhere">{{ $option->name }}</b>@if($option->price > 0)<small class="money shrink-0 text-sm">+@vnd($option->price)</small>@endif</span></label>
+                                @endforeach
+                            </div>
+                        @else
+                            <div class="flex flex-wrap gap-2">
+                                @if(! $group->is_required)
+                                    <label class="opt grow {{ $paid ? 'basis-24' : '' }}"><input type="radio" name="options[{{ $group->id }}]" value="" @checked($options->whereIn('id', $chosenIds)->isEmpty())><span>Không chọn</span></label>
+                                @endif
+                                @foreach($options as $option)
+                                    <label class="opt grow {{ $paid ? 'basis-24' : '' }}">
+                                        <input type="radio" name="options[{{ $group->id }}]" value="{{ $option->id }}" data-fee="{{ $option->price }}" data-label="{{ $option->printLabel() }}" @checked(in_array($option->id, $chosenIds, true)) @required($group->is_required)>
+                                        @if($paid)
+                                            <span class="flex-col gap-0 px-1 py-3"><b class="max-w-full text-center font-semibold wrap-anywhere">{{ $option->name }}</b><small class="text-sm">@if($option->price > 0)+@vnd($option->price)@else Giá gốc @endif</small></span>
+                                        @else
+                                            <span class="text-center wrap-anywhere">{{ $option->name }}</span>
+                                        @endif
                                     </label>
                                 @endforeach
                             </div>
-                        </fieldset>
-                    @endif
-                    <fieldset>
-                        <legend class="label text-lg">Đường</legend>
-                        <div class="flex flex-wrap gap-2">
-                            @foreach(OrderItem::SUGAR_LEVELS as $level)
-                                <label class="opt grow"><input type="radio" name="sugar" value="{{ $level }}" @checked($chosen['sugar'] === $level)><span>{{ $level === 0 ? 'Không đường' : $level.'%' }}</span></label>
-                            @endforeach
-                        </div>
+                        @endif
                     </fieldset>
-                    <fieldset>
-                        <legend class="label text-lg">Đá</legend>
-                        <div class="flex flex-wrap gap-2">
-                            @foreach(OrderItem::ICE_LEVELS as $level)
-                                <label class="opt grow"><input type="radio" name="ice" value="{{ $level }}" @checked($chosen['ice'] === $level)><span>{{ $level === 0 ? 'Không đá' : $level.'%' }}</span></label>
-                            @endforeach
-                        </div>
-                    </fieldset>
-                    @if($toppings->isNotEmpty())
-                        <fieldset>
-                            <legend class="label text-lg">Topping <span class="font-normal text-ink-soft">(chọn bao nhiêu cũng được)</span></legend>
-                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-                                @foreach($toppings as $topping)
-                                    <label class="opt"><input type="checkbox" name="toppings[]" value="{{ $topping->id }}" data-fee="{{ (int) $topping->price }}" data-name="{{ $topping->name }}" @checked(in_array($topping->id, $chosenToppings))><span class="justify-between"><b class="text-left font-semibold">{{ $topping->name }}</b><small class="money text-sm">+@vnd($topping->price)</small></span></label>
-                                @endforeach
-                            </div>
-                        </fieldset>
-                    @endif
-                @else
-                    <fieldset>
-                        <legend class="label text-lg">Độ cay</legend>
-                        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                            @foreach(OrderItem::SPICE_LEVELS as $code => $label)
-                                <label class="opt"><input type="radio" name="spice" value="{{ $code }}" data-name="{{ $label }}" @checked($chosen['spice'] === $code)><span>{{ $label }}</span></label>
-                            @endforeach
-                        </div>
-                    </fieldset>
-                @endif
+                @endforeach
 
                 <div class="grid grid-cols-1 items-end gap-5 sm:grid-cols-[minmax(0,1fr)_auto] lg:block">
-                    <x-tem live class="lg:hidden" :name="$product->name" :line="OrderItem::variantLine($chosen)" :tone="$tone" :corner="'× '.$quantity" :price="$unit * $quantity" />
+                    <x-tem :live="$groups->isNotEmpty()" class="lg:hidden" :name="$product->name" :line="$line" :tone="$tone" :corner="'× '.$quantity" :price="$unit * $quantity" />
                     <div>
                         <label class="label" for="qty">Số lượng</label>
                         <div class="flex items-center gap-1">
@@ -121,11 +111,13 @@
                 </div>
 
                 <div class="buy-bar fixed inset-x-0 bottom-0 z-30 border-t-(length:--stroke) border-edge bg-paper p-3 lg:static lg:border-0 lg:bg-transparent lg:p-0">
-                    <button class="btn btn-go w-full py-3 text-lg" @disabled(! $canBuy)>{{ $action }}, <span class="money" id="sticky-price" data-total>@vnd($unit * $quantity)</span></button>
+                    <button class="btn btn-go w-full py-3 text-lg" @disabled($blocked)>{{ $action }}, <span class="money" id="sticky-price" data-total>@vnd($unit * $quantity)</span></button>
                 </div>
             </div>
         </div>
     </div>
+    {{-- Luôn là trường cuối cùng: form dài quá giới hạn của PHP bị cắt từ đuôi, thiếu trường này thì server biết để từ chối. --}}
+    <input type="hidden" name="form_end" value="1">
 </form>
 
 @if($related->isNotEmpty())

@@ -11,7 +11,7 @@
         <div>
             <h2 class="text-[clamp(2.25rem,5.2vw,4.5rem)] leading-[1.12] text-[#0c5a31]">{{ $isBest ? 'Tháng này khách' : 'Hôm nay quán' }} <span class="leafpill" aria-hidden="true"></span> {{ $isBest ? 'gọi nhiều nhất' : 'mời bạn' }} <span class="text-[#5c7a0a]">{{ $hero->name }}.</span></h2>
             <p class="mt-6 max-w-md text-lg">{{ $hero->description }}@if($isBest) Đã bán {{ $hero->sold }} phần trong 30 ngày.@endif</p>
-            <a href="{{ route('products.show', $hero->slug) }}" class="btn btn-go mt-6 px-7 text-lg">Chọn món này, <span class="money">@vnd($heroPrice)</span></a>
+            <a href="{{ route('products.show', $hero->slug) }}" class="btn btn-go mt-6 px-7 text-lg">Chọn món này, <span class="money">@include('partials.price', ['product' => $hero, 'prefix' => 'từ '])</span></a>
         </div>
         <a href="{{ route('products.show', $hero->slug) }}" class="block overflow-hidden rounded-[2.5rem] bg-yolk" tabindex="-1" aria-hidden="true"><img src="{{ $hero->image_url }}" alt="" width="1024" height="1024" class="pour aspect-square w-full object-cover"></a>
     </section>

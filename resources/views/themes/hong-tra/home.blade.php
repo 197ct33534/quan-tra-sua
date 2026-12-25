@@ -1,5 +1,5 @@
-@php($cups = $byCategory->flatMap->availableProducts->where('has_options', true)->reject(fn ($p) => $hero && $p->is($hero))->values())
-@php($cups = collect([$hero?->has_options ? $hero : null])->concat($featured->where('has_options', true))->concat($cups)->filter()->unique('id')->values())
+@php($cups = $byCategory->flatMap->availableProducts->where('image_style', 'cup')->reject(fn ($p) => $hero && $p->is($hero))->values())
+@php($cups = collect([$hero?->image_style === 'cup' ? $hero : null])->concat($featured->where('image_style', 'cup'))->concat($cups)->filter()->unique('id')->values())
 @php($float = $cups->filter->hasCutout()->take(2)->values())
 @php($framed = $float->count() < 2)
 @php($cups = $framed ? $cups : $float)

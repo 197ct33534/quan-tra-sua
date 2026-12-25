@@ -5,6 +5,6 @@
             <h3 class="text-base font-bold">{{ $product->name }}</h3>
             <p class="mt-0.5 line-clamp-1 text-sm text-ink-soft">{{ $badge ?? $product->description }}</p>
         </a>
-        <div class="flex items-center justify-between gap-2"><p class="money font-bold text-sate-ink">@vnd($price)</p>@include('partials.quick-add', ['addClass' => 'btn btn-go w-11 px-0'])</div>
+        <div class="flex items-center justify-between gap-2"><p class="money font-bold text-sate-ink">@include('partials.price')</p>@include('partials.quick-add', ['addClass' => 'btn btn-go w-11 px-0'])</div>
     </div>
 </article>
