@@ -50,4 +50,9 @@ return [
         'chat_id' => env('TELEGRAM_CHAT_ID'),
     ],
 
+    'zalo' => [
+        'bot_token' => env('ZALO_BOT_TOKEN'),
+        'chat_id' => env('ZALO_CHAT_ID'),
+    ],
+
 ];

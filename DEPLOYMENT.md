@@ -73,6 +73,15 @@ Tài khoản VietQR, phí giao, giờ mở cửa và thông tin quán nhập tro
 
 Muốn nhận tin nhắn Telegram khi có đơn mới, tạo bot với @BotFather rồi điền `TELEGRAM_BOT_TOKEN` và `TELEGRAM_CHAT_ID` trong `.env`. Bỏ trống thì tính năng này tắt.
 
+Muốn nhận qua Zalo (dùng riêng hoặc song song với Telegram):
+
+1. Trong app Zalo, tìm OA **Zalo Bot Manager**, chọn **Tạo bot** và đặt tên bắt đầu bằng "Bot". Zalo gửi token vào tin nhắn của bạn.
+2. Dùng tài khoản Zalo sẽ nhận đơn nhắn cho bot một tin bất kỳ.
+3. Chạy `curl -X POST "https://bot-api.zaloplatforms.com/bot<TOKEN>/getUpdates"` và lấy `result.message.chat.id`. Lệnh này không chạy nếu bot đã đặt webhook.
+4. Điền `ZALO_BOT_TOKEN` và `ZALO_CHAT_ID` trong `.env`, rồi chạy `php artisan config:cache`.
+
+Mỗi tin tính vào hạn mức tháng của bot. Tin dài quá 2.000 ký tự được rút bớt món và ghi rõ còn bao nhiêu món. Gửi lỗi thì đơn vẫn được lưu, lý do nằm trong `storage/logs`.
+
 `SESSION_DRIVER` và `CACHE_STORE` giữ `database`. Bảng được tạo lúc migrate.
 
 ## 4. Deploy
