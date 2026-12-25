@@ -40,6 +40,7 @@
                             @if($row['exists'])
                                 <p class="text-ink-soft">Quán đã có món này</p>
                             @else
+                                @if($row['product']->description)<p>{{ $row['product']->description }}</p>@endif
                                 @if($row['product']->optionGroups->isNotEmpty())<p class="text-ink-soft">{{ $row['product']->optionGroups->pluck('name')->join(', ') }}</p>@endif
                                 @if(! $row['priced'])
                                     <p class="font-semibold text-sate-ink">Giá chưa đúng, bạn nhập chỉ chữ số, ví dụ 55000.</p>

@@ -116,7 +116,10 @@ class MenuTemplateContentTest extends TestCase
         $tones = array_column($template['categories'], 'tone');
         $this->assertSame(count($tones), count(array_unique($tones)), 'Hai danh mục cùng mẫu trùng màu.');
 
-        foreach ([array_column($products, 'name'), array_column($template['groups'], 'name')] as $names) {
+        // Hai nhóm trong mẫu được cùng tên khi không món nào dùng cả hai và nhiều nhất một nhóm là dùng chung.
+        $shared = array_filter($template['groups'], fn ($group) => ! ($group['own'] ?? false));
+        $asked = array_map(fn ($product) => array_map(fn ($group) => $template['groups'][$group]['name'], $product['groups']), array_values($products));
+        foreach ([array_column($products, 'name'), array_column($shared, 'name'), ...$asked] as $names) {
             $this->assertSame(count($names), count(array_unique(array_map(self::same(...), $names))), implode(', ', $names));
         }
     }
@@ -155,6 +158,52 @@ class MenuTemplateContentTest extends TestCase
                 }
             }
         }
+    }
+
+    /**
+     * Tên món đã hứa gì thì chọn sẵn phải có cái đó và không tính thêm tiền: đặt bánh kem socola không được ra cốt vani.
+     * Phụ thu cho thứ có trong tên món phải nói rõ là thêm.
+     */
+    #[DataProvider('templates')]
+    public function test_defaults_keep_what_the_product_name_promises(string $key): void
+    {
+        $template = $this->template($key);
+        foreach ($this->products($template) as $product) {
+            $name = self::same($product['name']);
+            $promised = $kept = [];
+            foreach ($product['groups'] as $groupKey) {
+                $group = $template['groups'][$groupKey];
+                foreach ($group['options'] as $option) {
+                    $plain = preg_replace('/^thêm /u', '', self::same($option['name']));
+                    if (! str_contains($name, $plain)) {
+                        continue;
+                    }
+                    if ($group['is_multiple']) {
+                        $this->assertMatchesRegularExpression('/thêm|topping|không lấy/u', self::same("{$group['name']} {$option['name']}"), "{$product['name']}: {$option['name']} phải ghi rõ là thêm.");
+                    } else {
+                        $promised[] = $plain;
+                        if ($option['is_default'] && $option['price'] === 0) {
+                            $kept[] = $plain;
+                        }
+                    }
+                }
+            }
+            $this->assertSame([], array_diff($promised, $kept), "{$product['name']}: chọn sẵn không đúng với tên món.");
+        }
+    }
+
+    public function test_the_chocolate_cake_is_chocolate_and_the_fruit_cake_has_fruit(): void
+    {
+        $template = $this->template('banh-kem');
+        $products = $this->products($template);
+        $defaults = fn (string $product) => collect($products[$product]['groups'])
+            ->map(fn ($group) => collect($template['groups'][$group]['options'])->firstWhere('is_default', true))->filter()
+            ->map(fn ($option) => $option['label'] ?? $option['name'])->values()->all();
+
+        $this->assertSame(['16 cm', 'Cốt vani', 'Nhân dâu', 'Kem tươi'], $defaults('banh-kem-sinh-nhat'));
+        $this->assertSame(['16 cm', 'Cốt socola', 'Nhân dâu', 'Kem tươi'], $defaults('banh-kem-socola'));
+        $this->assertStringContainsString('trái cây', $products['banh-kem-trai-cay']['description']);
+        $this->assertContains('Thêm trái cây', array_column($template['groups']['trang-tri']['options'], 'name'));
     }
 
     public function test_birthday_cake_tells_the_sponge_from_the_filling(): void
@@ -211,7 +260,7 @@ class MenuTemplateContentTest extends TestCase
                     }
                 }
                 $this->post(route('admin.products.store'), [
-                    'name' => $product['name'], 'category_id' => $model->id, 'price' => $product['price'],
+                    'name' => $product['name'], 'category_id' => $model->id, 'description' => $product['description'] ?? null, 'price' => $product['price'],
                     'image_style' => $category['image_style'], 'is_available' => '1', 'groups' => $groups, 'own' => $own, 'form_end' => '1',
                 ])->assertSessionHasNoErrors()->assertSessionHas('success');
 

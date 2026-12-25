@@ -14,6 +14,9 @@
     // Nhóm đang chọn vừa bị xóa hay đổi tên thì không còn trùng tên, nhưng vẫn phải hỏi lại chứ không coi là đã bỏ.
     $asking = $row['matches']->isNotEmpty() || $row['use'] === null;
     $count = $row['matches']->count();
+    // Nhóm chỉ vài món dùng thì nói rõ món nào, nhất là khi mẫu có hai nhóm cùng tên.
+    $items = collect($template['categories'])->flatMap(fn ($category) => $category['products']);
+    $users = $items->filter(fn ($item) => in_array($g, $item['groups'], true));
 @endphp
 <fieldset id="nhom-{{ $g }}" class="group mt-3 border-t border-line pt-2">
     <legend class="sr-only">{{ $group->name }}</legend>
@@ -28,6 +31,7 @@
         @endif
         <span class="text-sm text-ink-soft">{{ $rules($group) }} · {{ $row['own'] ? 'riêng từng món' : 'dùng chung' }}</span>
     </div>
+    @if($users->count() < $items->count())<p class="text-sm text-ink-soft">Dùng cho: {{ \App\Support\Text::names($users->pluck('name')) }}</p>@endif
     @error("groups.$g.use")<p class="field-error mt-0" id="nhom-{{ $g }}-loi">{{ $message }}</p>@enderror
     @if($asking)
         @if($count)<p>{{ $count > 1 ? "Quán đã có $count nhóm cùng tên" : 'Quán đã có nhóm cùng tên, nội dung '.($row['same'] ? 'giống mẫu' : 'khác mẫu') }}</p>@endif

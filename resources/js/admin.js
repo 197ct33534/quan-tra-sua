@@ -103,7 +103,9 @@ function watchCategories(form, selector) {
 // Bấm hai lần thì lần sau bị báo là danh sách vừa đổi. Chờ trình duyệt lấy xong dữ liệu rồi mới khóa, vì nút mang theo giá trị của nó.
 function lockAfterSubmit(form) {
     const buttons = form.querySelectorAll('button');
-    form.addEventListener('submit', () => setTimeout(() => buttons.forEach((button) => { button.disabled = true; })));
+    form.addEventListener('submit', (event) => setTimeout(() => {
+        if (!event.defaultPrevented) buttons.forEach((button) => { button.disabled = true; });
+    }));
     window.addEventListener('pageshow', () => buttons.forEach((button) => { button.disabled = false; }));
 }
 document.querySelectorAll('[data-lock]').forEach(lockAfterSubmit);
@@ -128,6 +130,7 @@ if (templateForm) {
     const create = templateForm.querySelector('[data-create]');
     const stale = templateForm.querySelector('[data-stale]');
     const failed = templateForm.querySelector('[data-failed]');
+    const truncated = templateForm.querySelector('[data-truncated]');
     const showCount = () => { create.textContent = `Tạo ${templateForm.querySelectorAll(`${product}:checked`).length} món`; };
     const recalculate = askLatest(async () => {
         const response = await fetch(templateForm.dataset.menuTemplate, {
@@ -135,11 +138,11 @@ if (templateForm) {
             headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' },
             body: new URLSearchParams(new FormData(templateForm)),
         });
-        if (!response.ok || response.redirected) throw new Error('Không tính lại được giá và tình trạng');
+        if (!response.ok || response.redirected) throw new Error('Không tính lại được giá và tình trạng', { cause: response.status });
 
         return new DOMParser().parseFromString(await response.text(), 'text/html');
     }, (page) => {
-        failed.hidden = true;
+        failed.hidden = truncated.hidden = true;
         const { version, undecided } = page.querySelector('[data-version]').dataset;
         // Thực đơn vừa bị sửa ở nơi khác: giữ nguyên trang và mã cũ, để không ai bấm Tạo với danh sách chưa nhìn thấy.
         const changed = version !== templateForm.elements.version.value;
@@ -151,7 +154,12 @@ if (templateForm) {
         templateForm.querySelector('[data-asks]').replaceWith(page.querySelector('[data-asks]'));
         const asking = undecided.split(' ');
         templateForm.querySelectorAll('[data-ask]').forEach((note) => { note.hidden = !asking.includes(note.dataset.ask); });
-    }, () => { failed.hidden = false; });
+    }, (error) => {
+        truncated.hidden = error.cause !== 422;
+        failed.hidden = !truncated.hidden;
+    });
+    // Máy chủ không nhận đủ form thì gửi đi chỉ mất những gì đã nhập, nên ở lại trang.
+    templateForm.addEventListener('submit', (event) => { if (!truncated.hidden) event.preventDefault(); });
     const checkCategories = watchCategories(templateForm, product);
     templateForm.addEventListener('change', showCount);
     templateForm.addEventListener('input', recalculate);

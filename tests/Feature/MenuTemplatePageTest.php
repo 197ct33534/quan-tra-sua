@@ -66,7 +66,7 @@ class MenuTemplatePageTest extends TestCase
 
     private function preview(array $input, array $headers = []): TestResponse
     {
-        return $this->post(route('admin.menu-templates.preview', 'pho'), $input, $headers);
+        return $this->post(route('admin.menu-templates.preview', 'pho'), $input + ['form_end' => '1'], $headers);
     }
 
     private function dom(TestResponse $response): DOMXPath
@@ -495,13 +495,28 @@ class MenuTemplatePageTest extends TestCase
         $dump = fn () => array_map(fn ($table) => DB::table($table)->get()->toJson(), ['categories', 'products', 'option_groups', 'options', 'option_group_product', 'settings']);
         $before = $dump();
         foreach ([
-            $this->edited(), [], ['groups' => 'x', 'products' => 'x', 'open' => ['x']],
+            $this->edited(), ['groups' => 'x', 'products' => 'x', 'open' => ['x']],
             ['groups' => ['to' => 'x', 'thit' => ['use' => ['x'], 'prices' => 'x'], 'mon-them' => ['use' => 'new', 'name' => ['x'], 'prices' => ['quay' => ['x']]]],
                 'products' => ['pho-bo' => 'x', 'pho-ga' => ['on' => ['x'], 'price' => ['x']], 'la' => ['on' => '1']]],
         ] as $i => $input) {
-            $this->assertSame(200, $this->preview($input)->status(), "Trường hợp $i");
+            $this->assertSame(200, $this->preview($input + ['form_end' => '1'])->status(), "Trường hợp $i");
         }
         $this->assertSame($before, $dump());
+    }
+
+    /** Dòng bị cắt mất mà vẽ lại thì món đã bỏ được chọn lại với giá mẫu, và form mới lại có `form_end` nên bước lưu không biết. */
+    public function test_a_truncated_form_is_never_redrawn(): void
+    {
+        $cut = $this->edited();
+        unset($cut['products']['bun-rieu'], $cut['form_end']);
+
+        $send = fn (array $headers = []) => $this->post(route('admin.menu-templates.preview', 'pho'), $cut, $headers);
+        $send()->assertStatus(422)->assertSee('Form quá dài nên máy chủ chưa nhận đủ')
+            ->assertSee('những giá đã nhập vẫn còn')->assertDontSee('name="products', false)->assertDontSee('form_end', false);
+        foreach ([['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'text/html'], ['Accept' => 'application/json']] as $headers) {
+            $send($headers)->assertStatus(422)->assertDontSee('data-result', false)->assertDontSee('<html', false);
+        }
+        $this->assertStringContainsString('Những gì đã nhập vẫn còn trên trang.', $this->text($this->open(), '//*[contains(@class, "save-actions")]//*[@data-truncated][@hidden]'));
     }
 
     /** Địa chỉ xem lại nằm trên thanh trình duyệt sau khi bấm nút. */

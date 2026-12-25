@@ -42,6 +42,7 @@
         <div class="basis-full" role="alert">
             <p class="notice notice-bad items-center py-1" data-stale hidden><x-icon name="alert" /><span>Danh sách vừa thay đổi. Bấm <button class="link min-h-11" formaction="{{ $review }}">Xem lại</button>, giá bạn đã nhập vẫn còn.</span></p>
             <p class="notice notice-bad items-center" data-failed hidden><x-icon name="alert" />Chưa tính lại được giá. Bạn bấm Xem lại giá và tình trạng nhé.</p>
+            <p class="notice notice-bad items-center" data-truncated hidden><x-icon name="alert" />Form quá dài nên máy chủ chưa nhận đủ, chưa tạo được. Những gì đã nhập vẫn còn trên trang. Bạn nhờ người cài đặt tăng max_input_vars của PHP nhé.</p>
         </div>
         <button class="btn btn-line max-lg:flex-1" formaction="{{ $review }}">Xem lại giá và tình trạng</button>
         <button class="btn btn-go" data-create>Tạo các món đã chọn</button>

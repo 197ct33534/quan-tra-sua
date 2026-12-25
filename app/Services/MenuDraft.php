@@ -203,7 +203,7 @@ class MenuDraft
                 $price = $this->price($typed, self::MAX_PRICE);
                 $priced = $price !== null;
                 $product = new Product([
-                    'name' => $item['name'], 'price' => $price ?? 0, 'image_style' => $category['image_style'],
+                    'name' => $item['name'], 'description' => $item['description'] ?? null, 'price' => $price ?? 0, 'image_style' => $category['image_style'],
                     'is_available' => false, 'sort_order' => (count($products) + 1) * 10,
                 ]);
                 // Món mới có trong mẫu sau khi mở form thì chưa có dòng nào, coi như ban đầu.

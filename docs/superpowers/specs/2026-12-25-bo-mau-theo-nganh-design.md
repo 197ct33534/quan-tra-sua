@@ -122,11 +122,12 @@ So tên bỏ qua hoa thường, khoảng trắng thừa và cách gõ dấu, nh�
 | **Phở, bún** | Phở: bò, gà. Bún: bún bò Huế, bún riêu, bún thịt nướng | Cỡ tô (riêng): Tô thường*, Tô lớn. Loại thịt: Tái*, Chín, Tái nạm, Tái gầu (chỉ phở bò). Món thêm: trứng chần, quẩy, bò viên, thêm bánh. Không lấy: Hành, Giá đỗ, Nước béo |
 | **Bánh mì** | Bánh mì: thịt, trứng, chả cá, gà xé, xíu mại | Thêm nhân: thịt, chả, trứng, pate. Nước sốt: tương ớt, mayonnaise, nước tương. Không lấy rau: Hành, Ngò, Đồ chua, Dưa leo. Độ cay |
 | **Pizza** | Pizza: phô mai, bò, gà nấm, hải sản. Món kèm: khoai tây chiên, salad | Size (riêng): Nhỏ 20 cm*, Vừa 25 cm, Lớn 30 cm. Đế bánh: Đế mỏng*, Đế dày, Viền phô mai. Phô mai: Phô mai thường*, Thêm phô mai, Không phô mai. Topping pizza: xúc xích, nấm, bắp, hải sản |
-| **Bánh kem** | Bánh kem: sinh nhật, trái cây, socola. Bánh nhỏ: cupcake, tiramisu | Size bánh (riêng): 16 cm*, 20 cm, 24 cm. Cốt bánh: Vani*, Socola, Trà xanh. Nhân: Dâu*, Xoài, Socola. Kem phủ: Kem tươi*, Kem bơ. Trang trí (tối đa 3): hoa tươi, trái cây, socola, nến số |
+| **Bánh kem** | Bánh kem: sinh nhật, trái cây, socola. Bánh nhỏ: cupcake, tiramisu | Size bánh (riêng): 16 cm*, 20 cm, 24 cm. Cốt bánh: Vani*, Socola, Trà xanh. Nhân: Dâu*, Xoài, Socola. Kem phủ: Kem tươi*, Kem bơ. Trang trí (tối đa 3): hoa tươi, thêm trái cây, thêm socola, nến số. Bánh socola có nhóm Cốt bánh riêng: Socola*, Vani, Trà xanh, không phụ thu |
 
 - Cà phê không có nhóm "Đá" theo phần trăm: khách chọn Nóng thì câu hỏi đó vô nghĩa, mà hệ thống chưa có "chọn A mới hỏi B".
 - "Không lấy" và "Không lấy rau" là nhóm chọn nhiều, không bắt buộc. Khách đọc `Không lấy: Hành, Ngò`, tem in `Không lấy Hành, Ngò`.
 - **Chữ in trên tem phải tự nói lên nghĩa**, vì tem không in tên nhóm chọn một. Bánh cốt socola nhân dâu mà in `16 cm | Socola | Dâu` thì thợ làm bánh dễ nhầm cốt với nhân, nên mẫu đặt chữ in là `Cốt socola`, `Nhân dâu`. Khách vẫn đọc `Cốt bánh: Socola | Nhân: Dâu`.
+- **Chọn sẵn phải đúng với tên món.** Bánh kem socola chọn sẵn cốt socola và không tính thêm tiền; bánh kem trái cây đã có trái cây trong giá, phần phụ thu ghi rõ "Thêm trái cây". Pizza phô mai không hỏi "Không phô mai". Có test giữ điều này cho mọi mẫu.
 - Mẫu không kèm ảnh. Món dùng hình thay thế theo kiểu ảnh (ly, đĩa, ảnh thường) như món mới bình thường; vài món trà sữa trùng tên với ảnh có sẵn trong `public/images/products` thì hiện ảnh đó.
 
 ## Dữ liệu
@@ -153,7 +154,7 @@ Bốn chỗ nhỏ cần cho việc bán sang ngành khác, hoặc bạn đã nê
 1. Mọi mẫu phải lọt qua đúng các quy tắc của form món và form nhóm (tên không trùng, chữ in không trùng, giá từ 0, tối đa 10 nhóm mỗi món). Có test chạy hết các mẫu, nên thêm mẫu sai là test hỏng.
 2. Áp dụng vào quán trống thì mọi món đều xanh: nhóm chọn một, bắt buộc nào cũng có lựa chọn chọn sẵn. Có test tạo thật cả sáu mẫu, thêm giỏ, đặt hàng và in tem. Dùng nhóm quán đang có thì không cam kết được điều này, nên trang xem trước báo tình trạng từng món.
 3. Tem mẫu của mọi món, với lựa chọn dài nhất, in đủ chữ trên tem 50 × 30 mm.
-4. Giá để trống hoặc sai, chưa quyết định nhóm trùng tên, tên nhóm mới bị trùng: báo lỗi ngay chỗ đó và giữ mọi thứ đã nhập. Thiếu `form_end` thì từ chối như các form khác.
+4. Giá để trống hoặc sai, chưa quyết định nhóm trùng tên, tên nhóm mới bị trùng: báo lỗi ngay chỗ đó và giữ mọi thứ đã nhập. Thiếu `form_end` thì từ chối như các form khác, kể cả khi xem trước: vẽ lại trang từ form bị cắt thì món đã bỏ được chọn lại với giá mẫu. Script giữ nguyên trang và không cho gửi; không có script thì trả trang báo lỗi riêng, bấm lùi là còn những gì đã nhập.
 5. Chỉ chủ quán xem, áp dụng và bật bán cùng lúc. Nhân viên mở địa chỉ thì 403. Khóa mẫu lạ thì 404.
 6. Dùng được khi tắt JavaScript. Vùng chạm từ 44 px, không tràn ngang ở 360 px.
 7. Số câu truy vấn của trang xem trước không tăng theo số món quán đang có.

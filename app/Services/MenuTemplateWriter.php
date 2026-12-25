@@ -59,7 +59,7 @@ class MenuTemplateWriter
                     'slug' => UniqueSlug::for(Product::class, $draftProduct->name),
                     'is_available' => $open && $item['state'] !== 'blocked',
                     'sort_order' => min($last + $draftProduct->sort_order, self::LAST),
-                ] + $draftProduct->only(['name', 'price', 'image_style']));
+                ] + $draftProduct->only(['name', 'description', 'price', 'image_style']));
 
                 $attach = [];
                 foreach ($draftProduct->optionGroups->keys() as $i => $g) {

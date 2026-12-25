@@ -7,7 +7,7 @@ const server = (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const waiting = [];
     const shown = [];
-    const edited = askLatest(() => new Promise((resolve, reject) => waiting.push({ resolve, reject })), (answer) => shown.push(answer), () => shown.push('hỏng'));
+    const edited = askLatest(() => new Promise((resolve, reject) => waiting.push({ resolve, reject })), (answer) => shown.push(answer), (error) => shown.push(error.message));
 
     return { waiting, shown, edited, tick: (ms) => t.mock.timers.tick(ms), settle: () => new Promise((resolve) => setImmediate(resolve)) };
 };
@@ -52,12 +52,12 @@ test('hỏng thì báo, lần sửa sau vẫn hỏi lại', async (t) => {
     tick(300);
     waiting[0].reject(new Error('mất mạng'));
     await settle();
-    assert.deepEqual(shown, ['hỏng']);
+    assert.deepEqual(shown, ['mất mạng']);
     edited();
     tick(300);
     waiting[1].resolve('mới');
     await settle();
-    assert.deepEqual(shown, ['hỏng', 'mới']);
+    assert.deepEqual(shown, ['mất mạng', 'mới']);
 });
 
 test('lần hỏi cũ hỏng muộn thì không báo đè lên kết quả mới', async (t) => {
