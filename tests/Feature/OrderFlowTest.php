@@ -3,15 +3,17 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\Option;
+use App\Models\OrderItem;
 use App\Models\Product;
-use App\Models\Topping;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\PostsCartForms;
 use Tests\TestCase;
 
 class OrderFlowTest extends TestCase
 {
-    use RefreshDatabase;
+    use PostsCartForms, RefreshDatabase;
 
     private function customer(): User
     {
@@ -27,25 +29,20 @@ class OrderFlowTest extends TestCase
     {
         $category = Category::create(['name' => 'Trà sữa', 'slug' => 'tra-sua-' . uniqid()]);
 
-        return Product::create([
+        return $this->asDrink(Product::create([
             'category_id' => $category->id,
             'name' => 'Trà sữa truyền thống',
             'slug' => 'sp-' . uniqid(),
             'price' => $price,
-            'has_options' => true,
             'is_available' => true,
-        ]);
+        ]));
     }
 
     public function test_khach_vanglai_vao_duoc_trang_thanh_toan(): void
     {
         $product = $this->product();
 
-        $this->post(route('cart.add'), [
-            'product_id' => $product->id,
-            'quantity' => 1,
-            'size' => 'M',
-        ]);
+        $this->post(route('cart.add'), $this->itemForm($product, ['Size M']));
 
         $this->get(route('checkout.index'))->assertOk();
     }
@@ -54,11 +51,7 @@ class OrderFlowTest extends TestCase
     {
         $product = $this->product();
 
-        $this->post(route('cart.add'), [
-            'product_id' => $product->id,
-            'quantity' => 2,
-            'size' => 'M',
-        ])->assertRedirect(route('cart.index'));
+        $this->post(route('cart.add'), $this->itemForm($product, ['Size M'], 2))->assertRedirect(route('cart.index'));
 
         $this->get(route('cart.index'))
             ->assertOk()
@@ -73,11 +66,7 @@ class OrderFlowTest extends TestCase
         $this->actingAs($user);
 
         // thêm 2 ly size M (25000 + 5000) = 30000/ly => subtotal 60000
-        $this->post(route('cart.add'), [
-            'product_id' => $product->id,
-            'quantity' => 2,
-            'size' => 'M',
-        ]);
+        $this->post(route('cart.add'), $this->itemForm($product, ['Size M'], 2));
 
         $this->get(route('checkout.index'))->assertOk();
 
@@ -103,10 +92,10 @@ class OrderFlowTest extends TestCase
         $this->assertDatabaseHas('order_items', [
             'product_id' => $product->id,
             'product_name' => $product->name,
-            'size' => 'M',
             'quantity' => 2,
             'line_total' => 60000,
         ]);
+        $this->assertSame('Size M | 100% Đường | 100% Đá', OrderItem::variantLine(OrderItem::sole()));
 
         // order_code đúng định dạng TS + ngày + 4 ký tự
         $order = \App\Models\Order::first();
@@ -124,7 +113,7 @@ class OrderFlowTest extends TestCase
         $user = $this->customer();
         $product = $this->product();
         $this->actingAs($user);
-        $this->post(route('cart.add'), ['product_id' => $product->id, 'quantity' => 1, 'size' => 'M']);
+        $this->post(route('cart.add'), $this->itemForm($product, ['Size M']));
 
         $this->post(route('checkout.store'), [
             'fulfillment' => 'delivery',
@@ -137,7 +126,7 @@ class OrderFlowTest extends TestCase
         $user = $this->customer();
         $product = $this->product();
         $this->actingAs($user);
-        $this->post(route('cart.add'), ['product_id' => $product->id, 'quantity' => 1, 'size' => 'M']);
+        $this->post(route('cart.add'), $this->itemForm($product, ['Size M']));
         $this->post(route('checkout.store'), [
             'customer_name' => 'A',
             'phone' => '0900000000',
@@ -188,20 +177,9 @@ class OrderFlowTest extends TestCase
     public function test_gio_hang_in_tom_tat_bien_the(): void
     {
         $product = $this->product();
-        $topping = \App\Models\Topping::create([
-            'name' => 'Trân châu trắng',
-            'price' => 5000,
-            'is_active' => true,
-        ]);
+        $this->asDrink($product, ['Trân châu trắng' => 5000]);
 
-        $this->post(route('cart.add'), [
-            'product_id' => $product->id,
-            'quantity' => 1,
-            'size' => 'L',
-            'sugar' => 50,
-            'ice' => 70,
-            'toppings' => [$topping->id],
-        ])->assertRedirect(route('cart.index'));
+        $this->post(route('cart.add'), $this->itemForm($product, ['Size L', '50% Đường', '70% Đá', 'Trân châu trắng']))->assertRedirect(route('cart.index'));
 
         $this->get(route('cart.index'))
             ->assertOk()

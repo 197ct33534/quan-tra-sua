@@ -4,21 +4,24 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\Coupon;
+use App\Models\Option;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Product;
-use App\Models\Topping;
 use App\Models\User;
 use App\Services\CartService;
+use App\Services\OptionSelection;
 use App\Services\PricingService;
 use App\Services\ShopSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Tests\Concerns\PostsCartForms;
 use Tests\TestCase;
 
 class ShopFeaturesTest extends TestCase
 {
-    use RefreshDatabase;
+    use PostsCartForms, RefreshDatabase;
 
     private function user(string $role = 'customer'): User
     {
@@ -27,9 +30,21 @@ class ShopFeaturesTest extends TestCase
 
     private function product(): Product
     {
-        return Category::firstOrCreate(['name' => 'Trà', 'slug' => 'tra'])->products()->create([
-            'name' => 'Trà đào', 'slug' => uniqid(), 'price' => 25000, 'has_options' => true, 'is_available' => true,
-        ]);
+        return $this->asDrink(Category::firstOrCreate(['name' => 'Trà', 'slug' => 'tra'])->products()->create([
+            'name' => 'Trà đào', 'slug' => uniqid(), 'price' => 25000, 'is_available' => true,
+        ]));
+    }
+
+    private function addDefault(): void
+    {
+        $product = $this->product();
+        app(CartService::class)->add($product, 1, $this->pick($product, []));
+    }
+
+    /** Bản chụp lưu trong đơn. */
+    private function chosen(Product $product, array $labels): array
+    {
+        return app(OptionSelection::class)->resolve($product->fresh(), $this->pick($product, $labels));
     }
 
     private function checkout(): array
@@ -83,7 +98,7 @@ class ShopFeaturesTest extends TestCase
         $values = ['mode' => 'auto', 'opens_at' => '22:00', 'closes_at' => '02:00', 'name' => 'Mây', 'phone' => '0900 123 456', 'shipping_fee' => 22000, 'free_shipping_from' => 40000, 'bank_id' => '970422', 'account_no' => '012345', 'account_name' => 'MAY', 'facebook' => 'https://example.org/may'];
         $this->put('/admin/settings', $values)->assertSessionHas('success');
         $this->get('/menu')->assertOk()->assertSee('Mây')->assertSee('https://example.org/may')->assertDontSee('Zalo');
-        $this->postJson('/gio-hang/them', ['product_id' => $this->product()->id, 'quantity' => 1])->assertJson(['count' => 1]);
+        $this->postJson('/gio-hang/them', $this->quickForm($this->product()))->assertJson(['count' => 1]);
         $this->post('/thanh-toan', $this->checkout() + $this->seen())->assertSessionHas('error', fn ($error) => str_contains($error, '22:00'));
         $this->get('/thanh-toan')->assertRedirect(route('cart.index'));
         $this->assertDatabaseCount('orders', 0);
@@ -115,7 +130,7 @@ class ShopFeaturesTest extends TestCase
         $url = '/admin/coupons/'.$coupon->id;
         $this->assertSame('GIAM', $coupon->code);
         $this->get($url.'/edit')->assertOk()->assertSee('GIAM');
-        app(CartService::class)->add($this->product());
+        $this->addDefault();
         $this->post(route('cart.coupon.apply'), ['code' => 'giam'])->assertSessionHas('error');
         $this->put($url, ['starts_at' => null] + $data)->assertSessionHas('success');
         $this->get('/gio-hang')->assertSee('Mã hôm nay');
@@ -156,7 +171,7 @@ class ShopFeaturesTest extends TestCase
         $staff = $this->user('staff');
         $this->actingAs($staff);
         $order = $this->order(['payment_method' => 'vietqr']);
-        $order->items()->create(['product_name' => 'Trà', 'size' => 'M', 'quantity' => 3, 'unit_price' => 10000, 'line_total' => 30000, 'sugar' => 50, 'ice' => 0, 'toppings' => [['name' => 'Thạch']]]);
+        $order->items()->create(['product_name' => 'Trà', 'options' => $this->chosen($this->asDrink($this->product(), ['Thạch' => 5000]), ['Size M', '50% Đường', 'Không đá', 'Thạch']), 'quantity' => 3, 'unit_price' => 10000, 'line_total' => 30000]);
         $url = '/admin/orders/'.$order->id;
         $this->get($url.'/labels')->assertOk()->assertSee('50mm 30mm')->assertSee('1/3')->assertSee('3/3')->assertSee('Không đá')->assertSee('Thạch');
         $this->get('/admin/orders?view=list&q=0900%20000%20002&date='.today()->toDateString())->assertSee($order->order_code);
@@ -231,12 +246,13 @@ class ShopFeaturesTest extends TestCase
         $order = $this->order(['user_id' => $customer->id, 'status' => 'completed']);
         $p = $this->product();
         $q = $this->product();
-        $t = Topping::create(['name' => 'Kem', 'price' => 5000, 'is_active' => false]);
-        foreach ([[$p, 'Đào', []], [$q, 'Cam', []], [$p, 'Đào kem', [$t->only('id', 'name')]]] as [$product,$name,$extras]) {
-            $order->items()->create(['product_id' => $product->id, 'product_name' => $name, 'size' => 'M', 'sugar' => 30, 'ice' => 0, 'toppings' => $extras, 'quantity' => 2, 'unit_price' => 10000, 'line_total' => 20000]);
+        $this->asDrink($p, ['Kem' => 5000]);
+        foreach ([[$p, 'Đào', []], [$q, 'Cam', []], [$p, 'Đào kem', ['Kem']]] as [$product,$name,$extras]) {
+            $order->items()->create(['product_id' => $product->id, 'product_name' => $name, 'options' => $this->chosen($product, ['Size M', '30% Đường', 'Không đá', ...$extras]), 'quantity' => 2, 'unit_price' => 10000, 'line_total' => 20000]);
         }
+        Option::where('name', 'Kem')->update(['is_available' => false]);
         $q->update(['is_available' => false]);
-        $p->sizes()->where('code', 'M')->update(['price' => 9000]);
+        Option::where('label', 'Size M')->update(['price' => 9000]);
         $url = '/don-hang/'.$order->order_code.'/dat-lai';
         $this->post($url)->assertRedirect(route('login'));
         $this->actingAs($this->user())->post($url)->assertNotFound();
@@ -250,24 +266,25 @@ class ShopFeaturesTest extends TestCase
     {
         $p = $this->product();
         $url = route('cart.add');
-        $data = ['product_id' => $p->id, 'quantity' => 1];
+        $data = $this->itemForm($p);
         $cart = app(CartService::class);
-        $this->postJson($url, $data)->assertJson(['count' => 1]);
+        $line = fn (string $id) => OrderItem::variantLine($cart->items()[$id]);
+        $this->postJson($url, $this->quickForm($p))->assertJson(['count' => 1]);
         $id = array_key_first($cart->items());
-        $this->assertSame('S', $cart->items()[$id]['size']);
+        $this->assertStringContainsString('Size S', $line($id));
         $this->get('/gio-hang')->assertSee('Sửa món');
         $this->get('/san-pham/'.$p->slug.'?edit='.$id)->assertSee($id)->assertSee('Lưu thay đổi');
-        $this->post($url, ['row_id' => $id, 'size' => 'L', 'sugar' => 0, 'quantity' => 2] + $data)->assertSessionHas('success');
+        $this->post($url, ['row_id' => $id] + $this->itemForm($p, ['Size L', 'Không đường'], 2))->assertSessionHas('success');
         $next = array_key_first($cart->items());
         $this->assertNotSame($id, $next);
         $this->assertSame(70000, $cart->subtotal());
-        $this->assertSame(0, $cart->items()[$next]['sugar']);
+        $this->assertStringContainsString('Không đường', $line($next));
         $this->postJson($url, ['quantity' => 50] + $data)->assertJson(['count' => 52]);
         $this->post($url, ['row_id' => $next] + $data)->assertSessionHas('error');
         $this->assertCount(2, $cart->items());
         $this->assertSame(52, $cart->count());
-        $this->postJson($url, $data)->assertStatus(422);
-        $this->post($url, ['row_id' => $next, 'size' => 'XX'] + $data)->assertSessionHas('error');
+        $this->postJson($url, $this->quickForm($p))->assertStatus(422);
+        $this->post($url, ['row_id' => $next, 'options' => [999999]] + $data)->assertSessionHas('error');
         $this->assertSame(52, $cart->count());
     }
 
@@ -281,7 +298,7 @@ class ShopFeaturesTest extends TestCase
         $this->getJson(route('checkout.success'))->assertNotFound();
         $this->post('/track-order', $order->only(['order_code', 'phone']))->assertRedirect(route('track.result'));
         $this->getJson(route('track.result'))->assertJson(['status' => 'pending', 'finished' => false])->assertJsonMissingPath('phone');
-        app(CartService::class)->add($this->product());
+        $this->addDefault();
         $this->post('/thanh-toan', $this->checkout() + $this->seen())->assertSessionHas('success');
         $this->getJson(route('checkout.success'))->assertJson(['status' => 'pending']);
         $this->assertDatabaseHas('order_status_logs', ['from_status' => null, 'to_status' => 'pending']);
@@ -337,10 +354,9 @@ class ShopFeaturesTest extends TestCase
     public function test_checkout_batches_items_and_status_check_skips_order_details(): void
     {
         $cart = app(CartService::class);
-        $product = $this->product();
-        $topping = Topping::create(['name' => 'Kem', 'price' => 5000, 'is_active' => true]);
-        $cart->add($product, 2, 'M', [$topping->id], ['sugar' => 50]);
-        $cart->add($product, 1, 'S');
+        $product = $this->asDrink($this->product(), ['Kem' => 5000]);
+        $cart->add($product, 2, $this->pick($product, ['Size M', '50% Đường', 'Kem']));
+        $cart->add($product, 1, $this->pick($product, ['Size S']));
         DB::flushQueryLog();
         DB::enableQueryLog();
         $this->post('/thanh-toan', $this->checkout() + $this->seen())->assertSessionHas('success');
@@ -349,8 +365,7 @@ class ShopFeaturesTest extends TestCase
         $this->assertCount(1, $writes);
         $items = Order::sole()->items()->orderBy('id')->get();
         $this->assertCount(2, $items);
-        $this->assertSame('Kem', $items[0]->toppings[0]['name']);
-        $this->assertSame(50, $items[0]->sugar);
+        $this->assertSame('Size M | 50% Đường | 100% Đá | Topping Kem', OrderItem::variantLine($items[0]));
         $this->assertNotNull($items[1]->created_at);
         DB::flushQueryLog();
         DB::enableQueryLog();
@@ -362,10 +377,9 @@ class ShopFeaturesTest extends TestCase
     public function test_menu_board_and_cart_query_counts_do_not_grow_with_rows(): void
     {
         $this->actingAs($this->user('admin'));
-        $t = Topping::create(['name' => 'Kem', 'price' => 5000, 'is_active' => true]);
-        $add = function () use ($t) {
-            $p = $this->product();
-            app(CartService::class)->add($p, 1, 'M', [$t->id]);
+        $add = function () {
+            $p = $this->asDrink($this->product(), ['Kem' => 5000]);
+            app(CartService::class)->add($p, 1, $this->pick($p, ['Size M', 'Kem']));
             $this->order()->items()->create(['product_id' => $p->id, 'product_name' => 'Trà', 'quantity' => 1, 'unit_price' => 10000, 'line_total' => 10000]);
         };
         $add();
@@ -380,7 +394,7 @@ class ShopFeaturesTest extends TestCase
         foreach ($limits as $url => $limit) {
             $this->assertSame($before[$url], $this->queryCount($url), $url);
         }
-        $t->update(['is_active' => false]);
+        Option::where('name', 'Kem')->update(['is_available' => false]);
         $this->post('/thanh-toan', $this->checkout() + $this->seen())->assertSessionHas('error');
     }
 }

@@ -43,7 +43,7 @@
                     <a href="{{ route('menu', ['category' => $product->category->slug]) }}" class="inline-flex min-h-11 items-center hover:underline">{{ $product->category->name }}</a>
                 </nav>
                 <img src="{{ $product->image_url }}" alt="{{ $product->name }}" width="1024" height="1024" fetchpriority="high" class="mx-auto aspect-square w-full max-w-[min(38svh,24rem)] object-cover lg:max-w-[min(100%,calc(100dvh-9rem))]">
-                <x-tem class="absolute bottom-8 left-8 hidden w-72 -rotate-2 lg:block" aria-hidden="true" :name="$product->name" :line="OrderItem::variantLine($chosen)" :tone="$tone === 'yolk' ? 'taro' : 'yolk'" :corner="'× '.$quantity" />
+                <x-tem live class="absolute bottom-8 left-8 hidden w-72 -rotate-2 lg:block" aria-hidden="true" :name="$product->name" :line="OrderItem::variantLine($chosen)" :tone="$tone === 'yolk' ? 'taro' : 'yolk'" :corner="'× '.$quantity" />
             </div>
         </div>
 
@@ -109,7 +109,7 @@
                 @endif
 
                 <div class="grid grid-cols-1 items-end gap-5 sm:grid-cols-[minmax(0,1fr)_auto] lg:block">
-                    <x-tem class="lg:hidden" :name="$product->name" :line="OrderItem::variantLine($chosen)" :tone="$tone" :corner="'× '.$quantity" :price="$unit * $quantity" />
+                    <x-tem live class="lg:hidden" :name="$product->name" :line="OrderItem::variantLine($chosen)" :tone="$tone" :corner="'× '.$quantity" :price="$unit * $quantity" />
                     <div>
                         <label class="label" for="qty">Số lượng</label>
                         <div class="flex items-center gap-1">

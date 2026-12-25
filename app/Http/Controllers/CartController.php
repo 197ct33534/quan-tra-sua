@@ -80,20 +80,22 @@ class CartController extends Controller
     public function add(CartItemRequest $request): RedirectResponse|JsonResponse
     {
         $data = $request->validated();
-        $product = Product::available()->findOrFail($data['product_id']);
+        $product = Product::available()->with('optionGroups.options')->findOrFail($data['product_id']);
+        $optionIds = $data['options'] ?? [];
+
+        if (isset($data['defaults'])) {
+            // Thêm nhanh: chỉ lấy mặc định khi nó đúng là thứ khách đang thấy trên thực đơn.
+            if (! hash_equals((string) $product->quickAddDigest(), $data['defaults'])) {
+                $message = 'Giá hoặc lựa chọn của món này vừa đổi, bạn xem lại giúp quán nhé.';
+                $url = route('products.show', $product->slug);
+
+                return $request->expectsJson() ? response()->json(compact('message', 'url'), 422) : redirect($url)->with('error', $message);
+            }
+            $optionIds = array_column($product->defaultSelection(), 'id');
+        }
 
         try {
-            $changes = $this->cart->add(
-                $product,
-                (int) $data['quantity'],
-                $data['size'] ?? null,
-                $data['toppings'] ?? [],
-                [
-                    'sugar' => $data['sugar'] ?? null,
-                    'ice' => $data['ice'] ?? null,
-                    'spice' => $data['spice'] ?? null,
-                ], $data['row_id'] ?? null
-            );
+            $changes = $this->cart->add($product, (int) $data['quantity'], $optionIds, $data['row_id'] ?? null);
         } catch (InvalidArgumentException $e) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => $e->getMessage()], 422);

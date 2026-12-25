@@ -49,7 +49,7 @@ class PricingService
     /**
      * Mã xác nhận cho từng cách nhận hàng, để khách đổi cách nhận trên trang mà không cần tải lại.
      *
-     * @param  array<string, array{name: string, quantity: int, unit_price: int, note?: ?string}>  $items
+     * @param  array<string, array{name: string, quantity: int, unit_price: int, options?: list<array>, note?: ?string}>  $items
      * @param  array{subtotal: int, discount: int, coupon: ?Coupon}  $quote
      * @return array{delivery: string, takeaway: string}
      */
@@ -58,10 +58,12 @@ class PricingService
         ksort($items, SORT_STRING);
         $lines = [];
         foreach ($items as $rowId => $item) {
-            // Cả chữ khách đọc được: đổi tên topping mà giữ giá thì vẫn là món khác.
+            // Cả chữ khách đọc được: đổi tên topping mà giữ giá thì vẫn là món khác. Xếp theo id vì đổi thứ tự hiển thị thì vẫn là món cũ.
+            $options = collect($item['options'] ?? [])->sortBy('id')
+                ->map(fn ($option) => [$option['id'], $option['multiple'] ? $option['group'] : null, OrderItem::optionLabel($option)])->values()->all();
             $lines[] = [
                 (string) $rowId, (int) $item['quantity'], (int) $item['unit_price'],
-                $item['name'], OrderItem::variantLine($item), $item['note'] ?? null,
+                $item['name'], $options, $item['note'] ?? null,
             ];
         }
 

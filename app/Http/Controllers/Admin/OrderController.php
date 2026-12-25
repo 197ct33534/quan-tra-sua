@@ -33,7 +33,7 @@ class OrderController extends Controller
         $deskCounts = [];
         $refunds = collect();
         if ($list) {
-            $orders = Order::with('items:id,order_id,product_name,quantity,size')
+            $orders = Order::with('items:id,order_id,product_name,quantity,options')
                 ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
                 ->when($request->filled('date'), function ($q) use ($request) {
                     $start = $request->date('date', '!Y-m-d');

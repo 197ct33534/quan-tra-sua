@@ -8,33 +8,31 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\PostsCartForms;
 use Tests\TestCase;
 
 class CheckoutPricingTest extends TestCase
 {
-    use RefreshDatabase;
+    use PostsCartForms, RefreshDatabase;
 
     private function product(int $price = 25000, bool $options = true): Product
     {
         $category = Category::create(['name' => 'Trà sữa', 'slug' => 'tra-sua-' . uniqid()]);
 
-        return Product::create([
+        $product = Product::create([
             'category_id' => $category->id,
             'name' => 'Trà sữa truyền thống',
             'slug' => 'sp-' . uniqid(),
             'price' => $price,
-            'has_options' => $options,
             'is_available' => true,
         ]);
+
+        return $options ? $this->asDrink($product) : $this->asSnack($product);
     }
 
     private function addDrink(Product $product, int $qty = 1, string $size = 'S'): void
     {
-        $this->post(route('cart.add'), [
-            'product_id' => $product->id,
-            'quantity' => $qty,
-            'size' => $size,
-        ]);
+        $this->post(route('cart.add'), $this->itemForm($product, ['Size '.$size], $qty));
     }
 
     public function test_ma_giam_gia_chi_tru_tam_tinh_khong_tru_phi_ship(): void
@@ -71,11 +69,7 @@ class CheckoutPricingTest extends TestCase
     public function test_mien_phi_ship_khi_tam_tinh_truoc_giam_dat_nguong(): void
     {
         $product = $this->product(150000, false);
-        $this->post(route('cart.add'), [
-            'product_id' => $product->id,
-            'quantity' => 1,
-            'spice' => 'none',
-        ]);
+        $this->post(route('cart.add'), $this->itemForm($product));
 
         Coupon::create([
             'code' => 'GIAM20',
@@ -233,11 +227,7 @@ class CheckoutPricingTest extends TestCase
     public function test_checkout_chan_mon_vua_het_hang(): void
     {
         $product = $this->product(25000, false);
-        $this->post(route('cart.add'), [
-            'product_id' => $product->id,
-            'quantity' => 1,
-            'spice' => 'none',
-        ]);
+        $this->post(route('cart.add'), $this->itemForm($product));
         $product->update(['is_available' => false]);
 
         $this->post(route('checkout.store'), [

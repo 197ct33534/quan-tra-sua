@@ -52,7 +52,7 @@ class OrderLabelTest extends TestCase
         $staff = User::create(['name' => 'Quầy', 'email' => fake()->unique()->safeEmail(), 'password' => 'password']);
         $staff->forceFill(['role' => 'staff'])->save();
         $order = Order::create(['order_code' => 'ORD-'.fake()->unique()->numerify('####'), 'customer_name' => 'An', 'phone' => '0900123456', 'status' => 'pending', 'payment_method' => 'cod', 'total' => 30000]);
-        $order->items()->create(['product_name' => 'Trà sữa', 'size' => 'M', 'quantity' => 2, 'unit_price' => 10000, 'line_total' => 20000]);
+        $order->items()->create(['product_name' => 'Trà sữa', 'options' => [['group_id' => 1, 'group' => 'Size', 'multiple' => false, 'id' => 1, 'name' => 'Vừa (M)', 'label' => 'Size M', 'price' => 5000]], 'quantity' => 2, 'unit_price' => 10000, 'line_total' => 20000]);
         $order->items()->create(['product_name' => 'Bánh flan', 'quantity' => 1, 'unit_price' => 10000, 'line_total' => 10000, 'note' => $note]);
 
         return $this->actingAs($staff)->get("/admin/orders/$order->id/labels");

@@ -3,37 +3,42 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\Option;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Product;
-use App\Models\Topping;
 use App\Models\User;
 use App\Services\CartService;
+use App\Services\OptionSelection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\PostsCartForms;
 use Tests\TestCase;
 
 class CartPriceTest extends TestCase
 {
-    use RefreshDatabase;
+    use PostsCartForms, RefreshDatabase;
+
+    private const CHOICE = ['Size M', '50% Đường', 'Không đá', 'Kem'];
 
     private Product $product;
 
-    private Topping $topping;
+    private Option $topping;
 
     private CartService $cart;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->product = Category::create(['name' => 'Trà', 'slug' => 'tra'])->products()
-            ->create(['name' => 'Trà đào', 'slug' => 'tra-dao', 'price' => 25000, 'has_options' => true, 'is_available' => true]);
-        $this->topping = Topping::create(['name' => 'Kem', 'price' => 5000, 'is_active' => true]);
+        $this->product = $this->asDrink(Category::create(['name' => 'Trà', 'slug' => 'tra'])->products()
+            ->create(['name' => 'Trà đào', 'slug' => 'tra-dao', 'price' => 25000, 'is_available' => true]), ['Kem' => 5000]);
+        $this->topping = Option::where('name', 'Kem')->sole();
         $this->cart = app(CartService::class);
     }
 
     /** 2 ly size M có Kem, đơn giá 25.000 + 5.000 + 5.000 = 35.000đ. */
     private function addDrinks(): void
     {
-        $this->cart->add($this->product, 2, 'M', [$this->topping->id], ['sugar' => 50, 'ice' => 0]);
+        $this->cart->add($this->product->fresh(), 2, $this->pick($this->product, self::CHOICE));
     }
 
     private function row(): array
@@ -49,7 +54,7 @@ class CartPriceTest extends TestCase
         $key = array_key_first($this->cart->items());
         $this->cart->updateNote($key, 'Ít ngọt');
         $this->product->update(['price' => 27000]);
-        $this->product->sizes()->where('code', 'M')->update(['price' => 6000, 'label' => 'Vừa mới']);
+        Option::where('label', 'Size M')->update(['price' => 6000, 'name' => 'Vừa mới']);
         $this->topping->update(['price' => 7000, 'name' => 'Kem sữa']);
 
         $this->get('/gio-hang')->assertOk()
@@ -59,9 +64,9 @@ class CartPriceTest extends TestCase
         $row = $this->row();
         $this->assertSame($key, array_key_first($this->cart->items()));
         $this->assertSame([27000, 13000, 40000, 2, 80000], [$row['base_price'], $row['options_fee'], $row['unit_price'], $row['quantity'], $row['line_total']]);
-        $this->assertSame([['id' => $this->topping->id, 'name' => 'Kem sữa', 'price' => 7000]], $row['toppings']);
-        $this->assertSame('Vừa mới +6.000đ', $row['size_label']);
-        $this->assertSame([50, 0, 'Ít ngọt'], [$row['sugar'], $row['ice'], $row['note']]);
+        $this->assertSame([$this->topping->id, 'Kem sữa', 7000], [$row['options'][3]['id'], $row['options'][3]['name'], $row['options'][3]['price']]);
+        $this->assertSame(['Vừa mới', 6000], [$row['options'][0]['name'], $row['options'][0]['price']]);
+        $this->assertSame(['Size M | 50% Đường | Không đá | Topping Kem sữa', 'Ít ngọt'], [OrderItem::variantLine($row), $row['note']]);
 
         $this->get('/gio-hang')->assertOk()->assertDontSee('nay là');
     }
@@ -89,11 +94,10 @@ class CartPriceTest extends TestCase
     public function test_adding_same_item_again_reports_a_renamed_topping(): void
     {
         $this->addDrinks();
+        $form = $this->itemForm($this->product, self::CHOICE);
         $this->topping->update(['name' => 'Pudding']);
 
-        $this->postJson('/gio-hang/them', [
-            'product_id' => $this->product->id, 'quantity' => 1, 'size' => 'M', 'sugar' => 50, 'ice' => 0, 'toppings' => [$this->topping->id],
-        ])->assertOk()->assertJsonPath('message', fn ($message) => str_contains($message, 'Kem nay là Pudding'));
+        $this->postJson('/gio-hang/them', $form)->assertOk()->assertJsonPath('message', fn ($message) => str_contains($message, 'Kem nay là Pudding'));
         $this->assertCount(1, session('cart'));
     }
 
@@ -102,9 +106,7 @@ class CartPriceTest extends TestCase
         $this->addDrinks();
         $this->product->update(['price' => 27000]);
 
-        $this->postJson('/gio-hang/them', [
-            'product_id' => $this->product->id, 'quantity' => 1, 'size' => 'M', 'sugar' => 50, 'ice' => 0, 'toppings' => [$this->topping->id],
-        ])->assertOk()
+        $this->postJson('/gio-hang/them', $this->itemForm($this->product, self::CHOICE))->assertOk()
             ->assertJson(['count' => 3, 'subtotal' => 3 * 37000])
             ->assertJsonPath('message', fn ($message) => str_contains($message, '35.000đ nay là 37.000đ'));
 
@@ -118,8 +120,7 @@ class CartPriceTest extends TestCase
 
         $this->post('/gio-hang/them', [
             'row_id' => array_key_first($this->cart->items()),
-            'product_id' => $this->product->id, 'quantity' => 1, 'size' => 'M', 'sugar' => 50, 'ice' => 0, 'toppings' => [$this->topping->id],
-        ])->assertSessionHas('success', fn ($message) => str_contains($message, '35.000đ nay là 37.000đ'));
+        ] + $this->itemForm($this->product, self::CHOICE))->assertSessionHas('success', fn ($message) => str_contains($message, '35.000đ nay là 37.000đ'));
 
         $this->assertSame([1, 37000], [$this->row()['quantity'], $this->row()['line_total']]);
     }
@@ -128,8 +129,8 @@ class CartPriceTest extends TestCase
     {
         $this->actingAs($user = User::factory()->create());
         $order = Order::create(['order_code' => 'CU', 'user_id' => $user->id, 'customer_name' => 'Hà', 'phone' => '0900000002', 'status' => 'completed']);
-        $order->items()->create(['product_id' => $this->product->id, 'product_name' => 'Trà đào', 'size' => 'M', 'sugar' => 50, 'ice' => 0,
-            'toppings' => [['id' => $this->topping->id, 'name' => 'Kem', 'price' => 5000]], 'quantity' => 1, 'unit_price' => 35000, 'line_total' => 35000]);
+        $order->items()->create(['product_id' => $this->product->id, 'product_name' => 'Trà đào',
+            'options' => app(OptionSelection::class)->resolve($this->product->fresh(), $this->pick($this->product, self::CHOICE)), 'quantity' => 1, 'unit_price' => 35000, 'line_total' => 35000]);
         $this->addDrinks();
         $this->product->update(['price' => 27000]);
 
@@ -163,7 +164,7 @@ class CartPriceTest extends TestCase
     public function test_price_change_is_not_lost_next_to_another_error(): void
     {
         $this->addDrinks();
-        $gone = Category::first()->products()->create(['name' => 'Bánh tráng', 'slug' => 'banh', 'price' => 20000, 'has_options' => false]);
+        $gone = Category::first()->products()->create(['name' => 'Bánh tráng', 'slug' => 'banh', 'price' => 20000]);
         $this->cart->add($gone);
         $gone->update(['is_available' => false]);
         $this->product->update(['price' => 27000]);

@@ -9,11 +9,12 @@ use App\Services\ShopSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\PostsCartForms;
 use Tests\TestCase;
 
 class ThemeTest extends TestCase
 {
-    use RefreshDatabase;
+    use PostsCartForms, RefreshDatabase;
 
     public static function themes(): array
     {
@@ -46,7 +47,7 @@ class ThemeTest extends TestCase
         $this->get('/menu')->assertSee('data-quick-add', false);
         $this->get('/san-pham/tra-thu')->assertOk()->assertSee('Bánh thử');
 
-        $this->post('/gio-hang/them', ['product_id' => $product->id, 'quantity' => 1])->assertRedirect(route('cart.index'));
+        $this->post('/gio-hang/them', $this->quickForm($product))->assertRedirect(route('cart.index'));
         $this->get('/gio-hang')->assertOk()->assertSee('Trà thử');
         $this->get('/thanh-toan')->assertOk();
         $this->post('/thanh-toan', ['customer_name' => 'An', 'phone' => '0900123456', 'fulfillment' => 'takeaway', 'payment_method' => 'cod'] + $this->seen())->assertRedirect(route('checkout.success'));

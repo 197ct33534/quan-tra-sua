@@ -9,7 +9,7 @@
                 </div>
                 <div class="min-w-0 sm:col-start-1 sm:row-start-2 xl:col-auto xl:row-auto">
                     <p class="font-semibold">{{ $order->customer_name }} <a class="link inline-flex min-h-11 items-center" href="tel:{{ $order->phone }}">{{ $order->phone }}</a></p>
-                    <p>{{ $order->items->map(fn ($item) => $item->quantity.' '.$item->product_name.($item->size ? ' '.$item->size : ''))->join(', ') }}</p>
+                    <p>{{ $order->items->map(fn ($item) => trim($item->quantity.' '.$item->product_name.' '.$item->firstChoice()))->join(', ') }}</p>
                     <p class="text-sm text-ink-soft">{{ $order->fulfillment === 'takeaway' ? 'Nhận tại quán' : 'Giao hàng' }}</p>
                 </div>
                 <div class="sm:text-right"><b class="money text-lg">@vnd($order->total)</b><p class="text-sm">{{ $order->payment_method === 'vietqr' ? 'VietQR' : 'Tiền mặt' }}<br>{{ $order->payment_label }}</p></div>

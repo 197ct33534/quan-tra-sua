@@ -56,15 +56,9 @@
 
     @foreach($order->items as $item)
         <div class="item">
-            <div class="bold">{{ $item->product_name }}@if($item->size) — Size {{ $item->size }}@endif</div>
-            @if($item->sugar !== null || $item->ice !== null)
-                <div>{{ \App\Models\OrderItem::sugarLabel($item->sugar) ?? '—' }} - {{ \App\Models\OrderItem::iceLabel($item->ice) ?? '—' }}</div>
-            @endif
-            @if($item->spice)
-                <div>{{ \App\Models\OrderItem::spiceLabel($item->spice) }}</div>
-            @endif
-            @foreach($item->toppings ?? [] as $topping)
-                <div>+ {{ $topping['name'] ?? '' }}</div>
+            <div class="bold">{{ $item->product_name }}</div>
+            @foreach($item->billLines() as $line)
+                <div>{{ $line }}</div>
             @endforeach
             @if($item->note)
                 <div>Ghi chú: {{ $item->note }}</div>

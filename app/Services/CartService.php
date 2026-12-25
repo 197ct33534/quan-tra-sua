@@ -4,8 +4,6 @@ namespace App\Services;
 
 use App\Models\OrderItem;
 use App\Models\Product;
-use App\Models\ProductSize;
-use App\Models\Topping;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Session;
@@ -15,8 +13,11 @@ class CartService
 {
     protected string $key = 'cart';
 
+    public function __construct(protected OptionSelection $selection) {}
+
     /**
-     * Mỗi item: rowId => product, size, sugar, ice, spice, toppings, giá snapshot.
+     * Mỗi dòng: rowId => product_id, name, image_url, base_price, options, options_fee, unit_price, quantity, line_total, note.
+     * `options` là bản chụp của OptionSelection. Dòng thêm từ trước khi có nhóm lựa chọn không có khóa này.
      */
     public function items(): array
     {
@@ -24,38 +25,16 @@ class CartService
     }
 
     /**
-     * @param  array{sugar?: int|string|null, ice?: int|string|null, spice?: string|null}  $variants
+     * @param  array<int|string>  $optionIds
+     * @param  ?string  $replace  Mã dòng đang sửa, dòng này được thay bằng dòng mới.
      * @return list<array{name: string, old: int|string, new: int|string}> Khác rỗng khi dòng này đã có trong giỏ với tên hay đơn giá khác.
+     *
+     * @throws InvalidArgumentException Câu báo đọc được cho khách.
      */
-    public function add(Product $product, int $quantity = 1, ?string $size = null, array $toppingIds = [], array $variants = [], ?string $replace = null, ?Collection $availableToppings = null): array
+    public function add(Product $product, int $quantity = 1, array $optionIds = [], ?string $replace = null): array
     {
-        $sugar = null;
-        $ice = null;
-        $spice = null;
-        $sizeRow = null;
-
-        if ($product->has_options) {
-            $sizeRow = $this->resolveSize($product, $size);
-            $size = $sizeRow->code;
-            $sugar = $this->normalizeLevel($variants['sugar'] ?? 100, OrderItem::SUGAR_LEVELS, 'Mức đường không hợp lệ.');
-            $ice = $this->normalizeLevel($variants['ice'] ?? 100, OrderItem::ICE_LEVELS, 'Mức đá không hợp lệ.');
-        } else {
-            $size = null;
-            $spice = $this->normalizeSpice($variants['spice'] ?? 'none');
-        }
-
-        $toppings = [];
-        if ($product->has_options && ! empty($toppingIds)) {
-            $rows = $availableToppings?->whereIn('id', $toppingIds) ?? Topping::active()->whereIn('id', $toppingIds)->get();
-            if ($rows->count() !== count($toppingIds)) {
-                throw new InvalidArgumentException('Topping đã chọn không còn bán.');
-            }
-            foreach ($rows as $t) {
-                $toppings[] = $this->toppingSnapshot($t);
-            }
-        }
-
-        $rowId = $this->makeRowId($product->id, $size, $sugar, $ice, $spice, array_column($toppings, 'id'));
+        $options = $this->selection->resolve($product->loadMissing('optionGroups.options'), $optionIds);
+        $rowId = $this->makeRowId($product->id, array_column($options, 'id'));
 
         $cart = $this->items();
         $before = $cart[$rowId] ?? null;
@@ -76,16 +55,9 @@ class CartService
             'product_id' => $product->id,
             'name' => $product->name,
             'image_url' => $product->image_url,
-            'size' => $size,
-            'sugar' => $sugar,
-            'sugar_label' => OrderItem::sugarLabel($sugar),
-            'ice' => $ice,
-            'ice_label' => OrderItem::iceLabel($ice),
-            'spice' => $spice,
-            'spice_label' => OrderItem::spiceLabel($spice),
             'quantity' => $quantity,
             'note' => $this->cleanNote($note),
-        ] + $this->priceSnapshot($product, $sizeRow, $toppings, $quantity);
+        ] + $this->priceSnapshot($product, $options, $quantity);
 
         Session::put($this->key, $cart);
 
@@ -152,9 +124,9 @@ class CartService
     }
 
     /**
-     * Đọc lại tên, giá và phụ thu của cả giỏ. Dòng không còn bán được thì giữ nguyên để khách tự xóa.
+     * Đọc lại tên, giá và phụ thu của cả giỏ. Dòng không còn hợp lệ thì giữ nguyên để khách tự sửa hoặc xóa.
      *
-     * `changes` gồm cả đổi giá (old, new là số tiền) và đổi tên món hay topping (old, new là tên).
+     * `changes` gồm cả đổi giá (old, new là số tiền) và đổi tên món, nhóm hay lựa chọn (old, new là tên).
      *
      * @return array{changes: list<array{name: string, old: int|string, new: int|string}>, error: ?string, products: Collection<int, Product>}
      */
@@ -166,10 +138,8 @@ class CartService
         }
 
         $products = Product::available()->whereIn('id', array_unique(array_column($cart, 'product_id')))
-            ->with('sizes:id,product_id,code,label,price')
-            ->get(['id', 'category_id', 'name', 'slug', 'price', 'has_options'])->keyBy('id');
-        $ids = collect($cart)->pluck('toppings')->flatten(1)->pluck('id')->unique();
-        $toppings = $ids->isEmpty() ? collect() : Topping::active()->whereIn('id', $ids)->get(['id', 'name', 'price'])->keyBy('id');
+            ->with('optionGroups.options')
+            ->get(['id', 'category_id', 'name', 'slug', 'price'])->keyBy('id');
         $changes = [];
         $error = null;
         $fresh = $cart;
@@ -180,23 +150,27 @@ class CartService
             }
 
             $product = $products->get($item['product_id']);
-            $size = $product?->has_options ? $product->sizes->firstWhere('code', '===', $item['size']) : null;
-            if (! $product || $product->has_options !== ($item['size'] !== null) || ($product->has_options && ! $size)) {
+            if (! $product) {
                 $error ??= 'Món '.($item['name'] ?? 'này').' hiện vừa hết hàng, vui lòng xóa khỏi giỏ để tiếp tục.';
 
                 continue;
             }
-
-            $chosen = $item['toppings'] ?? [];
-            $gone = collect($chosen)->first(fn ($topping) => ! $toppings->has($topping['id']));
-            if ($gone) {
-                $error ??= 'Topping '.($gone['name'] ?? 'đã chọn').' hiện vừa hết hàng, vui lòng xóa khỏi giỏ để tiếp tục.';
+            if (! isset($item['options'])) {
+                $error ??= "Lựa chọn của món {$item['name']} vừa thay đổi. Bạn chọn lại giúp quán nhé.";
 
                 continue;
             }
 
-            $extras = array_map(fn ($topping) => $this->toppingSnapshot($toppings->get($topping['id'])), $chosen);
-            $fresh[$rowId] = array_replace($item, ['name' => $product->name], $this->priceSnapshot($product, $size, $extras, $item['quantity']));
+            try {
+                $options = $this->selection->resolve($product, array_column($item['options'], 'id'));
+            } catch (InvalidArgumentException $e) {
+                // Luôn nêu đúng tên món khách đang thấy trong giỏ.
+                $error ??= (str_contains($e->getMessage(), "món {$item['name']} ") ? '' : "Món {$item['name']} cần chọn lại. ").$e->getMessage();
+
+                continue;
+            }
+
+            $fresh[$rowId] = array_replace($item, ['name' => $product->name], $this->priceSnapshot($product, $options, $item['quantity']));
             array_push($changes, ...$this->rowChanges($item, $fresh[$rowId]));
         }
 
@@ -208,16 +182,20 @@ class CartService
     }
 
     /**
-     * So một dòng trước và sau khi đọc lại từ thực đơn: tên món, tên topping, đơn giá.
+     * So một dòng trước và sau khi đọc lại từ thực đơn: tên món, tên nhóm chọn nhiều, chữ in của lựa chọn, đơn giá.
      *
      * @return list<array{name: string, old: int|string, new: int|string}>
      */
     protected function rowChanges(array $before, array $after): array
     {
         $pairs = [[$before['name'], $after['name']]];
-        $names = array_column($after['toppings'], 'name', 'id');
-        foreach ($before['toppings'] ?? [] as $topping) {
-            $pairs[] = [$topping['name'], $names[$topping['id']]];
+        $options = array_column($after['options'], null, 'id');
+        foreach ($before['options'] as $old) {
+            $new = $options[$old['id']];
+            if ($old['multiple'] && $new['multiple']) {
+                $pairs["group {$old['group_id']}"] = [$old['group'], $new['group']];
+            }
+            $pairs[] = [OrderItem::optionLabel($old), OrderItem::optionLabel($new)];
         }
         $pairs[] = [$before['unit_price'], $after['unit_price']];
 
@@ -238,7 +216,7 @@ class CartService
     {
         $vnd = fn (int $amount) => number_format($amount, 0, ',', '.').'đ';
 
-        // Cùng món khác mức đường, đá là nhiều dòng nhưng đổi giá như nhau, chỉ cần báo một lần.
+        // Cùng món khác lựa chọn là nhiều dòng nhưng đổi giá như nhau, chỉ cần báo một lần.
         return collect($changes)->map(fn ($change) => is_int($change['old'])
             ? $change['name'].': '.$vnd($change['old']).' nay là '.$vnd($change['new'])
             : $change['old'].' nay là '.$change['new'])->unique()->join('; ');
@@ -261,27 +239,19 @@ class CartService
         return implode(' ', $sentences);
     }
 
-    /**
-     * @param  list<array{id: int, name: string, price: int}>  $toppings
-     */
-    protected function priceSnapshot(Product $product, ?ProductSize $size, array $toppings, int $quantity): array
+    /** @param  list<array{id: int, price: int}>  $options  Bản chụp của OptionSelection. */
+    protected function priceSnapshot(Product $product, array $options, int $quantity): array
     {
-        $optionsFee = (int) $size?->price + array_sum(array_column($toppings, 'price'));
-        $unitPrice = (int) $product->price + $optionsFee;
+        $optionsFee = array_sum(array_column($options, 'price'));
+        $unitPrice = $product->price + $optionsFee;
 
         return [
-            'base_price' => (int) $product->price,
-            'size_label' => $size ? $this->formatSizeLabel($size) : null,
-            'toppings' => $toppings,
+            'base_price' => $product->price,
+            'options' => $options,
             'options_fee' => $optionsFee,
             'unit_price' => $unitPrice,
             'line_total' => $unitPrice * $quantity,
         ];
-    }
-
-    protected function toppingSnapshot(Topping $topping): array
-    {
-        return ['id' => $topping->id, 'name' => $topping->name, 'price' => (int) $topping->price];
     }
 
     protected function cleanNote(?string $note): ?string
@@ -289,60 +259,11 @@ class CartService
         return mb_substr(trim((string) $note), 0, 200) ?: null;
     }
 
-    protected function resolveSize(Product $product, ?string $size): ProductSize
+    /** @param  list<int>  $optionIds */
+    protected function makeRowId(int $productId, array $optionIds): string
     {
-        $row = $size !== null ? $product->sizes->firstWhere('code', '===', $size) : $product->sizes->first();
+        sort($optionIds);
 
-        if (! $row) {
-            throw new InvalidArgumentException('Sản phẩm chưa có kích cỡ hợp lệ.');
-        }
-
-        return $row;
-    }
-
-    protected function formatSizeLabel(ProductSize $size): string
-    {
-        if ((int) $size->price <= 0) {
-            return $size->label;
-        }
-
-        return $size->label.' +'.number_format((int) $size->price, 0, ',', '.').'đ';
-    }
-
-    /**
-     * @param  array<int, int>  $allowed
-     */
-    protected function normalizeLevel(int|string|null $value, array $allowed, string $message): int
-    {
-        $level = (int) $value;
-        if (! in_array($level, $allowed, true)) {
-            throw new InvalidArgumentException($message);
-        }
-
-        return $level;
-    }
-
-    protected function normalizeSpice(?string $spice): string
-    {
-        $spice = $spice ?: 'none';
-        if (! array_key_exists($spice, OrderItem::SPICE_LEVELS)) {
-            throw new InvalidArgumentException('Mức cay không hợp lệ.');
-        }
-
-        return $spice;
-    }
-
-    protected function makeRowId(int $productId, ?string $size, ?int $sugar, ?int $ice, ?string $spice, array $toppingIds): string
-    {
-        sort($toppingIds);
-
-        return md5(implode('|', [
-            $productId,
-            $size ?? '',
-            $sugar ?? '',
-            $ice ?? '',
-            $spice ?? '',
-            implode(',', $toppingIds),
-        ]));
+        return md5($productId.'|'.implode(',', $optionIds));
     }
 }

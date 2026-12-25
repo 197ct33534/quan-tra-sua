@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\Product;
-use App\Models\Topping;
 use App\Services\CartService;
+use App\Services\OptionSelection;
 use App\Services\OrderStatusService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -36,33 +36,39 @@ class OrderController extends Controller
         return view('orders.show', compact('order'));
     }
 
-    public function reorder(string $code, CartService $cart): RedirectResponse
+    public function reorder(string $code, CartService $cart, OptionSelection $selection): RedirectResponse
     {
         $order = Auth::user()->orders()->where('order_code', $code)->with('items')->firstOrFail();
-        $products = Product::available()->with('sizes')->whereIn('id', $order->items->pluck('product_id'))->get()->keyBy('id');
-        $ids = $order->items->pluck('toppings')->flatten(1)->pluck('id')->filter()->unique();
-        $toppings = $ids->isEmpty() ? collect() : Topping::active()->whereIn('id', $ids)->get();
+        $products = Product::available()->with('optionGroups.options')->whereIn('id', $order->items->pluck('product_id'))->get()->keyBy('id');
         $skipped = [];
         $changes = [];
+        $review = [];
         $added = 0;
         foreach ($order->items as $item) {
             $product = $products->get($item->product_id);
-            $ids = array_column($item->toppings ?? [], 'id');
-            if (! $product || $product->has_options !== ($item->size !== null) || count($ids) !== count($item->toppings ?? [])) {
+            $ids = array_map(fn ($option) => $option['id'] ?? null, $item->options ?? []);
+            // Id null: lựa chọn này không còn trong thực đơn từ trước khi quán nâng cấp.
+            if (! $product || in_array(null, $ids, true)) {
                 $skipped[] = $item->product_name;
 
                 continue;
             }
+            // Đơn đặt trước khi có nhóm này thì lấy mặc định, và nhắc khách xem lại.
+            ['ids' => $ids, 'filled' => $filled] = $selection->fillDefaults($product, $ids);
             try {
-                array_push($changes, ...$cart->add($product, $item->quantity, $item->size, $ids, $item->only('sugar', 'ice', 'spice'), null, $toppings));
+                array_push($changes, ...$cart->add($product, $item->quantity, $ids));
                 $added += $item->quantity;
+                if ($filled) {
+                    $review[] = $product->name;
+                }
             } catch (InvalidArgumentException $e) {
                 $skipped[] = $item->product_name.' ('.$e->getMessage().')';
             }
         }
         $response = redirect()->route('cart.index');
         if ($added) {
-            $response->with('success', CartService::withChanges("Đã thêm $added phần theo giá hiện tại.", $changes));
+            $message = CartService::withChanges("Đã thêm $added phần theo giá hiện tại.", $changes);
+            $response->with('success', $message.($review ? ' Bạn xem lại '.implode(', ', array_unique($review)).' trong giỏ, quán có thêm lựa chọn mới.' : ''));
         }
 
         return $skipped ? $response->with('error', 'Không thể thêm '.implode(', ', $skipped)) : $response;
