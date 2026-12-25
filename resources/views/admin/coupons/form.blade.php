@@ -26,7 +26,8 @@
                     @include('admin.coupons._stub')
                     <div class="coupon-body">
                         <p @class(['coupon-code', 'is-blank' => ! $coupon->code]) data-p-code>{{ $coupon->code ?: 'GIAM20' }}</p>
-                        <p class="line-clamp-2" data-p-offer>{{ $coupon->description }}{{ $minimum > 0 ? ($coupon->description ? ', đơn' : 'Đơn').' từ '.number_format($minimum, 0, ',', '.').'đ' : ($coupon->description ? '' : 'Dùng cho mọi đơn') }}</p>
+                        <p class="line-clamp-2" data-p-words @unless($coupon->description) hidden @endunless>{{ $coupon->description }}</p>
+                        <p data-p-need @if($coupon->description && $minimum === 0) hidden @endif>{{ $minimum > 0 ? 'Đơn từ '.number_format($minimum, 0, ',', '.').'đ' : 'Dùng cho mọi đơn' }}</p>
                         <span class="coupon-use" aria-hidden="true">Dùng</span>
                     </div>
                 </div>

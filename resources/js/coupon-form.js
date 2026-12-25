@@ -32,8 +32,10 @@ if (form) {
         const code = codeFrom(field('code').value);
         write('code', code || 'GIAM20', !code);
         const words = field('description').value.trim();
-        if (minimum) write('offer', `${words ? `${words}, đơn` : 'Đơn'} từ ${money(minimum)}`);
-        else write('offer', words || 'Dùng cho mọi đơn');
+        write('words', words);
+        write('need', minimum ? `Đơn từ ${money(minimum)}` : 'Dùng cho mọi đơn');
+        form.querySelector('[data-p-words]').hidden = !words;
+        form.querySelector('[data-p-need]').hidden = Boolean(words) && !minimum;
         const figure = amountShort(kind, value || (percent ? 20 : 20000));
         field('value').placeholder = percent ? '20' : '20000';
         write('number', figure.replace(/[%đ]$/, ''));

@@ -125,7 +125,7 @@ class CouponAdminTest extends TestCase
         $this->used('MUNG', 3);
 
         $this->get("/admin/coupons/{$coupon->id}/edit")->assertOk()
-            ->assertSeeInOrder(['MUNG', 'Mừng quán mới, đơn từ 120.000đ', '120.000đ', 'Khách trả', '100.000đ', 'Tối đa 50 lượt, đã dùng 3', 'đến 14:48 04/01/2027'])
+            ->assertSeeInOrder(['MUNG', 'Mừng quán mới', 'Đơn từ 120.000đ', '120.000đ', 'Khách trả', '100.000đ', 'Tối đa 50 lượt, đã dùng 3', 'đến 14:48 04/01/2027'])
             ->assertSee('Đã có 3 đơn dùng mã này')
             ->assertSee('data-taken="[&quot;KHAC&quot;]"', false)
             ->assertSee('name="type" value="fixed" class="sr-only" required checked', false);
