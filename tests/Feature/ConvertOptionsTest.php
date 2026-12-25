@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use Closure;
+use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
@@ -193,7 +195,7 @@ class ConvertOptionsTest extends TestCase
         $free = $this->line($shop['tra-sua'], 'Trà sữa', ['size' => 'S', 'sugar' => 100, 'ice' => 100, 'options_fee' => 5000, 'toppings' => [$known, ['name' => 'Đá xay']]]);
         $summary = $this->convert();
 
-        $options = json_decode(DB::table('order_items')->where('id', $free)->value('options'), true);
+        $options = $this->chosen($free);
         $this->assertSame([0, 0, 0, 5000, 0], array_column($options, 'price'));
         $this->assertNull($options[4]['id']);
         $this->assertMatchesRegularExpression('/Dòng đơn có topping thiếu giá\W+1$/mu', $summary);
@@ -204,13 +206,55 @@ class ConvertOptionsTest extends TestCase
         $this->assertNothingConverted();
     }
 
+    public static function freeToppings(): array
+    {
+        $free = ['name' => 'Trân châu tặng', 'price' => 0];
+        $paid = ['name' => 'Pudding trứng', 'price' => 7000];
+
+        return [
+            'topping tặng, size có phụ thu' => ['M', 5000, [$free], [5000, 0]],
+            'topping tặng, topping có giá, size có phụ thu' => ['M', 12000, [$free, $paid], [5000, 0, 7000]],
+            'topping tặng, size không phụ thu' => ['S', 0, [$free], [0, 0]],
+        ];
+    }
+
+    #[DataProvider('freeToppings')]
+    public function test_free_topping_is_not_a_topping_without_price(string $size, int $fee, array $toppings, array $prices): void
+    {
+        $shop = $this->oldShop();
+        $id = $this->line($shop['tra-sua'], 'Trà sữa', ['size' => $size, 'options_fee' => $fee, 'toppings' => $toppings]);
+        $summary = $this->convert();
+
+        $this->assertSame($prices, array_column($this->chosen($id), 'price'));
+        $this->assertMatchesRegularExpression('/Dòng đơn có topping thiếu giá\W+0$/mu', $summary);
+    }
+
+    /** Cách in cũ bỏ qua mã size "0". */
+    public function test_size_code_zero_keeps_its_old_label(): void
+    {
+        $shop = $this->oldShop();
+        $this->sizeRow($shop['tra-dao'], '0', 'Ly mini', 1000, 9);
+        $levels = ['size' => '0', 'sugar' => 50, 'ice' => 0];
+        $free = $this->line($shop['tra-dao'], 'Trà đào', $levels + ['options_fee' => 5000, 'toppings' => [['id' => $shop['den'], 'name' => 'Trân châu đen', 'price' => 5000]]]);
+        $paid = $this->line($shop['tra-dao'], 'Trà đào', $levels + ['options_fee' => 3000]);
+        $this->convert();
+
+        $this->assertSame('50% Đường | Không đá | Topping Trân châu đen', $this->label($this->chosen($free)));
+        $this->assertSame([0, 0, 5000], array_column($this->chosen($free), 'price'));
+
+        // Có phụ thu thì vẫn phải giữ số tiền đó ở size, dù không in chữ nào.
+        $this->assertSame('50% Đường | Không đá', $this->label($this->chosen($paid)));
+        $this->assertSame([3000, 0, 0], array_column($this->chosen($paid), 'price'));
+        $this->assertSame(DB::table('options')->where('name', 'Ly mini')->value('id'), $this->chosen($paid)[0]['id']);
+    }
+
     public function test_price_and_id_stored_as_text_are_read_as_numbers(): void
     {
         $shop = $this->oldShop();
         $id = $this->line($shop['tra-sua'], 'Trà sữa', ['size' => 'S', 'options_fee' => 5000, 'toppings' => [['id' => (string) $shop['den'], 'name' => 'Trân châu đen', 'price' => '5000']]]);
         $this->convert();
 
-        $topping = json_decode(DB::table('order_items')->where('id', $id)->value('options'), true)[1];
+        $topping = $this->chosen($id)[1];
         $this->assertSame(5000, $topping['price']);
         $this->assertIsInt($topping['id']);
     }
@@ -220,13 +264,13 @@ class ConvertOptionsTest extends TestCase
         $topping = ['id' => 1, 'name' => 'Pudding', 'price' => 7000];
 
         return [
-            'phụ thu nhỏ hơn topping' => [['size' => 'M', 'options_fee' => 5000, 'toppings' => [$topping]], ['5.000đ', '7.000đ']],
-            'phụ thu không rõ của ai' => [['spice' => 'none', 'options_fee' => 3000], ['3.000đ', 'không có size']],
+            'phụ thu nhỏ hơn topping' => [['size' => 'M', 'options_fee' => 5000, 'toppings' => [$topping]], ['5.000đ', '7.000đ', 'cột options_fee, toppings']],
+            'phụ thu không rõ của ai' => [['spice' => 'none', 'options_fee' => 3000], ['3.000đ', 'không có size', 'cột options_fee']],
             'topping không có tên' => [['size' => 'M', 'options_fee' => 0, 'toppings' => [['id' => 1, 'price' => 0]]], ['không có tên']],
             'giá topping không phải số' => [['size' => 'M', 'options_fee' => 0, 'toppings' => [['id' => 1, 'name' => 'Pudding', 'price' => 'năm nghìn']]], ['giá', 'Pudding']],
             'giá topping âm' => [['size' => 'M', 'options_fee' => 0, 'toppings' => [['id' => 1, 'name' => 'Pudding', 'price' => -5000]]], ['giá', 'Pudding']],
-            'danh sách topping hỏng' => [['size' => 'M', 'options_fee' => 0, 'toppings' => 'Pudding'], ['danh sách topping']],
-            'mức cay lạ' => [['spice' => 'extreme', 'options_fee' => 0], ['extreme']],
+            'danh sách topping hỏng' => [['size' => 'M', 'options_fee' => 0, 'toppings' => 'Pudding'], ['danh sách topping', 'cột toppings']],
+            'mức cay lạ' => [['spice' => 'extreme', 'options_fee' => 0], ['extreme', 'cột spice']],
         ];
     }
 
@@ -236,8 +280,72 @@ class ConvertOptionsTest extends TestCase
         $shop = $this->oldShop();
         $id = $this->line($shop['tra-sua'], 'Trà sữa', $line);
 
-        $this->assertRefused($id, 'Trà sữa', ...$reasons);
+        $this->assertRefused($id, 'Trà sữa', "order_items.id = {$id}", ...$reasons);
         $this->assertNothingConverted();
+    }
+
+    public function test_all_bad_lines_are_reported_at_once(): void
+    {
+        $shop = $this->oldShop();
+        $first = $this->line($shop['banh-trang'], 'Bánh tráng', ['options_fee' => 3000]);
+        $second = $this->line($shop['tra-sua'], 'Trà sữa', ['spice' => 'extreme']);
+        $message = $this->failure(fn () => $this->convert())->getMessage();
+        $this->assertStringContainsString('2 dòng', $message);
+        $this->assertMatchesRegularExpression("/^- Đơn DON-11, món Bánh tráng: .*3\.000đ.* cột options_fee.* order_items\.id = {$first}\.$/mu", $message);
+        $this->assertMatchesRegularExpression("/^- Đơn DON-12, món Trà sữa: .*extreme.* cột spice.* order_items\.id = {$second}\.$/mu", $message);
+        $this->assertStringNotContainsString('dòng nữa', $message);
+        $this->assertNothingConverted();
+
+        foreach (range(3, 53) as $i) {
+            $this->line($shop['banh-trang'], 'Bánh tráng', ['options_fee' => 3000]);
+        }
+        $message = $this->failure(fn () => $this->convert())->getMessage();
+        $this->assertSame(50, preg_match_all('/^- Đơn /mu', $message));
+        $this->assertStringContainsString('53 dòng', $message);
+        $this->assertStringEndsWith('và 3 dòng nữa', $message);
+        $this->assertNothingConverted();
+    }
+
+    public function test_price_the_new_table_cannot_hold_stops_with_the_item_name(): void
+    {
+        $shop = $this->oldShop();
+        $this->sizeRow($shop['tra-dao'], 'XXL', 'Ly khổng lồ', 4294967295, 9);
+        $this->convert();
+        $this->assertSame(4294967295, (int) DB::table('options')->where('name', 'Ly khổng lồ')->value('price'));
+        $this->down();
+
+        DB::table('product_sizes')->where('code', 'XXL')->update(['price' => 4294967296]);
+        $this->topping('Vàng lá', 9999999999);
+        $error = $this->failure(fn () => $this->convert());
+        $this->assertSame(RuntimeException::class, $error::class);
+        foreach (['Trà đào', 'Ly khổng lồ', '4.294.967.296đ', 'Vàng lá', '9.999.999.999đ'] as $words) {
+            $this->assertStringContainsString($words, $error->getMessage());
+        }
+        $this->assertNothingConverted();
+    }
+
+    public function test_orders_written_during_the_conversion_are_reported(): void
+    {
+        $shop = $this->oldShop();
+        $done = false;
+        Event::listen(TransactionCommitted::class, function () use ($shop, &$done) {
+            if (! $done) {
+                $done = true;
+                $this->line($shop['tra-sua'], 'Trà sữa', ['size' => 'M', 'options_fee' => 6000]);
+            }
+        });
+        $output = $this->convert();
+
+        $this->assertTrue($done);
+        $this->assertMatchesRegularExpression('/CẢNH BÁO.*1 dòng đơn/u', $output);
+        $this->assertStringContainsString('./deploy.sh', $output);
+        $this->assertMatchesRegularExpression('/Số dòng đơn\W+10$/mu', $output);
+    }
+
+    public function test_no_warning_when_nothing_was_written_during_the_conversion(): void
+    {
+        $this->oldShop();
+        $this->assertStringNotContainsString('CẢNH BÁO', $this->convert());
     }
 
     public function test_mismatch_rolls_everything_back(): void
@@ -249,7 +357,7 @@ class ConvertOptionsTest extends TestCase
 
         DB::table('order_items')->where('id', $id)->update(['options_fee' => 10000]);
         $this->convert();
-        $this->assertSame([5000, 5000], array_column(json_decode(DB::table('order_items')->where('id', $id)->value('options'), true), 'price'));
+        $this->assertSame([5000, 5000], array_column($this->chosen($id), 'price'));
     }
 
     /** Mỗi trường hợp làm hỏng một chỗ ngay trong lúc chuyển, như một lỗi của chính migration. */
@@ -259,19 +367,39 @@ class ConvertOptionsTest extends TestCase
             $row = DB::table('order_items')->whereNotNull('options')->orderBy('id')->first(['id', 'options']);
             DB::table('order_items')->where('id', $row->id)->update(['options' => json_encode($change(json_decode($row->options, true)))]);
         };
-        $option = fn (string $name, array $values) => fn () => DB::table('options')->where('name', $name)->update($values);
+        $option = fn (string $name, ?array $values) => fn () => $values
+            ? DB::table('options')->where('name', $name)->update($values)
+            : DB::table('options')->where('name', $name)->delete();
+        $group = fn (string $name, array $values) => fn () => DB::table('option_groups')->where('name', $name)->update($values);
 
         return [
+            'tên size trong đơn' => [$line(fn ($options) => array_replace_recursive($options, [['name' => 'Lớn (L)']])), 'DON-1', 'không trỏ đúng'],
             'chữ trên tem' => [$line(fn ($options) => array_replace_recursive($options, [['label' => 'Size L']])), 'DON-1', 'chữ trên tem trước là'],
             'mất một lựa chọn' => [$line(fn ($options) => array_slice($options, 0, -1)), 'DON-1', 'chữ trên tem trước là'],
             'tiền' => [$line(fn ($options) => array_replace_recursive($options, [['price' => 4000]])), 'DON-1', 'phụ thu đã thu'],
             'trỏ nhầm lựa chọn' => [$line(fn ($options) => array_replace_recursive($options, [['id' => $options[1]['id']]])), 'DON-1', 'không trỏ đúng'],
             'trỏ nhầm topping' => [$line(fn ($options) => array_replace_recursive($options, [3 => ['id' => $options[4]['id']]])), 'DON-1', 'không trỏ đúng'],
             'mất id' => [$line(fn ($options) => array_replace_recursive($options, [['id' => null]])), 'DON-1', 'không trỏ đúng'],
-            'giá size' => [$option('Ly nhỏ', ['price' => 0]), 'Trà đào', 'lệch giá hiển thị'],
-            'mặc định' => [$option('100%', ['is_default' => false]), 'Trà đào', 'lệch lựa chọn mặc định'],
-            'topping bật lại' => [$option('Pudding trứng', ['is_available' => true]), 'Trà đào', 'lệch topping'],
+            'chuyển tiền từ topping sang size' => [$line(fn ($options) => array_replace_recursive($options, [0 => ['price' => 6000], 3 => ['price' => 4000]])), 'DON-1', 'từng phần'],
+            'chuyển tiền giữa hai topping' => [$line(fn ($options) => array_replace_recursive($options, [3 => ['price' => 7000], 4 => ['price' => 5000]])), 'DON-1', 'từng phần'],
+            'giá size' => [$option('Ly nhỏ', ['price' => 0]), 'Trà đào', 'lệch size'],
+            'tên size' => [$option('Ly 700ml', ['name' => 'Ly to']), 'Trà đào', 'lệch size'],
             'thiếu size' => [fn () => DB::table('options')->where('name', 'Lớn (L)')->delete(), 'Trà sữa', 'lệch size'],
+            'size thành chọn nhiều' => [$group('Size', ['is_multiple' => true]), 'Trà đào', 'lệch size'],
+            'mặc định' => [$option('100%', ['is_default' => false]), 'Nhóm Đường'],
+            'thiếu mức đường' => [$option('30%', null), 'Nhóm Đường'],
+            'thiếu mức đá' => [$option('Không đá', null), 'Nhóm Đá'],
+            'thiếu mức cay' => [$option('Cay vừa', null), 'Nhóm Độ cay'],
+            'chữ in mức cay' => [$option('Cay vừa', ['label' => 'Cay']), 'Nhóm Độ cay'],
+            'thứ tự mức đường' => [$option('30%', ['sort_order' => 99]), 'Nhóm Đường'],
+            'topping bật lại' => [$option('Pudding trứng', ['is_available' => true]), 'Nhóm Topping'],
+            'topping thành chọn một' => [$group('Topping', ['is_multiple' => false]), 'Nhóm Topping'],
+            'topping thành bắt buộc' => [$group('Topping', ['is_required' => true]), 'Nhóm Topping'],
+            'topping có tối đa' => [$group('Topping', ['max_select' => 3]), 'Nhóm Topping'],
+            'đường không bắt buộc' => [$group('Đường', ['is_required' => false]), 'Nhóm Đường'],
+            'thứ tự nhóm' => [$group('Đá', ['sort_order' => 5]), 'Nhóm Đá'],
+            'nhóm thừa' => [fn () => DB::table('option_groups')->insert(['name' => 'Lạ']), 'Lạ'],
+            'thứ tự nhóm trong món' => [fn () => DB::table('option_group_product')->where('sort_order', 30)->update(['sort_order' => 50]), 'Trà đào', 'lệch các nhóm'],
             'chưa gắn nhóm' => [fn () => DB::table('option_group_product')->where('sort_order', 40)->delete(), 'Trà đào', 'lệch các nhóm'],
             'kiểu ảnh' => [fn () => DB::table('products')->where('name', 'Bánh tráng')->update(['image_style' => 'cup']), 'Bánh tráng', 'lệch kiểu ảnh'],
             'mất đơn' => [fn () => DB::table('orders')->where('order_code', 'DON-3')->delete(), 'Số đơn'],
@@ -298,6 +426,8 @@ class ConvertOptionsTest extends TestCase
         foreach ($named as $words) {
             $this->assertStringContainsString($words, $error->getMessage());
         }
+        // Cột `options` đã về null sau khi hoàn tác, nên phải chỉ tới các cột cũ.
+        $this->assertStringNotContainsString('Xem cột options ', $error->getMessage());
         $this->assertNothingConverted();
         $this->assertEquals($before, $this->oldData());
     }
@@ -574,14 +704,19 @@ class ConvertOptionsTest extends TestCase
         ])->combine($lines);
     }
 
-    /** Quy tắc in mới trong bản thiết kế. */
+    private function chosen(int $line): array
+    {
+        return json_decode(DB::table('order_items')->where('id', $line)->value('options'), true);
+    }
+
+    /** Quy tắc in mới trong bản thiết kế. Lựa chọn không có chữ nào thì không để lại dấu nối. */
     private function label(array $options): string
     {
         return collect($options)->groupBy('group')->map(function (Collection $chosen, string $group) {
             $text = $chosen->map(fn (array $option) => $option['label'] ?? $option['name'])->join(', ');
 
             return $chosen[0]['multiple'] ? "$group $text" : $text;
-        })->join(' | ');
+        })->filter(fn (string $text) => $text !== '')->join(' | ');
     }
 
     /** Các nhóm của một món: tên, chọn nhiều, bắt buộc, tối đa, món sở hữu, thứ tự, rồi các lựa chọn. */

@@ -20,6 +20,42 @@ return new class extends Migration
 
     private const POSITIONS = ['Size' => 10, 'Đường' => 20, 'Đá' => 30, 'Topping' => 40, 'Độ cay' => 10];
 
+    private const MAX_PRICE = 4294967295; // cột `options.price` là số nguyên không dấu 32 bit
+
+    private const MAX_REPORTED = 50;
+
+    /**
+     * Kết quả đúng của các nhóm có sẵn, viết riêng để đối chiếu. Đừng tính từ các hằng số ở trên, vì như vậy một mức
+     * bị thiếu ở trên sẽ thiếu ở cả hai vế. Mỗi nhóm: chọn nhiều, bắt buộc, tối đa, thứ tự, rồi từng lựa chọn
+     * gồm tên, chữ in, phụ thu, còn bán, mặc định.
+     */
+    private const EXPECTED_GROUPS = [
+        'Đường' => [false, true, null, 20, [
+            ['100%', '100% Đường', 0, true, true],
+            ['70%', '70% Đường', 0, true, false],
+            ['50%', '50% Đường', 0, true, false],
+            ['30%', '30% Đường', 0, true, false],
+            ['Không đường', null, 0, true, false],
+        ]],
+        'Đá' => [false, true, null, 30, [
+            ['100%', '100% Đá', 0, true, true],
+            ['70%', '70% Đá', 0, true, false],
+            ['50%', '50% Đá', 0, true, false],
+            ['Không đá', null, 0, true, false],
+        ]],
+        'Độ cay' => [false, true, null, 10, [
+            ['Không cay', null, 0, true, true],
+            ['Cay ít', null, 0, true, false],
+            ['Cay vừa', null, 0, true, false],
+            ['Cay nhiều', null, 0, true, false],
+        ]],
+    ];
+
+    /** @var list<array{order: int, item: string, id: int, reason: string}> Các dòng đơn lỗi, chỉ giữ 50 dòng đầu. */
+    private array $badLines = [];
+
+    private int $badCount = 0;
+
     public function up(): void
     {
         if (DB::table('option_groups')->exists() || DB::table('order_items')->whereNotNull('options')->exists()) {
@@ -43,6 +79,14 @@ return new class extends Migration
 
         if ($summary['Số món'] || $summary['Số đơn'] || $summary['Số nhóm']) {
             $this->printSummary($summary);
+        }
+
+        // Đơn đặt trong lúc chuyển thì transaction ở trên không thấy, chỉ đếm được sau khi ghi nhận.
+        $missed = DB::table('order_items')->whereNull('options')->count();
+        if ($missed > 0) {
+            echo "\n  CẢNH BÁO: có {$missed} dòng đơn được ghi trong lúc đang chuyển dữ liệu nên chưa có lựa chọn món.\n"
+                ."  Tem và bill của các dòng này sẽ thiếu size, đường, đá, topping. Tìm chúng bằng: order_items có options là NULL.\n"
+                ."  Nâng cấp phải chạy bằng ./deploy.sh, để quán ngưng nhận đơn trong lúc chuyển.\n\n";
         }
     }
 
@@ -91,6 +135,7 @@ return new class extends Migration
         [$drinks, $others] = DB::table('products')->orderBy('id')->get(['id', 'has_options'])->partition(fn ($product) => (bool) $product->has_options);
         $toppings = DB::table('toppings')->orderBy('name')->orderBy('id')->get();
         $sizes = DB::table('product_sizes')->orderBy('sort_order')->orderBy('id')->get()->groupBy('product_id');
+        $this->checkPrices();
 
         $shared = [];
         if ($drinks->isNotEmpty()) {
@@ -133,6 +178,22 @@ return new class extends Migration
         return $menu;
     }
 
+    /** Bảng cũ chứa được số tiền mà cột mới không chứa được. Dừng sớm để nêu được tên món. */
+    private function checkPrices(): void
+    {
+        $outside = fn ($query, string $column) => $query->where($column, '<', 0)->orWhere($column, '>', self::MAX_PRICE);
+        $bad = DB::table('product_sizes')->join('products', 'products.id', '=', 'product_sizes.product_id')->where('products.has_options', true)
+            ->where(fn ($query) => $outside($query, 'product_sizes.price'))->orderBy('product_sizes.id')
+            ->get(['products.name', 'product_sizes.label', 'product_sizes.price'])
+            ->map(fn ($size) => "- Món {$size->name}, size {$size->label}: {$this->vnd($size->price)}")
+            ->concat(DB::table('toppings')->where(fn ($query) => $outside($query, 'price'))->orderBy('id')->get(['name', 'price'])
+                ->map(fn ($topping) => "- Topping {$topping->name}: {$this->vnd($topping->price)}"));
+
+        if ($bad->isNotEmpty()) {
+            throw new RuntimeException("Phụ thu phải từ 0đ đến {$this->vnd(self::MAX_PRICE)}. Chưa có gì được chuyển. Sửa giá các mục này rồi chạy lại:\n".$this->capped($bad->all(), $bad->count(), 'mục'));
+        }
+    }
+
     /**
      * Nhóm chọn một thì bắt buộc và lựa chọn đầu tiên là mặc định, đúng như trước nâng cấp.
      *
@@ -161,11 +222,12 @@ return new class extends Migration
     {
         $this->oldLines()->chunkById(500, function (Collection $lines) use ($menu) {
             foreach ($lines as $line) {
-                DB::table('order_items')->where('id', $line->id)->update([
+                $this->collectBad($line, fn () => DB::table('order_items')->where('id', $line->id)->update([
                     'options' => json_encode($this->lineOptions($line, $menu), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
-                ]);
+                ]));
             }
         });
+        $this->stopIfBad('không chuyển được');
     }
 
     /** Bản chụp của một dòng đơn. Topping giữ thứ tự lúc bán vì tem in theo thứ tự đó. */
@@ -176,15 +238,15 @@ return new class extends Migration
 
         // Đơn cũ chỉ lưu tổng phụ thu và giá từng topping, phần còn lại là của size.
         $rest = (int) $line->options_fee - array_sum(array_column($toppings, 'price'));
-        $unpriced = collect($toppings)->firstWhere('price', null);
+        $unpriced = collect($toppings)->first(fn (array $topping) => $topping['price'] === null); // giá 0 là topping tặng, không phải thiếu giá
         if ($rest < 0) {
-            $this->stop($line, "phụ thu đã thu {$this->vnd($line->options_fee)} nhỏ hơn tổng giá topping {$this->vnd($line->options_fee - $rest)}");
+            $this->stop('options_fee, toppings', "phụ thu đã thu {$this->vnd($line->options_fee)} nhỏ hơn tổng giá topping {$this->vnd($line->options_fee - $rest)}");
         }
         if ($rest > 0 && $unpriced) {
-            $this->stop($line, "topping {$unpriced['name']} thiếu giá, không biết {$this->vnd($rest)} còn lại là của size hay của topping");
+            $this->stop('toppings', "topping {$unpriced['name']} thiếu giá, không biết {$this->vnd($rest)} còn lại là của size hay của topping");
         }
         if ($rest > 0 && ! $hasSize) {
-            $this->stop($line, "phụ thu {$this->vnd($rest)} không thuộc topping nào mà dòng này không có size");
+            $this->stop('options_fee', "phụ thu {$this->vnd($rest)} không thuộc topping nào mà dòng này không có size");
         }
 
         $offered = $menu['products'][$line->product_id] ?? [];
@@ -195,7 +257,12 @@ return new class extends Migration
         ];
 
         $options = [];
-        if ($hasSize) {
+        if ($line->size === '0') {
+            // Tem cũ không in mã size "0". Có phụ thu thì giữ một lựa chọn không có chữ để khỏi mất số tiền.
+            if ($rest > 0) {
+                $options[] = $option('Size', '0', '', null, $rest);
+            }
+        } elseif ($hasSize) {
             // Size đã xóa thì đơn chỉ còn mã.
             $options[] = $option('Size', $line->size, $menu['sizes'][$line->product_id][$line->size] ?? $line->size, 'Size '.$line->size, $rest);
         }
@@ -205,7 +272,7 @@ return new class extends Migration
             }
         }
         if ($line->spice !== null && $line->spice !== '') {
-            $options[] = $option('Độ cay', $line->spice, self::SPICES[$line->spice] ?? $this->stop($line, "mức cay \"{$line->spice}\" không có trong danh sách cũ"));
+            $options[] = $option('Độ cay', $line->spice, self::SPICES[$line->spice] ?? $this->stop('spice', "mức cay \"{$line->spice}\" không có trong danh sách cũ"));
         }
         foreach ($toppings as $topping) {
             $options[] = $option('Topping', $topping['id'] ?? '', $topping['name'], null, $topping['price'] ?? 0);
@@ -221,18 +288,18 @@ return new class extends Migration
     {
         $toppings = $line->toppings === null || $line->toppings === 'null' ? [] : json_decode($line->toppings, true);
         if (! is_array($toppings)) {
-            $this->stop($line, 'không đọc được danh sách topping');
+            $this->stop('toppings', 'không đọc được danh sách topping');
         }
 
-        return array_map(function ($topping) use ($line) {
+        return array_map(function ($topping) {
             $name = is_array($topping) && is_string($topping['name'] ?? null) ? $topping['name'] : '';
             if ($name === '') {
-                $this->stop($line, 'có topping không có tên');
+                $this->stop('toppings', 'có topping không có tên');
             }
             $price = $topping['price'] ?? null;
             $amount = $price === null ? null : filter_var($price, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
             if ($amount === false) {
-                $this->stop($line, "giá của topping {$name} không phải số tiền hợp lệ");
+                $this->stop('toppings', "giá của topping {$name} không phải số tiền hợp lệ");
             }
 
             return ['id' => filter_var($topping['id'] ?? null, FILTER_VALIDATE_INT) ?: null, 'name' => $name, 'price' => $amount];
@@ -245,50 +312,82 @@ return new class extends Migration
         return $level === 0 ? ['Không '.mb_strtolower($group), null] : ["{$level}%", "{$level}% {$group}"];
     }
 
-    /** Từng món: đọc lại nhóm vừa tạo, so với thực đơn tính theo cách cũ. */
+    /** Đọc lại mọi nhóm, lựa chọn vừa tạo và cách gắn vào từng món, so với thực đơn tính theo cách cũ. */
     private function checkMenu(): void
     {
         $sizes = DB::table('product_sizes')->orderBy('sort_order')->orderBy('id')->get()->groupBy('product_id');
-        $toppings = DB::table('toppings')->orderBy('name')->orderBy('id')->get()
-            ->map(fn ($topping) => [$topping->name, null, (int) $topping->price, (bool) $topping->is_active])->all();
-        $groups = DB::table('option_group_product')->join('option_groups', 'option_groups.id', '=', 'option_group_product.option_group_id')
-            ->orderBy('option_group_product.sort_order')->orderBy('option_groups.id')
-            ->get(['option_group_product.product_id', 'option_groups.id', 'option_groups.name', 'option_groups.is_required'])->groupBy('product_id');
-        $options = DB::table('options')->orderBy('sort_order')->orderBy('id')->get()->groupBy('option_group_id');
+        $toppings = DB::table('toppings')->orderBy('name')->orderBy('id')->get();
+        $products = DB::table('products')->orderBy('id')->get(['id', 'name', 'price', 'has_options', 'image_style']);
 
-        foreach (DB::table('products')->orderBy('id')->get(['id', 'name', 'price', 'has_options', 'image_style']) as $product) {
-            $own = $product->has_options ? $sizes->get($product->id, collect()) : collect();
-            $old = [
-                'giá hiển thị' => (int) $product->price + (int) $own->first()?->price,
-                'các nhóm' => $product->has_options ? ['Size', 'Đường', 'Đá', 'Topping'] : ['Độ cay'],
-                'size' => $own->map(fn ($size) => [$size->label, "Size {$size->code}", (int) $size->price, true])->all(),
-                'topping' => $product->has_options ? $toppings : [],
-                'lựa chọn mặc định' => $product->has_options
-                    ? [...$own->take(1)->map(fn ($size) => "Size {$size->code}"), '100% Đường', '100% Đá']
-                    : ['Không cay'],
-                'kiểu ảnh' => $product->has_options ? 'cup' : 'plate',
+        $options = DB::table('options')->orderBy('sort_order')->orderBy('id')->get()->groupBy('option_group_id')
+            ->map(fn (Collection $rows) => $rows->map(fn ($row) => [$row->name, $row->label, (int) $row->price, (bool) $row->is_available, (bool) $row->is_default])->all())->all();
+        $groups = DB::table('option_groups')->orderBy('id')->get();
+        $content = fn (object $group) => [
+            (bool) $group->is_multiple, (bool) $group->is_required, $group->max_select, (int) $group->sort_order, $options[$group->id] ?? [],
+        ];
+
+        // Nhóm dùng chung: đúng những nhóm cần có, mỗi tên một nhóm.
+        $hasDrinks = $products->contains(fn ($product) => (bool) $product->has_options);
+        $hasOthers = $products->contains(fn ($product) => ! $product->has_options);
+        $expected = array_filter([
+            'Đường' => $hasDrinks ? [self::EXPECTED_GROUPS['Đường']] : null,
+            'Đá' => $hasDrinks ? [self::EXPECTED_GROUPS['Đá']] : null,
+            'Độ cay' => $hasOthers ? [self::EXPECTED_GROUPS['Độ cay']] : null,
+            'Topping' => $hasDrinks || $toppings->isNotEmpty() ? [[true, false, null, 40, $toppings
+                ->map(fn ($topping) => [$topping->name, null, (int) $topping->price, (bool) $topping->is_active, false])->all()]] : null,
+        ]);
+        $actual = $groups->whereNull('product_id')->groupBy('name')->map(fn (Collection $same) => $same->map($content)->values()->all())->all();
+        foreach (array_keys($expected + $actual) as $name) {
+            $this->same("Nhóm {$name}", $expected[$name] ?? [], $actual[$name] ?? []);
+        }
+
+        $owned = $groups->whereNotNull('product_id')->groupBy('product_id');
+        $groupsById = $groups->keyBy('id');
+        $attached = DB::table('option_group_product')->orderBy('sort_order')->orderBy('option_group_id')->get()->groupBy('product_id');
+        foreach ($products as $product) {
+            $drink = (bool) $product->has_options;
+            $own = $drink ? $sizes->get($product->id, collect())->values() : collect();
+            $mine = $attached->get($product->id, collect());
+            $facts = [
+                'size' => [
+                    $drink ? [['Size', false, true, null, 10, $own->map(fn ($size, int $i) => [$size->label, "Size {$size->code}", (int) $size->price, true, $i === 0])->all()]] : [],
+                    $owned->get($product->id, collect())->map(fn ($group) => [$group->name, ...$content($group)])->values()->all(),
+                ],
+                'các nhóm' => [
+                    $drink ? [['Size', 10, true], ['Đường', 20, false], ['Đá', 30, false], ['Topping', 40, false]] : [['Độ cay', 10, false]],
+                    $mine->map(fn ($row) => [$groupsById[$row->option_group_id]->name, (int) $row->sort_order, $groupsById[$row->option_group_id]->product_id === $product->id])->all(),
+                ],
+                'giá hiển thị' => [
+                    (int) $product->price + (int) $own->first()?->price,
+                    (int) $product->price + $mine->sum(fn ($row) => $this->shownSurcharge($groupsById[$row->option_group_id], $options[$row->option_group_id] ?? [])),
+                ],
+                'lựa chọn mặc định' => [
+                    $drink ? [...$own->take(1)->map(fn ($size) => "Size {$size->code}"), '100% Đường', '100% Đá'] : ['Không cay'],
+                    $mine->flatMap(fn ($row) => array_filter($options[$row->option_group_id] ?? [], fn (array $option) => $option[4]))
+                        ->map(fn (array $option) => $option[1] ?? $option[0])->values()->all(),
+                ],
+                'kiểu ảnh' => [$drink ? 'cup' : 'plate', $product->image_style],
             ];
-
-            $attached = $groups->get($product->id, collect());
-            $required = $attached->where('is_required', true)->map(fn ($group) => $options->get($group->id, collect())->where('is_available', true));
-            $listed = fn (string $name) => $attached->where('name', $name)->flatMap(fn ($group) => $options->get($group->id, collect()))
-                ->map(fn ($option) => [$option->name, $option->label, (int) $option->price, (bool) $option->is_available])->values()->all();
-            $new = [
-                'giá hiển thị' => (int) $product->price + $required->sum(fn (Collection $choices) => (int) ($choices->firstWhere('is_default', true)?->price ?? $choices->min('price'))),
-                'các nhóm' => $attached->pluck('name')->all(),
-                'size' => $listed('Size'),
-                'topping' => $listed('Topping'),
-                'lựa chọn mặc định' => $required->map(fn (Collection $choices) => $choices->firstWhere('is_default', true))->filter()
-                    ->map(fn ($option) => $option->label ?? $option->name)->values()->all(),
-                'kiểu ảnh' => $product->image_style,
-            ];
-
-            foreach ($old as $what => $expected) {
-                if ($new[$what] !== $expected) {
-                    [$was, $is] = array_map(fn ($value) => json_encode($value, JSON_UNESCAPED_UNICODE), [$expected, $new[$what]]);
-                    throw new RuntimeException("Món {$product->name} (mã {$product->id}) lệch {$what} sau khi chuyển: trước là {$was}, sau là {$is}. Đã hoàn tác, chưa có gì được chuyển.");
-                }
+            foreach ($facts as $what => [$old, $new]) {
+                $this->same("Món {$product->name} (mã {$product->id})", $old, $new, " {$what}");
             }
+        }
+    }
+
+    /** Phụ thu cộng vào giá hiển thị: mặc định còn bán của nhóm bắt buộc, không có thì mức thấp nhất còn bán. */
+    private function shownSurcharge(object $group, array $options): int
+    {
+        $available = $group->is_required ? array_filter($options, fn (array $option) => $option[3]) : [];
+        $default = array_filter($available, fn (array $option) => $option[4]);
+
+        return $available ? min(array_column($default ?: $available, 2)) : 0;
+    }
+
+    private function same(string $who, mixed $old, mixed $new, string $what = ''): void
+    {
+        if ($old !== $new) {
+            [$was, $is] = array_map(fn ($value) => json_encode($value, JSON_UNESCAPED_UNICODE), [$old, $new]);
+            throw new RuntimeException("{$who} lệch{$what} sau khi chuyển: trước là {$was}, sau là {$is}. Đã hoàn tác, chưa có gì được chuyển.");
         }
     }
 
@@ -300,7 +399,7 @@ return new class extends Migration
     private function checkOrders(): array
     {
         $drinks = DB::table('products')->pluck('has_options', 'id')->map(fn ($value) => (bool) $value)->all();
-        $sizes = DB::table('product_sizes')->get(['product_id', 'code'])->mapWithKeys(fn ($size) => ["{$size->product_id}|{$size->code}" => true])->all();
+        $sizes = DB::table('product_sizes')->get(['product_id', 'code', 'label'])->mapWithKeys(fn ($size) => ["{$size->product_id}|{$size->code}" => $size->label])->all();
         $toppingNames = DB::table('toppings')->pluck('name', 'id')->all();
         $options = DB::table('options')->get(['id', 'option_group_id', 'name', 'label'])->keyBy('id')->all();
         $attached = DB::table('option_group_product')->get(['product_id', 'option_group_id'])->mapWithKeys(fn ($row) => ["{$row->product_id}|{$row->option_group_id}" => true])->all();
@@ -308,47 +407,71 @@ return new class extends Migration
 
         $this->oldLines('options')->chunkById(500, function (Collection $lines) use ($drinks, $sizes, $toppingNames, $options, $attached, &$missing, &$unpriced) {
             foreach ($lines as $line) {
-                $chosen = json_decode($line->options ?? '', true);
-                if (! is_array($chosen)) {
-                    $this->stop($line, 'chưa được chuyển');
-                }
-
-                [$old, $new] = [$this->oldLabel($line), $this->newLabel($chosen)];
-                if ($old !== $new) {
-                    $this->stop($line, "chữ trên tem trước là \"{$old}\", sau khi chuyển là \"{$new}\"");
-                }
-                $fee = array_sum(array_column($chosen, 'price'));
-                if ($fee !== (int) $line->options_fee) {
-                    $this->stop($line, "phụ thu đã thu {$this->vnd($line->options_fee)}, sau khi chuyển là {$this->vnd($fee)}");
-                }
-
-                // Id sai hay mất không làm đổi chữ trên tem, chỉ lộ ra khi khách đặt lại đơn, nên phải so riêng.
-                $drink = $drinks[$line->product_id] ?? null;
-                $toppings = $this->oldToppings($line);
-                $sold = $toppings;
-                foreach ($chosen as $entry) {
-                    $topping = $entry['multiple'] ? array_shift($sold) : null;
-                    $stillOffered = match ($entry['group']) {
-                        'Size' => $drink === true && isset($sizes["{$line->product_id}|{$line->size}"]),
-                        'Đường' => $drink === true && in_array((int) $line->sugar, self::LEVELS['Đường'], true),
-                        'Đá' => $drink === true && in_array((int) $line->ice, self::LEVELS['Đá'], true),
-                        'Topping' => $drink === true && isset($toppingNames[$topping['id'] ?? '']),
-                        'Độ cay' => $drink === false,
-                    };
-                    $option = $options[$entry['id'] ?? ''] ?? null;
-                    $right = $stillOffered
-                        ? $option && $option->option_group_id === $entry['group_id'] && isset($attached["{$line->product_id}|{$entry['group_id']}"])
-                            && [$option->name, $option->label] === ($topping ? [$toppingNames[$topping['id']], null] : [$entry['name'], $entry['label']])
-                        : $entry['id'] === null;
-                    if (! $right) {
-                        $this->stop($line, "lựa chọn \"{$entry['name']}\" không trỏ đúng tới thực đơn mới");
+                $this->collectBad($line, function () use ($line, $drinks, $sizes, $toppingNames, $options, $attached, &$missing, &$unpriced) {
+                    $chosen = json_decode($line->options ?? '', true);
+                    if (! is_array($chosen)) {
+                        $this->stop('size, toppings', 'chưa được chuyển');
                     }
-                }
 
-                $missing += (int) in_array(null, array_column($chosen, 'id'), true);
-                $unpriced += (int) in_array(null, array_column($toppings, 'price'), true);
+                    [$old, $new] = [$this->oldLabel($line), $this->newLabel($chosen)];
+                    if ($old !== $new) {
+                        $this->stop('size, sugar, ice, spice, toppings', "chữ trên tem trước là \"{$old}\", sau khi chuyển là \"{$new}\"");
+                    }
+                    $fee = array_sum(array_column($chosen, 'price'));
+                    if ($fee !== (int) $line->options_fee) {
+                        $this->stop('options_fee, toppings', "phụ thu đã thu {$this->vnd($line->options_fee)}, sau khi chuyển là {$this->vnd($fee)}");
+                    }
+
+                    // Tổng đúng vẫn có thể chia sai giữa size và topping.
+                    $toppings = $this->oldToppings($line);
+                    $sizeFee = (int) $line->options_fee - array_sum(array_column($toppings, 'price'));
+                    $parts = [
+                        ...($sizeFee > 0 || $line->size ? [['Size', false, $sizeFee]] : []),
+                        ...($line->sugar !== null ? [['Đường', false, 0]] : []),
+                        ...($line->ice !== null ? [['Đá', false, 0]] : []),
+                        ...($line->spice ? [['Độ cay', false, 0]] : []),
+                        ...array_map(fn (array $topping) => ['Topping', true, (int) $topping['price']], $toppings),
+                    ];
+                    $newParts = array_map(fn (array $entry) => [$entry['group'], $entry['multiple'], $entry['price']], $chosen);
+                    if ($newParts !== $parts) {
+                        [$was, $is] = array_map(fn (array $list) => implode(', ', array_map(fn (array $part) => "{$part[0]} {$this->vnd($part[2])}", $list)), [$parts, $newParts]);
+                        $this->stop('options_fee, toppings', "phụ thu từng phần trước là {$was}, sau khi chuyển là {$is}");
+                    }
+
+                    // Id sai hay mất không làm đổi chữ trên tem, chỉ lộ ra khi khách đặt lại đơn, nên phải so riêng.
+                    $drink = $drinks[$line->product_id] ?? null;
+                    $sold = $toppings;
+                    foreach ($chosen as $entry) {
+                        $topping = $entry['multiple'] ? array_shift($sold) : null;
+                        $stillOffered = match ($entry['group']) {
+                            'Size' => $drink === true && isset($sizes["{$line->product_id}|{$line->size}"]),
+                            'Đường' => $drink === true && in_array((int) $line->sugar, [100, 70, 50, 30, 0], true),
+                            'Đá' => $drink === true && in_array((int) $line->ice, [100, 70, 50, 0], true),
+                            'Topping' => $drink === true && isset($toppingNames[$topping['id'] ?? '']),
+                            'Độ cay' => $drink === false,
+                        };
+                        $option = $options[$entry['id'] ?? ''] ?? null;
+                        $expected = match ($entry['group']) {
+                            'Size' => [$sizes["{$line->product_id}|{$line->size}"] ?? null, "Size {$line->size}"],
+                            'Topping' => [$toppingNames[$topping['id'] ?? ''] ?? null, null],
+                            default => [$entry['name'], $entry['label']],
+                        };
+                        $right = $stillOffered
+                            ? $option && $option->option_group_id === $entry['group_id'] && isset($attached["{$line->product_id}|{$entry['group_id']}"])
+                                && [$option->name, $option->label] === $expected
+                                && ($entry['group'] !== 'Size' || $line->size === '0' || $entry['name'] === $option->name)
+                            : $entry['id'] === null;
+                        if (! $right) {
+                            $this->stop('product_id, size, sugar, ice, spice, toppings', "lựa chọn \"{$entry['name']}\" không trỏ đúng tới thực đơn mới");
+                        }
+                    }
+
+                    $missing += (int) in_array(null, array_column($chosen, 'id'), true);
+                    $unpriced += (int) in_array(null, array_column($toppings, 'price'), true);
+                });
             }
         });
+        $this->stopIfBad('không khớp sau khi chuyển');
 
         return ['Dòng đơn có lựa chọn không còn tồn tại' => $missing, 'Dòng đơn có topping thiếu giá' => $unpriced];
     }
@@ -373,21 +496,50 @@ return new class extends Migration
         ])->filter()->join(' | ');
     }
 
-    /** Quy tắc in mới: nhóm chọn một in chữ in hoặc tên, nhóm chọn nhiều thêm tên nhóm ở trước. */
+    /** Quy tắc in mới: nhóm chọn một in chữ in hoặc tên, nhóm chọn nhiều thêm tên nhóm ở trước. Không có chữ thì bỏ qua. */
     private function newLabel(array $options): string
     {
         return collect($options)->groupBy('group')->map(function (Collection $chosen, string $group) {
             $text = $chosen->map(fn (array $option) => filled($option['label']) ? $option['label'] : $option['name'])->join(', ');
 
             return $chosen[0]['multiple'] ? "{$group} {$text}" : $text;
-        })->join(' | ');
+        })->filter(fn (string $text) => $text !== '')->join(' | ');
     }
 
-    private function stop(object $line, string $reason): never
+    /** Dòng đơn đang xét bị lỗi. `collectBad` ghi lại rồi xét tiếp dòng sau, để người nâng cấp thấy hết lỗi trong một lần. */
+    private function stop(string $columns, string $reason): never
     {
-        $code = DB::table('orders')->where('id', $line->order_id)->value('order_code');
+        throw new DomainException("{$reason}. Xem cột {$columns}");
+    }
 
-        throw new RuntimeException("Đơn {$code}, món {$line->product_name} (order_items.id = {$line->id}): {$reason}. Đã hoàn tác, chưa có gì được chuyển. Kiểm tra dòng này rồi chạy lại.");
+    private function collectBad(object $line, Closure $work): void
+    {
+        try {
+            $work();
+        } catch (DomainException $e) {
+            if (++$this->badCount <= self::MAX_REPORTED) {
+                $this->badLines[] = ['order' => $line->order_id, 'item' => $line->product_name, 'id' => $line->id, 'reason' => $e->getMessage()];
+            }
+        }
+    }
+
+    private function stopIfBad(string $problem): void
+    {
+        if ($this->badCount === 0) {
+            return;
+        }
+        $codes = DB::table('orders')->whereIn('id', array_column($this->badLines, 'order'))->pluck('order_code', 'id');
+        $rows = array_map(fn (array $bad) => "- Đơn {$codes[$bad['order']]}, món {$bad['item']}: {$bad['reason']} ở dòng order_items.id = {$bad['id']}.", $this->badLines);
+
+        throw new RuntimeException("Có {$this->badCount} dòng đơn {$problem}. Đã hoàn tác, chưa có gì được chuyển. Kiểm tra các dòng này rồi chạy lại:\n".$this->capped($rows, $this->badCount, 'dòng'));
+    }
+
+    /** @param  list<string>  $rows */
+    private function capped(array $rows, int $total, string $unit): string
+    {
+        $rest = $total - self::MAX_REPORTED;
+
+        return implode("\n", array_slice($rows, 0, self::MAX_REPORTED)).($rest > 0 ? "\nvà {$rest} {$unit} nữa" : '');
     }
 
     private function vnd(int|float|string|null $amount): string
