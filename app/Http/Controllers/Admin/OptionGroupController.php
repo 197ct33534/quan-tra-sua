@@ -12,6 +12,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Services\LabelSample;
 use App\Services\OptionGroupWriter;
+use App\Services\OwnOptions;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -26,10 +27,11 @@ class OptionGroupController extends Controller
 {
     public function __construct(private OptionGroupWriter $writer) {}
 
-    public function index(): View
+    public function index(OwnOptions $own): View
     {
         return view('admin.option-groups.index', [
             'groups' => OptionGroup::shared()->with('options')->withCount('products')->orderBy('sort_order')->orderBy('id')->get(),
+            'ownOptions' => $own->summary(),
             'presets' => array_map(fn ($preset) => $preset['name'], config('option_presets')),
         ]);
     }

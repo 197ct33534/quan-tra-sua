@@ -75,8 +75,43 @@ image?.addEventListener('change', () => {
     if (image.files[0]) document.getElementById('product-image-preview').src = URL.createObjectURL(image.files[0]);
 });
 
+// Ô "Chọn cả danh mục" luôn khớp với các ô bên dưới nó.
+function watchCategories(form, name) {
+    const boxesOf = (category) => [...category.querySelectorAll(`[name="${name}"]`)];
+    const checkAll = (category) => {
+        const boxes = boxesOf(category);
+        const all = category.querySelector('[data-check-all]');
+        const count = boxes.filter((box) => box.checked).length;
+        all.checked = count === boxes.length;
+        all.indeterminate = count > 0 && count < boxes.length;
+    };
+    form.querySelectorAll('[data-category]').forEach(checkAll);
+    form.addEventListener('change', (event) => {
+        const category = event.target.closest('[data-category]');
+        if (!category) return;
+        if ('checkAll' in event.target.dataset) tickCategory(boxesOf(category), event.target.checked);
+        checkAll(category);
+    });
+}
+
+// Bật tắt lựa chọn riêng của nhiều món: số trên nút là số món đang chọn, một món có hai nhóm trùng tên chỉ tính một.
+const switchForm = document.querySelector('[data-switch-many]');
+if (switchForm) {
+    const buttons = [...switchForm.querySelectorAll('[data-verb]')];
+    const showCount = () => {
+        const products = new Set([...switchForm.querySelectorAll('[name="ids[]"]:checked')].map((box) => box.dataset.product));
+        buttons.forEach((button) => { button.textContent = `${button.dataset.verb} ở ${products.size} món`; });
+    };
+    watchCategories(switchForm, 'ids[]');
+    switchForm.addEventListener('change', showCount);
+    showCount();
+    // Bấm hai lần thì lần sau bị báo là danh sách vừa đổi. Chờ trình duyệt lấy xong dữ liệu rồi mới khóa, vì nút mang theo Tắt hay Bật.
+    switchForm.addEventListener('submit', () => setTimeout(() => buttons.forEach((button) => { button.disabled = true; })));
+    window.addEventListener('pageshow', () => buttons.forEach((button) => { button.disabled = false; }));
+}
+
 // Form nhóm lựa chọn và form món. Không có script thì vẫn sửa và lưu được các dòng đang có.
-const optionForm = document.querySelector('input[name="form_end"]')?.form;
+const optionForm = document.querySelector('form:not([data-switch-many]) input[name="form_end"]')?.form;
 if (optionForm) {
     let next = Date.now();
     const insert = (button, template, placeholder) => {
@@ -139,22 +174,8 @@ if (optionForm) {
         optionForm.dispatchEvent(new Event('input', { bubbles: true }));
     });
 
-    const checkAll = (category) => {
-        const boxes = [...category.querySelectorAll('[name="products[]"]')];
-        const all = category.querySelector('[data-check-all]');
-        const count = boxes.filter((box) => box.checked).length;
-        all.checked = count === boxes.length;
-        all.indeterminate = count > 0 && count < boxes.length;
-    };
-    optionForm.querySelectorAll('[data-category]').forEach(checkAll);
+    watchCategories(optionForm, 'products[]');
     optionForm.addEventListener('change', (event) => {
-        const category = event.target.closest('[data-category]');
-        if (category) {
-            if ('checkAll' in event.target.dataset) {
-                tickCategory([...category.querySelectorAll('[name="products[]"]')], event.target.checked);
-            }
-            checkAll(category);
-        }
         // Ô "Tối đa" bị ẩn khi chọn một, còn số cũ thì máy chủ từ chối.
         if ('single' in event.target.dataset) {
             event.target.closest('[data-editor]').querySelector('[name$="max_select]"], [name="max_select"]').value = '';

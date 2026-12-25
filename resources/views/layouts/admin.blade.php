@@ -15,7 +15,7 @@
         ['admin.orders.index', 'receipt', 'Đơn hàng', 'admin.orders.*', false],
         ['admin.reports.index', 'chart', 'Báo cáo', 'admin.reports.*', true],
         ['admin.products.index', 'cup', 'Món', 'admin.products.*', false],
-        ['admin.option-groups.index', 'dots', 'Lựa chọn món', 'admin.option-groups.*', false],
+        ['admin.option-groups.index', 'dots', 'Lựa chọn món', ['admin.option-groups.*', 'admin.own-options.*'], false],
         ['admin.categories.index', 'folder', 'Danh mục', 'admin.categories.*', true],
         ['admin.coupons.index', 'tag', 'Mã giảm giá', 'admin.coupons.*', true],
         ['admin.settings.edit', 'settings', 'Cài đặt quán', 'admin.settings.*', true],
@@ -58,9 +58,10 @@
             <div class="admin-actions ml-auto flex flex-wrap items-center gap-2">@yield('actions')</div>
         </header>
         <main id="noi-dung" class="p-4 lg:p-6">
-            @if(session('success') || session('error') || $errors->any())
+            @if(session('success') || session('warning') || session('error') || $errors->any())
             <div class="mb-4 space-y-2" role="status">
                 @if(session('success'))<p class="notice notice-ok"><x-icon name="check" />{{ session('success') }}</p>@endif
+                @if(session('warning'))<p class="notice bg-sate font-semibold text-white"><x-icon name="alert" />{{ session('warning') }}</p>@endif
                 @if(session('error'))<p class="notice notice-bad"><x-icon name="alert" />{{ session('error') }}</p>@endif
                 @if($errors->any())<div class="notice notice-bad"><x-icon name="alert" /><ul>@foreach(array_unique($errors->all()) as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
             </div>
