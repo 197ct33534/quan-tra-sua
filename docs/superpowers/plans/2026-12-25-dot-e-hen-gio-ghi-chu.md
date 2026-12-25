@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Không thêm package. Đúng một migration, chỉ thêm cột và chỉ mục, không sửa dữ liệu; `down()` bỏ đúng những gì đã thêm.
+- Không thêm package. Đúng một migration, chỉ thêm cột và chỉ mục, không sửa dữ liệu; `down()` từ chối khi đã có dữ liệu cần giữ, còn lại thì bỏ đúng những gì đã thêm.
 - Quán không dùng tính năng này: trang món, giỏ, đặt hàng, tem, bill, bàn đơn, tin báo giữ nguyên từng chữ. Test cũ chỉ được sửa khi thiết kế đổi câu chữ, liệt kê trong báo cáo.
 - Tiền là int VND và không đổi. Validation trong FormRequest, câu báo tiếng Việt.
 - Giờ theo `Asia/Ho_Chi_Minh`. Test đặt giờ bằng `travelTo`, không phụ thuộc giờ chạy.
@@ -28,7 +28,9 @@
 3. Bàn đơn mở cả tối, không có đơn mới, đồng hồ máy quán chạy sai 10 phút: nhãn vẫn đổi đúng giờ máy chủ. (Task 5)
 4. Chữ hiện trên trang tem nhưng mất sau khi script chia tem. (Task 2)
 5. Giỏ có từ trước lúc nâng cấp: mã dòng không đổi, không bị hỏi lại vì thiếu cột mới. (Task 2)
-6. Giờ hẹn đi qua đêm, qua ngày nghỉ, quán mở qua đêm: một hàm, một kết quả ở mọi nơi. (Task 1)
+6. Giờ hẹn đi qua đêm, qua ngày nghỉ, quán mở qua đêm: một hàm, một kết quả ở mọi nơi. Bánh cần 6 giờ không được làm từ trước Tết. (Task 1)
+7. Quán cũ không bật gì: đóng cửa thì vẫn không nhận đơn như trước. (Task 4)
+8. Chủ quán bấm tạm ngưng hoặc thêm ngày nghỉ đúng lúc khách bấm đặt. (Task 4)
 
 ## Thứ tự và chia nhánh
 
@@ -51,7 +53,8 @@ Tệp dùng chung: `admin/products/_form` do Task 2 thêm phần ô chữ, Task 
 - `orders`: `scheduled_for`, `prepare_at` dateTime null, có chỉ mục; `lead_hours` unsignedSmallInteger mặc định 0.
 - `order_items`: `text_prompt` string(60) null, `text` string(100) null.
 - `order_status_logs`: `event_type` string(20) mặc định `status`.
-- [ ] Test: chạy lên, xuống, lên lại trên dữ liệu có sẵn, mọi dòng cũ giữ nguyên. Commit `Add columns for schedules and item text`.
+- `down()` đếm `orders.scheduled_for`, `order_items.text`, `order_status_logs.event_type != status` trước; có bất kỳ thứ nào thì ném `RuntimeException` nêu số lượng, chưa bỏ cột nào. `DEPLOYMENT.md`, mục Quay lui, thêm một câu.
+- [ ] Test: chạy lên, xuống, lên lại trên dữ liệu có sẵn, mọi dòng cũ giữ nguyên. Mỗi loại dữ liệu mới, đứng một mình, làm `down()` từ chối và mọi cột, mọi giá trị còn nguyên. Commit `Add columns for schedules and item text`.
 
 ---
 
@@ -63,14 +66,14 @@ Tệp dùng chung: `admin/products/_form` do Task 2 thêm phần ô chữ, Task 
 
 **Interfaces:**
 - `new Schedule(string $opensAt, string $closesAt, array $holidays, int $maxDays)`; `ShopSettings::schedule(): Schedule`. `$holidays` là `list<array{from: string, to: string, name: string}>`.
-- `prepareAt(CarbonInterface $slot, int $leadHours): ?CarbonImmutable`: hạn bắt đầu; null khi vi phạm quy tắc 3 của mục "Cách tính giờ".
+- `prepareAt(CarbonInterface $slot, int $leadHours): ?CarbonImmutable`: hạn bắt đầu; null khi vi phạm quy tắc 4 của mục "Cách tính giờ".
 - `accepts(CarbonInterface $slot, int $leadHours, CarbonInterface $now): bool`: mốc 30 phút, trong ca, không nghỉ, không quá `maxDays`, hạn chưa qua.
 - `slots(int $leadHours, CarbonInterface $now): array<string, list<string>>`: ngày => các giờ còn chọn được. `first(...)`: `?CarbonImmutable`.
 - `reachable(int $leadHours): bool`: còn đặt được khi bỏ qua ngày nghỉ. `Schedule::label(CarbonInterface $time): string` ra `17:00 chủ nhật, 27/12`, khác năm thì thêm năm.
-- `ShopSettings`: khóa mới `schedule_mode` (`lead` mặc định, `all`), `schedule_days` (14), `holidays` (JSON). `isOpen()` là false trong ngày nghỉ ở mọi chế độ; `statusText()`, `closedMessage()` nêu ngày mở lại. `holidays(): array` chỉ gồm ngày chưa qua.
+- `ShopSettings`: khóa mới `schedule_mode` (`lead` mặc định, `all`), `schedule_days` (14), `holidays` (JSON). `isOpen()` là false trong ngày nghỉ ở mọi chế độ, tính theo ca (`Schedule::closedForHoliday(CarbonInterface $now): bool`), nên 01:00 sau ngày nghỉ của quán mở qua đêm vẫn đóng; `statusText()`, `closedMessage()` nêu ngày mở lại. `holidays(): array` gồm mọi ngày còn dùng để tính, `upcomingHolidays(): array` chỉ gồm ngày chưa qua, để hiện và để đếm giới hạn 20. Lưu cài đặt thì bỏ ngày đã qua quá 60 ngày. `fresh(): static` bỏ bộ nhớ theo request và đọc lại, khóa chia sẻ các dòng `settings` khi đang trong giao dịch.
 
-- [ ] **Step 1: Viết `ScheduleTest`**: mọi dòng của bảng ví dụ trong thiết kế; quán mở qua đêm, slot sau nửa đêm thuộc ca hôm trước, ngày nghỉ theo ca; hai kỳ nghỉ sát nhau; ngày nghỉ trùng hoặc lồng nhau; giờ đóng cửa không phải giờ hẹn; mốc lệch 30 phút; `maxDays` đúng biên; lead 0; lead 720. Tính chất, thử vài trăm ca sinh ngẫu nhiên có hạt giống cố định: `accepts` đúng khi và chỉ khi giờ đó có trong `slots`; `first` là giờ nhỏ nhất trong `slots`; hẹn muộn hơn thì hạn bắt đầu không sớm hơn. 60 ngày với lead 720 tính dưới 0,5 giây.
-- [ ] **Step 2: Viết `HolidaySettingsTest`**: thêm, xóa, một ngày, khoảng ngày; từ sau đến, tên trống, quá 20 dòng thì báo lỗi đúng ô; ngày đã qua tự ẩn; đơn trùng ngày nghỉ được liệt kê kèm link, đơn hủy và đơn xong thì không; không đơn nào bị đổi. Trong ngày nghỉ quán đóng, qua ngày thì mở. Giảm "Hẹn xa nhất" làm món đang có không đặt được: báo lỗi nêu tên món. JSON hỏng thì coi như không có ngày nghỉ. Trang cài đặt lưu phần khác không làm mất ngày nghỉ. Không có JavaScript vẫn thêm được một dòng mỗi lần lưu.
+- [ ] **Step 1: Viết `ScheduleTest`**: mọi dòng của bảng ví dụ trong thiết kế; quán mở qua đêm, slot sau nửa đêm thuộc ca hôm trước, ngày nghỉ theo ca; đủ năm mốc sau Tết (6, 24, 72, 96, 720 giờ); hai kỳ nghỉ sát nhau; ngày nghỉ trùng hoặc lồng nhau; giờ đóng cửa không phải giờ hẹn; mốc lệch 30 phút; `maxDays` đúng biên; lead 0; lead 720. Tính chất, thử vài trăm ca sinh ngẫu nhiên có hạt giống cố định: `accepts` đúng khi và chỉ khi giờ đó có trong `slots`; `first` là giờ nhỏ nhất trong `slots`; hẹn muộn hơn thì hạn bắt đầu không sớm hơn; với lead tới 72 giờ, không phút nào từ hạn tới giờ hẹn nằm trong ngày nghỉ, và hạn luôn rơi vào lúc quán có người. 60 ngày với lead 720 tính dưới 0,5 giây.
+- [ ] **Step 2: Viết `HolidaySettingsTest`**: thêm, xóa, một ngày, khoảng ngày; từ sau đến, tên trống, quá 20 dòng thì báo lỗi đúng ô; ngày đã qua tự ẩn; đơn trùng ngày nghỉ được liệt kê kèm link, đơn hủy và đơn xong thì không; đơn chỉ trùng ngày phải làm (nhận 12/02, bắt đầu 11/02, nghỉ 11/02) cũng được liệt kê; không đơn nào bị đổi. Trong ngày nghỉ quán đóng, qua ngày thì mở; quán 18:00–02:00 nghỉ ngày 10 thì 01:00 ngày 11 vẫn đóng, 18:00 mới mở. Giảm "Hẹn xa nhất" làm món đang có không đặt được: báo lỗi nêu tên món. JSON hỏng thì coi như không có ngày nghỉ. Trang cài đặt lưu phần khác không làm mất ngày nghỉ. Không có JavaScript vẫn thêm được một dòng mỗi lần lưu.
 - [ ] **Step 3: Viết, chạy toàn bộ. Commit** `Add shop schedule rules and holidays`
 
 ---
@@ -108,10 +111,10 @@ Tệp dùng chung: `admin/products/_form` do Task 2 thêm phần ô chữ, Task 
 
 **Interfaces:**
 - `Order::statusLogs()`: chỉ `event_type = status`; `logs()` là tất cả. Trang khách dùng `statusLogs`, trang nhân viên dùng `logs` và viết câu theo loại.
-- `OrderScheduleService::reschedule(Order $order, CarbonInterface $slot, ?string $expected): string`: trả về `ok`, `stale`, `closed`. Khóa dòng đơn, kiểm tra trạng thái còn `pending`, `confirmed`, `preparing`, so `scheduled_for` với `$expected`, tính lại `prepare_at` theo `lead_hours` của đơn, ghi `rescheduled`. Hạn tính ra null thì lưu `prepare_at` là ngay bây giờ. Nhận hàm tính hạn qua tham số để không chờ Task 1.
+- `OrderScheduleService::reschedule(Order $order, CarbonInterface $slot, ?string $expectedSchedule, string $expectedStatus): string`: trả về `ok`, `moved` (giờ đã bị đổi), `advanced` (trạng thái đã đổi), `closed`. Khóa dòng đơn, kiểm tra trạng thái còn `pending`, `confirmed`, `preparing`, so trạng thái và `scheduled_for` với những gì nhân viên đang thấy, tính lại `prepare_at` theo `lead_hours` của đơn, ghi `rescheduled`. Hạn tính ra null thì lưu `prepare_at` là ngay bây giờ. Nhận hàm tính hạn qua tham số để không chờ Task 1.
 - `orderStatus()` thêm `scheduled_for` (chuỗi hoặc null); trang khách mang `data-scheduled` và tải lại khi khác.
 
-- [ ] **Step 1: Viết `OrderHistoryTest`**: xác nhận 09:00, đổi giờ 11:00, trang khách vẫn ghi `09:00`; hai lần đổi giờ rồi mới làm món; đơn cũ không có `event_type` khác vẫn đúng; đơn đã giao, xong, hủy thì `closed`; người thứ hai với giờ cũ thì `stale`, giờ của người trước giữ nguyên; trạng thái đổi giữa lúc mở và lúc lưu; JSON đổi khi đổi giờ; bàn đơn máy khác có `version` mới.
+- [ ] **Step 1: Viết `OrderHistoryTest`**: xác nhận 09:00, đổi giờ 11:00, trang khách vẫn ghi `09:00`; hai lần đổi giờ rồi mới làm món; đơn cũ không có `event_type` khác vẫn đúng; đơn đã giao, xong, hủy thì `closed`; người thứ hai với giờ cũ thì `moved`, giờ của người trước giữ nguyên; đơn vừa từ `confirmed` sang `preparing` thì `advanced`, giờ giữ nguyên, tải lại rồi lưu thì được; JSON đổi khi đổi giờ; bàn đơn máy khác có `version` mới.
 - [ ] **Step 2: Viết, chạy toàn bộ. Commit** `Separate schedule changes from status history`
 
 ---
@@ -125,9 +128,12 @@ Tệp dùng chung: `admin/products/_form` do Task 2 thêm phần ô chữ, Task 
 **Interfaces:**
 - Consumes: `ShopSettings::schedule()`, `Schedule`.
 - Ô form: `when` (`asap`|`scheduled`), `schedule_date` (`Y-m-d`), `schedule_time` (`H:i`). Ngày là ngày trên lịch, kể cả giờ sau nửa đêm.
-- Có phần chọn giờ khi `schedule_mode` là `all`, hoặc giỏ có món `lead_hours > 0`, hoặc quán đang đóng mà không tạm ngưng.
+- Đặt được gì, lúc nào: đúng bảng trong thiết kế. Phần chọn giờ chỉ có khi `schedule_mode` là `all` hoặc giỏ có món `lead_hours > 0`. Một hàm trả lời cho cả trang giỏ, trang đặt hàng và bước tạo đơn.
+- Bước tạo đơn gọi `ShopSettings::fresh()` là việc đầu tiên trong giao dịch, rồi kiểm tra lại tạm ngưng, giờ mở cửa, ngày nghỉ, giờ hẹn.
 
 - [ ] **Step 1: Viết `ScheduledCheckoutTest`**
+- Mọi ô trong bảng của thiết kế, mỗi ô một ca, kể cả ngày nghỉ. Quán cũ không cài gì, đang đóng, giỏ trà sữa: về giỏ với đúng câu báo cũ.
+- Cài đặt đổi giữa lúc nhận yêu cầu và lúc tạo đơn (chuyển tạm ngưng, thêm ngày nghỉ, đổi giờ mở cửa): không tạo đơn, giữ dữ liệu đã nhập.
 - Quán không dùng, đang mở: không có phần chọn giờ, HTML phần còn lại không đổi, đơn có `scheduled_for` null.
 - Đặt 23:00 thứ sáu, quán đã đóng, bánh 24 giờ: giờ sớm nhất và lý do đúng câu; đặt 08:00 chủ nhật thì đơn lưu `prepare_at` 08:00 thứ bảy, `lead_hours` 24. Sau đó chủ quán sửa món thành 48 giờ: đơn không đổi.
 - Giỏ có món 24 giờ và món 72 giờ: theo 72.
@@ -157,7 +163,7 @@ Tệp dùng chung: `admin/products/_form` do Task 2 thêm phần ô chữ, Task 
 - Đơn chờ xác nhận hẹn tuần sau vẫn ở cột đầu. Bấm làm sớm từ mục gập được. Đơn đang làm không bao giờ bị giấu.
 - Thứ tự trong cột. Số trên cột và tổng số đơn đang xử lý không đếm thiếu đơn trong mục gập. Lọc theo ngày hẹn.
 - `version` đổi khi qua ngày và khi đổi giờ. `check-new` có `now`.
-- Đổi giờ: thành công, `stale`, `closed`, giờ đã qua, sớm hơn mức và ngày nghỉ thì lưu được kèm nhắc; nhân viên và chủ quán được, khách 403. Đơn thường đổi thành đơn hẹn được.
+- Đổi giờ: thành công, `moved`, `advanced`, `closed`, mỗi loại đúng câu báo, giờ đã qua, sớm hơn mức và ngày nghỉ thì lưu được kèm nhắc; nhân viên và chủ quán được, khách 403. Đơn thường đổi thành đơn hẹn được.
 - Số truy vấn bằng nhau với 3 và 60 đơn.
 - [ ] **Step 3: Test JS**: đồng hồ máy lệch 10 phút vẫn theo giờ máy chủ; nhãn đổi khi qua mốc mà không gọi mạng; mất mạng thì vẫn chạy tiếp theo độ lệch đã biết.
 - [ ] **Step 4: Viết, chạy toàn bộ, build. Commit** `Bring scheduled orders to the desk when work must start`
@@ -169,7 +175,7 @@ Tệp dùng chung: `admin/products/_form` do Task 2 thêm phần ô chữ, Task 
 - [ ] Mẫu Bánh kem: ba bánh `lead_hours` 24, `text_prompt` "Chữ ghi lên bánh", `text_max` 40; `MenuDraft` và `MenuTemplateWriter` chép ba cột; thiết kế đợt D sửa quy tắc "mọi món đều xanh" thành "bật bán được". "Hẹn xa nhất" không đủ thì trang xem trước ghi rõ.
 - [ ] `ScheduledCakeJourneyTest`, đi bằng HTML thật: quán trống, áp mẫu bánh kem, 23:00 khách đặt hai bánh giống nhau hai lời chúc, lấy 17:00 ngày kia; nhân viên xác nhận; sáng hôm sau đơn vào cột; hai tem đúng chữ; đổi giờ; khách thấy giờ mới; hoàn thành.
 - [ ] Nâng cấp từ `main` có dữ liệu: đơn, giỏ, trang đang mở từ trước. Migration trên MySQL 8 tạm với 100.000 đơn: ghi lại thời gian.
-- [ ] Toàn bộ test SQLite, so với danh sách; các lớp mới và lớp giỏ, đặt hàng, đơn trên MySQL 8 tạm. Hai tiến trình cùng đổi giờ một đơn, và đổi giờ cùng lúc đổi trạng thái, trên MySQL.
+- [ ] Toàn bộ test SQLite, so với danh sách; các lớp mới và lớp giỏ, đặt hàng, đơn trên MySQL 8 tạm. Trên MySQL, bằng hai tiến trình: cùng đổi giờ một đơn; đổi giờ cùng lúc đổi trạng thái; khách đặt cùng lúc chủ quán bấm tạm ngưng hoặc thêm ngày nghỉ (đơn hoặc bị từ chối, hoặc có mặt trong danh sách đơn trùng ngày nghỉ).
 - [ ] Trình duyệt 375 và 1440 px: đặt bánh từ đầu tới cuối; bàn đơn để mở qua mốc mà không có đơn mới; tem hai lời chúc và lời chúc dài; tắt JavaScript. Không lỗi console.
 - [ ] README, `.cursor/rules`, `.github/copilot-instructions.md`, `DEPLOYMENT.md` nếu cần.
 - [ ] Soát độc lập từng nhánh và toàn bộ trước khi xin gộp.

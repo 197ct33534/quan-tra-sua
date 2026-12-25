@@ -49,8 +49,8 @@ Ngày nghỉ
   [+ Thêm ngày nghỉ]
 ```
 
-- Khách không hẹn được vào ngày nghỉ, và trong ngày nghỉ quán coi như đóng cửa: không đặt được "Càng sớm càng tốt", nhưng vẫn hẹn được cho sau kỳ nghỉ. Muốn ngưng hẳn thì dùng "Tạm ngưng" như hiện nay.
-- Thêm ngày nghỉ trùng đơn đã nhận thì vẫn lưu, cảnh báo và liệt kê các đơn đó kèm link. **Không tự hủy hay dời đơn.** Danh sách này luôn hiện cạnh ngày nghỉ, không chỉ lúc vừa lưu, vì khách có thể đặt đúng lúc chủ quán đang thêm ngày nghỉ. Ngày nghỉ đã qua thì tự ẩn.
+- Khách không hẹn được vào ngày nghỉ, và trong ngày nghỉ quán coi như đóng cửa: không đặt được "Càng sớm càng tốt"; đơn được hẹn giờ thì vẫn hẹn được cho sau kỳ nghỉ. Muốn ngưng hẳn thì dùng "Tạm ngưng" như hiện nay.
+- Thêm ngày nghỉ trùng đơn đã nhận, **trùng giờ nhận hoặc trùng ngày phải làm món** (nhận ngày 12, phải bắt đầu ngày 11, mà nghỉ ngày 11), thì vẫn lưu, cảnh báo và liệt kê các đơn đó kèm link. **Không tự hủy hay dời đơn.** Danh sách này luôn hiện cạnh ngày nghỉ, không chỉ lúc vừa lưu, vì khách có thể đặt đúng lúc chủ quán đang thêm ngày nghỉ. Ngày nghỉ đã qua thì ẩn khỏi danh sách này nhưng **vẫn được giữ để tính giờ** thêm 60 ngày: ca đêm của ngày nghỉ còn kéo sang hôm sau, và hạn chuẩn bị của đơn sắp tới có thể lùi qua nó.
 
 **Cấu hình khiến món không bao giờ đặt được** (cần đặt trước 720 giờ, mà chỉ cho hẹn xa 14 ngày): form món báo lỗi, không cho lưu, nêu số ngày cần có. Giảm "Hẹn xa nhất" làm món đang có rơi vào cảnh đó thì trang cài đặt báo lỗi và nêu tên món. Chỉ vì ngày nghỉ mà tạm thời hết giờ thì không phải lỗi cấu hình: trang món ghi `Hiện chưa có giờ nhận phù hợp` và trang đặt hàng nêu lý do.
 
@@ -77,7 +77,17 @@ Bạn nhận lúc nào?
 
 - Giờ chia mỗi 30 phút, trong giờ mở cửa của quán, kể cả quán mở qua đêm. Chế độ "Luôn nhận đơn" vẫn dùng giờ mở cửa cho đơn hẹn, vì phải có người ở quán.
 - Có món cần đặt trước thì không có "Càng sớm càng tốt".
-- **Quán đang đóng cửa:** vẫn đặt được đơn hẹn giờ, không đặt được "Càng sớm càng tốt". Ngày nghỉ cũng vậy. Quán **tạm ngưng** thì không nhận đơn nào, như hiện nay.
+- Khi nào đặt được gì (ngày nghỉ tính như đang đóng):
+
+| Cài đặt | Giỏ hàng | Đang mở | Đang đóng |
+|---|---|---|---|
+| Chỉ khi có món cần đặt trước | Không có món đó | Đặt ngay | Không nhận, như hiện nay |
+| Chỉ khi có món cần đặt trước | Có ít nhất một món đó | Hẹn giờ | Hẹn giờ |
+| Mọi đơn | Không có món đó | Đặt ngay hoặc hẹn giờ | Hẹn giờ |
+| Mọi đơn | Có ít nhất một món đó | Hẹn giờ | Hẹn giờ |
+| Tạm ngưng | Bất kỳ | Không nhận | Không nhận |
+
+  Quán cũ mặc định ở dòng đầu, nên không tự nhận đơn ngoài giờ sau khi nâng cấp.
 - Giao tận nơi thì ghi rõ đây là **giờ khách mong muốn**, không phải cam kết: `Giờ bạn muốn nhận. Quán giao quanh giờ này.` Phần mềm chưa tính quãng đường.
 - Không có JavaScript thì hai ô chọn hiện đủ ngày và giờ, máy chủ kiểm tra và báo giờ sớm nhất. Có JavaScript thì ngày nào chỉ hiện giờ của ngày đó.
 
@@ -99,7 +109,7 @@ Bạn nhận lúc nào?
 - **Tem:** thêm giờ hẹn cạnh mã đơn, và chữ ghi lên bánh in đậm một dòng riêng, nguyên văn từng chữ hoa thường: `Chữ: "Chúc mừng sinh nhật bé Na"`. Hai bánh hai lời chúc ra hai tem khác nhau. Dài quá thì sang tem tiếp như hiện nay, không cắt chữ. Script chia tem dựng lại tem từ từng phần nó biết (tên, lựa chọn, ghi chú), nên phần chữ phải thêm vào cả script chứ không chỉ vào trang; thiếu là mất chữ lúc in.
 - **Bill, chi tiết đơn, tin Telegram, Zalo:** có giờ hẹn ở đầu và chữ của từng món.
 - **Đổi giờ:** khách gọi xin dời thì nhân viên đổi giờ hẹn ở trang chi tiết đơn, khi đơn chưa chuyển sang giao. Hạn bắt đầu được tính lại theo số giờ đã lưu trong đơn. Nhân viên chọn được giờ sớm hơn mức đặt trước và cả ngày nghỉ, vì họ biết quán làm kịp không; trang nhắc trước khi lưu.
-  - Lưu thì khóa dòng đơn, kiểm tra lại trạng thái và giờ hẹn mà nhân viên đang nhìn thấy. Người khác vừa đổi thì không ghi đè, báo `Giờ hẹn vừa được đổi thành 10:00 chủ nhật, 27/12. Bạn xem lại rồi lưu lại nhé.`
+  - Lưu thì khóa dòng đơn, kiểm tra lại cả trạng thái lẫn giờ hẹn mà nhân viên đang nhìn thấy. Khác thì không ghi, báo `Giờ hẹn vừa được đổi thành 10:00 chủ nhật, 27/12. Bạn xem lại rồi lưu lại nhé.` hoặc `Đơn vừa chuyển sang Đang chuẩn bị. Bạn hỏi lại người làm rồi lưu lại nhé.`, để người đổi giờ biết thợ đã bắt tay làm.
   - Lịch sử ghi ai đổi, từ giờ nào sang giờ nào, là **loại sự kiện riêng**. Mốc "Đã xác nhận 09:00" trên trang khách phải giữ nguyên 09:00.
   - Trang đơn của khách đang mở thì tự tải lại và thấy giờ mới, như khi đổi trạng thái.
 
@@ -109,8 +119,8 @@ Một hàm duy nhất trả lời: đơn hẹn lúc này thì **muộn nhất ph
 
 1. Từ giờ hẹn, lùi lại đúng số giờ của món cần lâu nhất. Giờ ban đêm quán đóng cửa vẫn được tính (bánh nằm trong tủ).
 2. **Gặp ngày nghỉ thì đồng hồ dừng:** cả ngày nghỉ không được tính.
-3. 24 giờ cuối trước giờ hẹn (hoặc cả khoảng chuẩn bị, nếu ngắn hơn) không được có ngày nghỉ, để khách không nhận bánh làm từ trước kỳ nghỉ.
-4. Rơi vào lúc quán đóng cửa thì lùi tiếp về giờ đóng cửa gần nhất trước đó, vì lúc đó không có ai để làm.
+3. Rơi vào lúc quán đóng cửa thì lùi tiếp về giờ đóng cửa gần nhất trước đó, vì lúc đó không có ai để làm.
+4. **Món cần tới 72 giờ thì phải làm trọn vẹn sau kỳ nghỉ:** từ hạn bắt đầu (đã điều chỉnh ở bước 3) tới giờ hẹn không được chạm ngày nghỉ nào. Bánh kem là đồ tươi, làm trước Tết giao sau Tết thì không bán được. Món cần lâu hơn (quà đặt riêng) được bắt đầu trước kỳ nghỉ, nhưng 72 giờ cuối phải ở sau; nếu không thì món 30 ngày sẽ không bán được cả tháng sau mỗi ngày nghỉ.
 
 Một giờ hẹn hợp lệ khi: nằm trong giờ mở cửa của ngày không nghỉ, và hạn bắt đầu chưa qua. Quán mở qua đêm (18:00 đến 02:00) thì 01:00 tính là ca của ngày hôm trước, kể cả khi xét ngày nghỉ.
 
@@ -123,7 +133,11 @@ Một giờ hẹn hợp lệ khi: nằm trong giờ mở cửa của ngày khôn
 | 23:00 thứ bảy 26/12 | 6 giờ | 14:00 chủ nhật 27/12 | 08:00 chủ nhật |
 | hẹn trước, 08:00 chủ nhật | 6 giờ | | trước 22:00 thứ bảy |
 | 09:00 ngày 04/02 | 24 giờ | 08:00 ngày 12/02 | 08:00 ngày 11/02 |
-| 07:00 ngày 03/02 | 72 giờ | 08:00 ngày 12/02 | 08:00 ngày 03/02 |
+| trước kỳ nghỉ, muốn lấy sau Tết | 6 giờ | 14:00 ngày 11/02 | 08:00 ngày 11/02 |
+| như trên | 72 giờ | 08:00 ngày 14/02 | 08:00 ngày 11/02 |
+| như trên | 96 giờ | 08:00 ngày 14/02 | 08:00 ngày 04/02 |
+
+Quán mở 18:00 đến 02:00, nghỉ ngày 10/02: 23:00 ngày 10 nghỉ, 01:00 ngày 11 **vẫn nghỉ**, 18:00 ngày 11 mở lại.
 
 ## Dữ liệu
 
@@ -138,9 +152,13 @@ Một migration chỉ thêm cột, không đổi dữ liệu đang có:
 
 Ngày nghỉ là một dòng JSON trong bảng `settings`. Dòng đổi giờ trong `order_status_logs` ghi giờ cũ, giờ mới vào `note`; bàn đơn ở máy khác nhờ đó cũng tự làm mới. Mọi nơi đọc mốc trạng thái chỉ đọc `event_type = status`. Giờ lưu theo giờ Việt Nam như các cột hiện nay.
 
+## Quay lui
+
+`down()` từ chối **trước khi bỏ bất kỳ cột nào** nếu đã có đơn hẹn giờ, chữ ghi trên món của đơn, hay nhật ký đổi giờ, và nêu số lượng từng loại: quay lui lúc đó thì đơn và tiền còn nhưng mất giờ nhận và lời chúc. Chưa có thì quay lui được; cài đặt số giờ đặt trước và ô chữ của món bị bỏ. Cùng cách làm với migration đợt B; `DEPLOYMENT.md` ghi rõ.
+
 ## Quy tắc
 
-1. Giờ hẹn được kiểm tra lại lúc tạo đơn, theo giỏ và cài đặt lúc đó: trong giờ mở cửa, đúng mốc 30 phút, không sớm hơn giờ sớm nhất, không xa quá số ngày cho phép. Sai thì chưa tạo đơn, nêu giờ sớm nhất, giữ mọi thứ đã nhập.
+1. Giờ hẹn, giờ mở cửa, ngày nghỉ và chế độ nhận đơn được **đọc lại từ cơ sở dữ liệu** và kiểm tra lại trong giao dịch tạo đơn (cài đặt quán đang được nhớ suốt một yêu cầu, nên đọc bình thường là bản cũ): trong giờ mở cửa, đúng mốc 30 phút, không sớm hơn giờ sớm nhất, không xa quá số ngày cho phép. Sai thì chưa tạo đơn, nêu giờ sớm nhất, giữ mọi thứ đã nhập.
 2. Khách mở trang lâu làm giờ đã chọn trôi qua thì báo lại chứ không tự dời giờ.
 3. Mã dòng giỏ chỉ thêm phần chữ khi có chữ, nên giỏ đang có lúc nâng cấp không đổi mã.
 4. Chữ được bỏ khoảng trắng thừa và xuống dòng, còn lại giữ nguyên văn. Quá số ký tự thì báo lỗi, không tự cắt.
