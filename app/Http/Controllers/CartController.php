@@ -27,7 +27,7 @@ class CartController extends Controller
             return view('cart.index', ['items' => [], 'subtotal' => 0]);
         }
 
-        ['changes' => $changes, 'products' => $products] = $this->cart->refresh();
+        ['changes' => $changes, 'errors' => $rowErrors, 'products' => $products] = $this->cart->refresh();
         if ($changes) {
             session()->now('error', CartService::withChanges(session('error', ''), $changes));
         }
@@ -45,6 +45,7 @@ class CartController extends Controller
             'discount' => $quote['discount'],
             'couponCode' => $couponCode,
             'coupons' => $coupons,
+            'rowErrors' => $rowErrors,
             'products' => $products->load('category:id,name,tone'),
             'couponNotice' => $quote['notice'],
         ]);

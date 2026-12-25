@@ -127,36 +127,37 @@ class CartService
      * Đọc lại tên, giá và phụ thu của cả giỏ. Dòng không còn hợp lệ thì giữ nguyên để khách tự sửa hoặc xóa.
      *
      * `changes` gồm cả đổi giá (old, new là số tiền) và đổi tên món, nhóm hay lựa chọn (old, new là tên).
+     * `errors` là lý do của từng dòng không đặt được (theo mã dòng), `error` là lý do đầu tiên.
      *
-     * @return array{changes: list<array{name: string, old: int|string, new: int|string}>, error: ?string, products: Collection<int, Product>}
+     * @return array{changes: list<array{name: string, old: int|string, new: int|string}>, error: ?string, errors: array<string, string>, products: Collection<int, Product>}
      */
     public function refresh(): array
     {
         $cart = $this->items();
         if (! $cart) {
-            return ['changes' => [], 'error' => null, 'products' => new EloquentCollection];
+            return ['changes' => [], 'error' => null, 'errors' => [], 'products' => new EloquentCollection];
         }
 
         $products = Product::available()->whereIn('id', array_unique(array_column($cart, 'product_id')))
             ->with('optionGroups.options')
             ->get(['id', 'category_id', 'name', 'slug', 'price'])->keyBy('id');
         $changes = [];
-        $error = null;
+        $errors = [];
         $fresh = $cart;
 
         foreach ($cart as $rowId => $item) {
             if ($item['quantity'] > 50) {
-                $error ??= 'Mỗi dòng giỏ hàng chỉ được tối đa 50 phần. Vui lòng giảm số lượng.';
+                $errors[$rowId] ??= 'Mỗi dòng giỏ hàng chỉ được tối đa 50 phần. Vui lòng giảm số lượng.';
             }
 
             $product = $products->get($item['product_id']);
             if (! $product) {
-                $error ??= 'Món '.($item['name'] ?? 'này').' hiện vừa hết hàng, vui lòng xóa khỏi giỏ để tiếp tục.';
+                $errors[$rowId] ??= 'Món '.($item['name'] ?? 'này').' hiện vừa hết hàng, vui lòng xóa khỏi giỏ để tiếp tục.';
 
                 continue;
             }
             if (! isset($item['options'])) {
-                $error ??= "Lựa chọn của món {$item['name']} vừa thay đổi. Bạn chọn lại giúp quán nhé.";
+                $errors[$rowId] ??= "Lựa chọn của món {$item['name']} vừa thay đổi. Bạn chọn lại giúp quán nhé.";
 
                 continue;
             }
@@ -165,7 +166,7 @@ class CartService
                 $options = $this->selection->resolve($product, array_column($item['options'], 'id'));
             } catch (InvalidArgumentException $e) {
                 // Luôn nêu đúng tên món khách đang thấy trong giỏ.
-                $error ??= (str_contains($e->getMessage(), "món {$item['name']} ") ? '' : "Món {$item['name']} cần chọn lại. ").$e->getMessage();
+                $errors[$rowId] ??= (str_contains($e->getMessage(), "món {$item['name']} ") ? '' : "Món {$item['name']} cần chọn lại. ").$e->getMessage();
 
                 continue;
             }
@@ -178,11 +179,14 @@ class CartService
             Session::put($this->key, $fresh);
         }
 
-        return compact('changes', 'error', 'products');
+        $error = array_values($errors)[0] ?? null;
+
+        return compact('changes', 'error', 'errors', 'products');
     }
 
     /**
-     * So một dòng trước và sau khi đọc lại từ thực đơn: tên món, tên nhóm chọn nhiều, chữ in của lựa chọn, đơn giá.
+     * So một dòng trước và sau khi đọc lại từ thực đơn: tên món, nhóm chọn nhiều, lựa chọn, đơn giá.
+     * Lựa chọn được gọi bằng tên khách đã chọn trên trang món, chữ in chỉ nêu khi riêng nó đổi.
      *
      * @return list<array{name: string, old: int|string, new: int|string}>
      */
@@ -192,10 +196,16 @@ class CartService
         $options = array_column($after['options'], null, 'id');
         foreach ($before['options'] as $old) {
             $new = $options[$old['id']];
-            if ($old['multiple'] && $new['multiple']) {
+            if ($old['multiple'] !== $new['multiple']) {
+                $kind = fn (array $option) => $option['group'].($option['multiple'] ? ' (chọn nhiều)' : ' (chọn một)');
+                $pairs["group {$old['group_id']}"] = [$kind($old), $kind($new)];
+            } elseif ($old['multiple']) {
                 $pairs["group {$old['group_id']}"] = [$old['group'], $new['group']];
             }
-            $pairs[] = [OrderItem::optionLabel($old), OrderItem::optionLabel($new)];
+            [$oldLabel, $newLabel] = [OrderItem::optionLabel($old), OrderItem::optionLabel($new)];
+            $pairs[] = $old['name'] === $new['name'] && $oldLabel !== $newLabel
+                ? ["{$old['name']} (in là $oldLabel)", "{$new['name']} (in là $newLabel)"]
+                : [$old['name'], $new['name']];
         }
         $pairs[] = [$before['unit_price'], $after['unit_price']];
 
@@ -232,7 +242,7 @@ class CartService
         [$prices, $names] = collect($changes)->partition(fn ($change) => is_int($change['old']));
         $sentences = array_filter([
             $message === '' ? '' : ($changes ? rtrim($message, '.').'.' : $message),
-            $names->isEmpty() ? '' : 'Tên vừa thay đổi. '.self::describeChanges($names->all()).'.',
+            $names->isEmpty() ? '' : 'Thực đơn vừa thay đổi. '.self::describeChanges($names->all()).'.',
             $prices->isEmpty() ? '' : 'Giá vừa thay đổi. '.self::describeChanges($prices->all()).'.',
         ]);
 

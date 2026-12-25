@@ -12,7 +12,9 @@ class CartItemRequest extends FormRequest
     {
         // PHP cắt phần đuôi của form dài hơn max_input_vars mà không báo. `form_end` nằm cuối form trang món nên mất trước tiên.
         // Không giữ lại dữ liệu đã gửi: điền lại form bằng dữ liệu thiếu thì lần sau khách đặt thiếu lựa chọn mà không biết.
-        if (! $this->filled('form_end') && ! $this->filled('defaults')) {
+        // Form thêm nhanh chỉ gửi mã mặc định. Có cả lựa chọn thì không rõ khách muốn gì, bỏ qua bên nào cũng có thể sai món.
+        $complete = $this->filled('defaults') ? ! $this->has('options') : $this->filled('form_end');
+        if (! $complete) {
             $message = 'Trang chưa gửi đủ lựa chọn. Bạn tải lại trang rồi chọn lại giúp quán nhé.';
 
             throw new HttpResponseException($this->expectsJson() ? response()->json(compact('message'), 422) : back()->with('error', $message));

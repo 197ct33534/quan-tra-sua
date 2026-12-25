@@ -21,7 +21,7 @@
                     @php($tone = $product?->category->tone ?? 'taro')
                     <li>
                         <x-tem :name="$item['name']" heading="h2" :line="\App\Models\OrderItem::variantLine($item)" :tone="$tone" :top="$product?->category->name ?? 'Món đã ngừng bán'" :corner="'× '.$item['quantity']">
-                            @if(! $product)<p class="field-error">Món này quán vừa ngừng bán, bạn xóa khỏi giỏ để đặt tiếp nhé.</p>@endif
+                            @if(isset($rowErrors[$rowId]))<p class="field-error">{{ $rowErrors[$rowId] }}</p>@endif
                             <form action="{{ route('cart.note') }}" method="POST" class="mt-3 flex gap-2" data-note>
                                 @csrf
                                 <input type="hidden" name="row_id" value="{{ $rowId }}">
