@@ -18,6 +18,12 @@
         return $percent === 0 ? 'Bằng hôm qua cùng giờ' : ($percent > 0 ? 'Tăng ' : 'Giảm ').abs($percent).'% so với hôm qua cùng giờ';
     };
 @endphp
+@if($menuEmpty)
+    <section class="panel mb-5 flex flex-wrap items-center gap-x-6 gap-y-3 p-5">
+        <div class="min-w-0 grow basis-64"><h2 class="text-lg">Quán chưa có món nào</h2><p class="mt-1">Bạn chọn ngành, xem trước rồi sửa giá. Danh mục, món và lựa chọn được tạo một lần.</p></div>
+        <a href="{{ route('admin.menu-templates.index') }}" class="btn btn-go">Dùng mẫu theo ngành</a>
+    </section>
+@endif
 <section class="daily-summary @container rounded-xl bg-taro p-5 lg:p-7">
     <p class="font-semibold">Doanh thu hôm nay, tính đến {{ now()->format('H:i') }}</p>
     <p class="revenue mt-1 font-display font-extrabold tracking-tight">@vnd($today['revenue'])</p>

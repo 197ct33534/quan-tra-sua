@@ -1,3 +1,4 @@
+import { askLatest } from './menu-template.js';
 import { saveWarning, tickCategory } from './option-form.js';
 
 if (document.querySelector('[data-theme-published]') && 'BroadcastChannel' in window) {
@@ -76,8 +77,8 @@ image?.addEventListener('change', () => {
 });
 
 // Ô "Chọn cả danh mục" luôn khớp với các ô bên dưới nó.
-function watchCategories(form, name) {
-    const boxesOf = (category) => [...category.querySelectorAll(`[name="${name}"]`)];
+function watchCategories(form, selector) {
+    const boxesOf = (category) => [...category.querySelectorAll(selector)];
     const checkAll = (category) => {
         const boxes = boxesOf(category);
         const all = category.querySelector('[data-check-all]');
@@ -85,13 +86,16 @@ function watchCategories(form, name) {
         all.checked = count === boxes.length;
         all.indeterminate = count > 0 && count < boxes.length;
     };
-    form.querySelectorAll('[data-category]').forEach(checkAll);
+    const checkCategories = () => form.querySelectorAll('[data-category]').forEach(checkAll);
+    checkCategories();
     form.addEventListener('change', (event) => {
         const category = event.target.closest('[data-category]');
         if (!category) return;
         if ('checkAll' in event.target.dataset) tickCategory(boxesOf(category), event.target.checked);
         checkAll(category);
     });
+
+    return checkCategories;
 }
 
 // Bật tắt lựa chọn riêng của nhiều món: số trên nút là số món đang chọn, một món có hai nhóm trùng tên chỉ tính một.
@@ -102,7 +106,7 @@ if (switchForm) {
         const products = new Set([...switchForm.querySelectorAll('[name="ids[]"]:checked')].map((box) => box.dataset.product));
         buttons.forEach((button) => { button.textContent = `${button.dataset.verb} ở ${products.size} món`; });
     };
-    watchCategories(switchForm, 'ids[]');
+    watchCategories(switchForm, '[name="ids[]"]');
     switchForm.addEventListener('change', showCount);
     showCount();
     // Bấm hai lần thì lần sau bị báo là danh sách vừa đổi. Chờ trình duyệt lấy xong dữ liệu rồi mới khóa, vì nút mang theo Tắt hay Bật.
@@ -110,8 +114,51 @@ if (switchForm) {
     window.addEventListener('pageshow', () => buttons.forEach((button) => { button.disabled = false; }));
 }
 
+// Mẫu theo ngành: sửa giá hay đổi nhóm thì máy chủ tính lại giá khách trả và tình trạng. Chỉ thay phần đó, không đụng ô đang gõ.
+const templateForm = document.querySelector('[data-menu-template]');
+if (templateForm) {
+    const product = '[type="checkbox"][name^="products["]';
+    const create = templateForm.querySelector('[data-create]');
+    const stale = templateForm.querySelector('[data-stale]');
+    const buttons = templateForm.querySelectorAll('.save-actions button');
+    const showCount = () => { create.textContent = `Tạo ${templateForm.querySelectorAll(`${product}:checked`).length} món`; };
+    const recalculate = askLatest(async () => {
+        const response = await fetch(templateForm.dataset.menuTemplate, {
+            method: 'POST',
+            headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' },
+            body: new URLSearchParams(new FormData(templateForm)),
+        });
+        if (!response.ok || response.redirected) throw new Error('Không tính lại được giá và tình trạng');
+
+        return new DOMParser().parseFromString(await response.text(), 'text/html');
+    }, (page) => {
+        const { version, undecided } = page.querySelector('[data-version]').dataset;
+        // Thực đơn vừa bị sửa ở nơi khác: giữ nguyên trang và mã cũ, để không ai bấm Tạo với danh sách chưa nhìn thấy.
+        const changed = version !== templateForm.elements.version.value;
+        stale.hidden = !changed;
+        if (changed) return;
+        page.querySelectorAll('[data-result]').forEach((result) => {
+            templateForm.querySelector(`[data-result="${result.dataset.result}"]`)?.replaceWith(result);
+        });
+        const asking = undecided.split(' ');
+        templateForm.querySelectorAll('[data-ask]').forEach((note) => { note.hidden = !asking.includes(note.dataset.ask); });
+    });
+    const checkCategories = watchCategories(templateForm, product);
+    templateForm.addEventListener('change', showCount);
+    templateForm.addEventListener('input', recalculate);
+    // Chờ trình duyệt lấy xong dữ liệu rồi mới khóa, như trang bật tắt nhiều món.
+    templateForm.addEventListener('submit', () => setTimeout(() => buttons.forEach((button) => { button.disabled = true; })));
+    // Tải lại hay bấm lùi thì trình duyệt có thể vừa trả lại những gì đã gõ, khác với những gì máy chủ đã tính.
+    window.addEventListener('pageshow', () => {
+        buttons.forEach((button) => { button.disabled = false; });
+        checkCategories();
+        showCount();
+        recalculate();
+    });
+}
+
 // Form nhóm lựa chọn và form món. Không có script thì vẫn sửa và lưu được các dòng đang có.
-const optionForm = document.querySelector('form:not([data-switch-many]) input[name="form_end"]')?.form;
+const optionForm = document.querySelector('form:not([data-switch-many], [data-menu-template]) input[name="form_end"]')?.form;
 if (optionForm) {
     let next = Date.now();
     const insert = (button, template, placeholder) => {
@@ -174,7 +221,7 @@ if (optionForm) {
         optionForm.dispatchEvent(new Event('input', { bubbles: true }));
     });
 
-    watchCategories(optionForm, 'products[]');
+    watchCategories(optionForm, '[name="products[]"]');
     optionForm.addEventListener('change', (event) => {
         // Ô "Tối đa" bị ẩn khi chọn một, còn số cũ thì máy chủ từ chối.
         if ('single' in event.target.dataset) {

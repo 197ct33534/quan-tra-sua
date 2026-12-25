@@ -4,7 +4,10 @@
 @section('heading', 'Món')
 
 @section('actions')
-    @if(auth()->user()->isAdmin())<a href="{{ route('admin.products.create') }}" class="btn btn-ink"><x-icon name="plus" />Thêm món</a>@endif
+    @if(auth()->user()->isAdmin())
+        <a href="{{ route('admin.menu-templates.index') }}" class="btn btn-line">Dùng mẫu theo ngành</a>
+        <a href="{{ route('admin.products.create') }}" class="btn btn-ink"><x-icon name="plus" />Thêm món</a>
+    @endif
 @endsection
 
 @section('content')
