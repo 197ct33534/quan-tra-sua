@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CouponRequest;
 use App\Models\Coupon;
+use App\Models\Product;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -12,7 +13,9 @@ class CouponController extends Controller
 {
     public function index(): View
     {
-        return view('admin.coupons.index', ['coupons' => Coupon::withCount('uses')->latest('id')->paginate(20)]);
+        return view('admin.coupons.index', [
+            'coupons' => Coupon::withCount('uses')->withSum('uses', 'discount')->runningFirst()->paginate(20),
+        ]);
     }
 
     public function create(): View
@@ -22,7 +25,15 @@ class CouponController extends Controller
 
     public function edit(Coupon $coupon): View
     {
-        return view('admin.coupons.form', compact('coupon'));
+        if ($coupon->exists) {
+            $coupon->loadCount('uses');
+        }
+
+        return view('admin.coupons.form', [
+            'coupon' => $coupon,
+            'taken' => Coupon::pluck('code')->diff([$coupon->code])->values(),
+            'cheapest' => (int) Product::where('is_available', true)->min('price'),
+        ]);
     }
 
     public function store(CouponRequest $request): RedirectResponse

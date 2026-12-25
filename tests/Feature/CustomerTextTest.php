@@ -92,13 +92,17 @@ class CustomerTextTest extends TestCase
         $this->post('/gio-hang/them', $this->itemForm($pho, ['BV', 'TC']));
         $row = array_key_first(session('cart'));
         $this->assertFullNames($this->get("/san-pham/pho?edit=$row")->assertOk()->getContent(), $line);
-        $this->assertFullNames($this->get('/gio-hang')->assertOk()->getContent(), $line);
+        // Giỏ hàng tách từng lựa chọn ra một thẻ, nên so phần chữ khách đọc được.
+        $this->assertFullNames(strip_tags($this->get('/gio-hang')->assertOk()->getContent()), $line);
         $this->assertFullNames($this->get('/thanh-toan')->assertOk()->getContent(), $line);
 
         $this->post('/thanh-toan', self::CUSTOMER + $this->seen())->assertSessionHas('success');
         $order = Order::sole();
         $this->assertSame($customer->id, $order->user_id);
         $this->assertFullNames($this->get("/don-hang/$order->order_code")->assertOk()->getContent(), $line);
+        $order->update(['status' => 'completed', 'completed_at' => now()]);
+        $this->assertFullNames(strip_tags($this->get('/don-hang')->assertOk()->getContent()), 'Loại thịt: Bò viên', 'Thêm: Trứng chần');
+        $order->update(['status' => 'pending', 'completed_at' => null]);
         $this->assertFullNames($this->get(route('checkout.success'))->assertOk()->getContent(), $line);
         $this->post(route('track.store'), ['order_code' => $order->order_code, 'phone' => $order->phone])->assertRedirect(route('track.result'));
         $this->assertFullNames($this->get(route('track.result'))->assertOk()->getContent(), $line);
