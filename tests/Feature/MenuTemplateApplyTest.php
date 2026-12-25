@@ -467,7 +467,7 @@ class MenuTemplateApplyTest extends TestCase
 
         $this->as('admin')->apply()->assertSessionHas('success');
         $this->assertSame(['Phở bò' => 'pho-bo-1', 'Phở gà' => 'pho-ga', 'Phổ gá' => 'pho-ga-1', 'Bún riêu' => 'bun-rieu'], Product::whereKeyNot($old->id)->orderBy('id')->pluck('slug', 'name')->all());
-        $this->assertSame('bun-1', Category::firstWhere('name', 'Bún')->slug);
+        $this->assertSame('bun-1', Category::latest('id')->value('slug')); // MySQL tìm "Bún" ra cả "Bùn"
     }
 
     /** Form món và form danh mục không lấy khóa của mẫu, nên vẫn có thể lấy mất slug giữa lúc hỏi và lúc ghi. */
