@@ -126,7 +126,9 @@ Hiện nay giỏ giữ giá lúc thêm món và đơn dùng luôn giá đó, dù
 
 ### Tem, bill, tin báo đơn
 
-Một quy tắc duy nhất cho tem ly, bàn đơn, giỏ hàng, Telegram và Zalo:
+Từ đợt C có hai cách ghi: **chữ in** cho nhân viên và **chữ cho khách** (mục "Đợt C" bên dưới). Đợt B dùng chữ in ở mọi nơi.
+
+Quy tắc của chữ in, dùng cho tem ly, bàn đơn, danh sách đơn, Telegram và Zalo:
 
 - Nhóm "Chọn một": in chữ in trên tem của lựa chọn, để trống thì in tên.
 - Nhóm "Chọn nhiều": in tên nhóm rồi chữ in của các lựa chọn (để trống thì in tên), cách nhau bằng dấu phẩy.
@@ -143,6 +145,56 @@ Thay đổi nhỏ so với hiện nay: "100% đường (chuẩn)" trên bill th�
 - Trên màn hình, trước nút In, báo "2 phần cần in thêm tem" và viền đậm các tem đó. Dòng báo không in ra giấy.
 
 Danh sách đơn dạng bảng hiện "size" sau tên món; nay hiện lựa chọn của nhóm đầu tiên nếu đó là nhóm chọn một.
+
+## Đợt C
+
+### Khách thấy tên đầy đủ
+
+Chủ quán ghi "BV" để tem gọn thì khách cũng thấy "BV" trong giỏ. Ba cách đã cân nhắc:
+
+1. **Chỉ hiện tên lựa chọn.** Ly trà sữa thành `Vừa (M) | 50% | 70%`, không biết 50% là đường hay đá. Loại.
+2. **Giữ chữ in, nhắc chủ quán viết dễ hiểu** (cách của đợt B). Tem gọn và khách dễ hiểu là hai yêu cầu ngược nhau. Loại.
+3. **Chọn: tên nhóm kèm tên lựa chọn.** `Size: Vừa (M) | Đường: 50% | Không đá | Topping: Trân châu đen, Pudding`.
+
+Quy tắc của chữ cho khách:
+
+- Nhóm "Chọn một": `{tên nhóm}: {tên}`. Tên đã chứa tên nhóm (không phân biệt hoa thường) thì chỉ ghi tên: `Không đá`, không ghi `Đá: Không đá`.
+- Nhóm "Chọn nhiều": `{tên nhóm}: ` rồi các tên cách nhau bằng dấu phẩy. Các nhóm nối bằng ` | `.
+- Đơn cũ đã có sẵn tên nhóm và tên trong JSON nên không phải chuyển dữ liệu.
+
+| Nơi | Cách ghi |
+|---|---|
+| Trang món, thẻ món, thêm nhanh, giỏ, đặt hàng, đơn của khách, tra cứu đơn, bill K80 | Chữ cho khách |
+| Tem ly, xem trước tem, bàn đơn, danh sách đơn, Telegram, Zalo | Chữ in |
+| Trang chi tiết đơn của nhân viên | Chữ cho khách, để nhân viên gọi điện cho khách và tra được "BV" là gì |
+
+Bill K80: một dòng cho các nhóm chọn một, rồi mỗi lựa chọn của nhóm chọn nhiều một dòng `+ {tên}`.
+
+Mã xác nhận đi theo đúng những gì khách đọc:
+
+- Khách không còn thấy chữ in, nên chỉ đổi chữ in thì **không** phải xác nhận lại. Chữ in mới vẫn được lưu vào đơn lúc đặt.
+- Khách bắt đầu đọc tên nhóm, nên đổi tên nhóm **chọn một** cũng phải xác nhận lại như nhóm chọn nhiều. `Đường: 50%` thành `Đá: 50%` là món khác dù cùng id, cùng giá. Điều này thay quyết định của đợt B, khi tên nhóm chọn một chưa hiện ra ở đâu.
+- Đổi tên lựa chọn hoặc kiểu chọn: phải xác nhận lại. Chỉ đổi thứ tự: không.
+- Áp dụng cho cả đặt hàng, thêm nhanh và trang món đang mở.
+
+### Thêm món giống món này
+
+- Link ở danh sách món và trang sửa món, chỉ chủ quán thấy. Mở form món mới đã điền: danh mục, giá, kiểu ảnh, thứ tự, các nhóm dùng chung đang bật kèm thứ tự, bản sao các nhóm riêng (giữ trạng thái còn / hết và lựa chọn chọn sẵn).
+- Để trống: tên, mô tả, ảnh. Không đánh dấu nổi bật. Chưa lưu gì cho tới khi bấm Lưu. Sửa bản mới không ảnh hưởng món gốc.
+
+### Nhân bản nhóm
+
+- Link ở mỗi nhóm dùng chung. Mở form nhóm mới đã điền, tên thêm ` (bản sao)` và không quá 60 ký tự, chưa gắn vào món nào.
+
+### Bật tắt lựa chọn riêng của nhiều món
+
+- Trang "Lựa chọn món" có phần dưới gộp lựa chọn riêng theo đúng tên nhóm và tên lựa chọn: `Size · Lớn (L)   còn ở 38/40 món   [Bật, tắt]`. So tên phân biệt hoa thường và dấu, không để MySQL gộp `Đá` với `Da`.
+- Nút mở trang danh sách món có lựa chọn đó, chia theo danh mục, ghi rõ món nào đang còn, món nào đang hết. Có ô chọn cả danh mục và lọc theo danh mục.
+- Lựa chọn nằm trong một danh mục thì chọn sẵn mọi món. Nằm ở nhiều danh mục thì **không chọn sẵn gì**, vì đó chính là trường hợp ly L và pizza L.
+- Hai nút: `Tắt ở 32 món`, `Bật ở 32 món`, số là số món đang được chọn.
+- Làm xong báo riêng số món **thực sự đổi** và số món đã ở sẵn trạng thái đó: `Đã tắt Lớn (L) ở 25 món. 15 món đã hết từ trước.` Món nào vì vậy hết sạch lựa chọn của nhóm bắt buộc thì cảnh báo nổi bật: `3 món hiện không thể đặt vì nhóm Size đã hết mọi lựa chọn`, kèm tên món.
+- Trang mang theo mã phiên bản của **cả danh sách đang xem**: id lựa chọn, tên món, danh mục, tên nhóm, tên lựa chọn, còn hay hết. Lúc lưu, khóa các nhóm rồi tính lại mã. Khác thì không đổi gì và yêu cầu xem lại, để người bấm sau không bật lại món mà người khác vừa tắt. Danh sách quá dài bị PHP cắt cũng bị từ chối.
+- Nhân viên và chủ quán đều dùng được. Không có nút bật tắt mà không qua danh sách này.
 
 ## Dữ liệu
 
@@ -169,10 +221,10 @@ Mỗi phần tử trong dòng giỏ hàng và trong `order_items.options` có c�
 1. **Tiền:** `line = (giá món + tổng phụ thu các lựa chọn) * số lượng`. Phụ thu là `int` từ 0 trở lên, luôn đọc từ cơ sở dữ liệu. Công thức mã giảm giá và phí giao không đổi.
 2. **Dữ liệu gửi lên:** `options[{group_id}]` cho chọn một, `options[{group_id}][]` cho chọn nhiều. FormRequest bỏ giá trị trống và gộp thành danh sách id trước khi kiểm tra.
 3. **Kiểm tra khi thêm giỏ:** mọi id phải thuộc nhóm đang gắn với món và còn bán; chọn một thì tối đa 1; chọn nhiều không vượt `max_select`; nhóm bắt buộc phải có ít nhất 1. Sai thì báo lỗi, nêu tên nhóm.
-4. **Mặc định chỉ dùng khi được yêu cầu:** `is_default` chỉ có ở nhóm chọn một, bắt buộc, mỗi nhóm tối đa một. Form thêm nhanh gửi `defaults` là mã tóm tắt của món, giá hiển thị và các lựa chọn mặc định (id, tên, chữ in) xếp theo id, server mới tự chọn mặc định; mặc định hết hoặc mã không khớp thì từ chối. Dùng chung hàm tạo mã với trang đặt hàng (quy tắc 6). Thiếu trường này mà thiếu lựa chọn thì báo lỗi. Nhờ vậy trang món mở từ trước khi nâng cấp không âm thầm tạo đơn sai size.
+4. **Mặc định chỉ dùng khi được yêu cầu:** `is_default` chỉ có ở nhóm chọn một, bắt buộc, mỗi nhóm tối đa một. Form thêm nhanh gửi `defaults` là mã tóm tắt của món, giá hiển thị và các lựa chọn mặc định (id, tên nhóm, kiểu chọn, tên lựa chọn) xếp theo id, server mới tự chọn mặc định; mặc định hết hoặc mã không khớp thì từ chối. Dùng chung hàm tạo mã với trang đặt hàng (quy tắc 6). Thiếu trường này mà thiếu lựa chọn thì báo lỗi. Nhờ vậy trang món mở từ trước khi nâng cấp không âm thầm tạo đơn sai size.
 5. **Dòng giỏ:** khóa dòng gồm món và danh sách id lựa chọn đã sắp xếp. Cùng cấu hình thì cộng số lượng.
 6. **Làm mới giỏ:** một hàm trong `CartService` dựng lại mọi dòng từ cơ sở dữ liệu (tên, giá, phụ thu, chữ in), kiểm tra lại quy tắc 3 và trả về danh sách thay đổi giá, đổi tên. Gọi khi mở giỏ, mở trang đặt hàng và ngay trước khi tạo đơn. Dòng không còn hợp lệ thì yêu cầu khách sửa hoặc xóa, nêu tên món. Số câu truy vấn không tăng theo số dòng.
-   **Xác nhận khi đặt:** trang đặt hàng mang theo hai mã tóm tắt, một cho giao tận nơi và một cho nhận tại quán. Mỗi mã gồm các dòng (tên món, chữ lựa chọn và ghi chú như khách đọc được, số lượng, đơn giá), mã giảm giá, số tiền giảm, phí giao và tổng tiền của cách nhận đó. Lúc tạo đơn, server làm mới giỏ, tính lại mã giảm giá và phí giao, rồi so với mã của đúng cách nhận khách chọn. Nhờ vậy khách đổi cách nhận không bị hỏi lại vô cớ, và quán đổi phí giao không làm phiền khách tới lấy. Khác hoặc thiếu mã thì không tạo đơn. Đổi tên topping mà giữ giá cũng phải hỏi lại, để khách không nhận nhầm món; đổi lại, quán sửa lỗi chính tả thì vài khách phải bấm đặt hai lần. Cách này đúng cả khi khách mở hai tab. Mã giảm giá không còn dùng được vẫn chặn đặt hàng và báo lý do như hiện nay.
+   **Xác nhận khi đặt:** trang đặt hàng mang theo hai mã tóm tắt, một cho giao tận nơi và một cho nhận tại quán. Mỗi mã gồm các dòng (tên món, từng lựa chọn gồm id, tên nhóm, kiểu chọn và tên, ghi chú, số lượng, đơn giá), mã giảm giá, số tiền giảm, phí giao và tổng tiền của cách nhận đó. Lúc tạo đơn, server làm mới giỏ, tính lại mã giảm giá và phí giao, rồi so với mã của đúng cách nhận khách chọn. Nhờ vậy khách đổi cách nhận không bị hỏi lại vô cớ, và quán đổi phí giao không làm phiền khách tới lấy. Khác hoặc thiếu mã thì không tạo đơn. Đổi tên topping mà giữ giá cũng phải hỏi lại, để khách không nhận nhầm món; đổi lại, quán sửa lỗi chính tả thì vài khách phải bấm đặt hai lần. Cách này đúng cả khi khách mở hai tab. Mã giảm giá không còn dùng được vẫn chặn đặt hàng và báo lý do như hiện nay.
    **Khóa phiên:** mọi yêu cầu trong cùng một phiên chạy lần lượt. Không chỉ khóa các route giỏ hàng, vì Laravel ghi lại toàn bộ phiên ở cuối mọi yêu cầu, kể cả trang chỉ xem; một trang tải chậm vẫn ghi đè giỏ vừa đổi. Đã đo trên code hiện tại: 20 yêu cầu thêm món đồng thời chỉ còn 5 đến 8 ly, bật khóa toàn phiên thì đủ 20. Chờ khóa quá lâu thì báo khách thử lại, không hiện trang lỗi.
 7. **Giỏ cũ trong phiên:** dòng không có khóa `options` (tạo trước nâng cấp) bị coi là không còn hợp lệ, báo khách chọn lại món đó. Trang giỏ vẫn mở được.
 8. **Đặt lại đơn cũ:** dùng id trong JSON và giá hiện tại. Có id null, đã xóa hoặc đã hết thì bỏ qua món đó và báo tên, như hiện nay. Nhóm "chọn một, bắt buộc" mà đơn cũ không có lựa chọn nào (đơn đặt trước khi có đường, đá, cay, hoặc nhóm quán mới thêm) thì lấy mặc định, và báo khách xem lại món đó trong giỏ. Đây là ngoại lệ duy nhất của quy tắc 4. Không có mặc định, mặc định đã hết, hoặc thiếu nhóm "chọn nhiều, bắt buộc" thì bỏ qua món.
