@@ -69,7 +69,7 @@ class CheckoutConfirmTest extends TestCase
     private function assertAskedAgain(TestResponse $response, string $total, string $fulfillment = 'delivery'): TestResponse
     {
         $response->assertRedirect('/thanh-toan')
-            ->assertSessionHas('error', fn ($error) => str_contains($error, "Tổng mới là $total.") && str_contains($error, 'bấm Đặt hàng lần nữa'));
+            ->assertSessionHas('error', fn ($error) => str_contains($error, "Tổng tiền là $total.") && str_contains($error, 'bấm Đặt hàng lần nữa'));
         foreach (compact('fulfillment') + self::CUSTOMER as $field => $value) {
             $response->assertSessionHasInput($field, $value);
         }
@@ -87,8 +87,8 @@ class CheckoutConfirmTest extends TestCase
             'giảm giá món' => ['price down', '55.000đ', 55000, 'Trà đào: 35.000đ nay là 25.000đ'],
             'đổi phụ thu size' => ['size', '79.000đ', 79000, 'Trà đào: 35.000đ nay là 37.000đ'],
             'đổi giá topping' => ['topping', '81.000đ', 81000, 'Trà đào: 35.000đ nay là 38.000đ'],
-            'đổi phí giao' => ['shipping', '80.000đ', 80000, 'Giỏ hàng, mã giảm giá hoặc phí giao vừa thay đổi.'],
-            'đổi giá trị mã giảm giá' => ['coupon', '82.000đ', 82000, 'Giỏ hàng, mã giảm giá hoặc phí giao vừa thay đổi.'],
+            'đổi phí giao' => ['shipping', '80.000đ', 80000, 'Thông tin đơn vừa được cập nhật.'],
+            'đổi giá trị mã giảm giá' => ['coupon', '82.000đ', 82000, 'Thông tin đơn vừa được cập nhật.'],
         ];
     }
 
@@ -240,8 +240,8 @@ class CheckoutConfirmTest extends TestCase
             'đổi tên rồi giỏ đã cập nhật ở tab khác' => [function (self $t) {
                 $t->topping->update(['name' => 'Pudding']);
                 $t->get('/gio-hang')->assertSee('Kem nay là Pudding');
-            }, 'Giỏ hàng'],
-            'sửa ghi chú ở tab khác' => [fn (self $t) => $t->post('/gio-hang/ghi-chu', ['row_id' => array_key_first(session('cart')), 'note' => 'Không lấy đá']), 'Giỏ hàng'],
+            }, 'Thông tin đơn vừa được cập nhật'],
+            'sửa ghi chú ở tab khác' => [fn (self $t) => $t->post('/gio-hang/ghi-chu', ['row_id' => array_key_first(session('cart')), 'note' => 'Không lấy đá']), 'Thông tin đơn vừa được cập nhật'],
         ];
     }
 
@@ -268,6 +268,6 @@ class CheckoutConfirmTest extends TestCase
         app(ShopSettings::class)->save(['shipping_fee' => 20000]);
 
         $this->order($seen)->assertSessionHas('error', fn ($error) => str_contains($error, '35.000đ nay là 36.000đ')
-            && str_contains($error, 'Tổng mới là 82.000đ. Trong đó phí giao 20.000đ, đã giảm 10.000đ.'));
+            && str_contains($error, 'Tổng tiền là 82.000đ. Trong đó phí giao 20.000đ, đã giảm 10.000đ.'));
     }
 }

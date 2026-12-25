@@ -29,7 +29,7 @@ class Order extends Model
     public const STATUSES = [
         'pending' => 'Chờ xác nhận',
         'confirmed' => 'Đã xác nhận',
-        'preparing' => 'Đang pha chế',
+        'preparing' => 'Đang chuẩn bị',
         'delivering' => 'Đang giao',
         'completed' => 'Hoàn thành',
         'cancelled' => 'Đã hủy',

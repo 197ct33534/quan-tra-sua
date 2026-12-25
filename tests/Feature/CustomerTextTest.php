@@ -220,7 +220,7 @@ class CustomerTextTest extends TestCase
         $change();
 
         $this->post('/thanh-toan', self::CUSTOMER + $seen)->assertRedirect(route('checkout.index'))
-            ->assertSessionHas('error', "Thực đơn vừa thay đổi. $notice. Tổng mới là 30.000đ. Bạn xem lại rồi bấm Đặt hàng lần nữa.");
+            ->assertSessionHas('error', "Thực đơn vừa thay đổi. $notice. Tổng tiền là 30.000đ. Bạn xem lại rồi bấm Đặt hàng lần nữa.");
         $this->assertDatabaseCount('orders', 0);
 
         $this->postJson('/gio-hang/them', $quick)->assertStatus($changesQuickAdd ? 422 : 200);

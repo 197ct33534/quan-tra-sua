@@ -95,7 +95,7 @@ class CheckoutController extends Controller
             if (! is_string($seen) || ! hash_equals($current, $seen)) {
                 $reason = $changes
                     ? CartService::withChanges('', $changes)
-                    : 'Giỏ hàng, mã giảm giá hoặc phí giao vừa thay đổi.';
+                    : 'Thông tin đơn vừa được cập nhật.';
                 $vnd = fn (int $amount) => number_format($amount, 0, ',', '.').'đ';
                 $parts = implode(', ', array_filter([
                     $quote['shipping_fee'] > 0 ? 'phí giao '.$vnd($quote['shipping_fee']) : null,
@@ -103,7 +103,7 @@ class CheckoutController extends Controller
                 ]));
 
                 return redirect()->route('checkout.index')->withInput($request->except('seen'))
-                    ->with('error', $reason.' Tổng mới là '.$vnd($quote['total']).'.'.($parts ? " Trong đó $parts." : '').' Bạn xem lại rồi bấm Đặt hàng lần nữa.');
+                    ->with('error', $reason.' Tổng tiền là '.$vnd($quote['total']).'.'.($parts ? " Trong đó $parts." : '').' Bạn xem lại rồi bấm Đặt hàng lần nữa.');
             }
 
             $order = Order::create([

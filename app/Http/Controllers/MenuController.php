@@ -11,7 +11,9 @@ class MenuController extends Controller
 {
     public function index(Request $request): View
     {
+        // Tab chỉ theo món đang bán, không theo từ khóa hay khoảng giá.
         $categories = Category::where('is_active', true)
+            ->whereHas('availableProducts')
             ->orderBy('sort_order')
             ->get();
 
@@ -50,7 +52,7 @@ class MenuController extends Controller
                 $groups->put($category->id, $items->each->setRelation('category', $category));
             }
         }
-        if ($request->has('category') && (!$activeCategory || $groups->isEmpty())) {
+        if ($request->has('category') && (! $activeCategory || $groups->isEmpty())) {
             $request->attributes->set('empty_category', true);
         }
         $bestIds = $groups->isEmpty() ? [] : Product::bestSellerQuery()->pluck('products.id')->all();
