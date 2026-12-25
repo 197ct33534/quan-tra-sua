@@ -125,6 +125,7 @@ if (templateForm) {
     const product = '[type="checkbox"][name^="products["]';
     const create = templateForm.querySelector('[data-create]');
     const stale = templateForm.querySelector('[data-stale]');
+    const failed = templateForm.querySelector('[data-failed]');
     const showCount = () => { create.textContent = `Tạo ${templateForm.querySelectorAll(`${product}:checked`).length} món`; };
     const recalculate = askLatest(async () => {
         const response = await fetch(templateForm.dataset.menuTemplate, {
@@ -136,6 +137,7 @@ if (templateForm) {
 
         return new DOMParser().parseFromString(await response.text(), 'text/html');
     }, (page) => {
+        failed.hidden = true;
         const { version, undecided } = page.querySelector('[data-version]').dataset;
         // Thực đơn vừa bị sửa ở nơi khác: giữ nguyên trang và mã cũ, để không ai bấm Tạo với danh sách chưa nhìn thấy.
         const changed = version !== templateForm.elements.version.value;
@@ -144,9 +146,10 @@ if (templateForm) {
         page.querySelectorAll('[data-result]').forEach((result) => {
             templateForm.querySelector(`[data-result="${result.dataset.result}"]`)?.replaceWith(result);
         });
+        templateForm.querySelector('[data-asks]').replaceWith(page.querySelector('[data-asks]'));
         const asking = undecided.split(' ');
         templateForm.querySelectorAll('[data-ask]').forEach((note) => { note.hidden = !asking.includes(note.dataset.ask); });
-    });
+    }, () => { failed.hidden = false; });
     const checkCategories = watchCategories(templateForm, product);
     templateForm.addEventListener('change', showCount);
     templateForm.addEventListener('input', recalculate);

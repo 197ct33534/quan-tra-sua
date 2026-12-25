@@ -453,6 +453,33 @@ class MenuDraftTest extends TestCase
         $this->assertSame([3000, 0], array_column($row['prices'], 'total'));
     }
 
+    /** Giá sai được tính là 0, nên phải có chỗ cho biết con số đang hiện không dùng được. */
+    #[DataProvider('badPrices')]
+    public function test_a_product_with_a_wrong_price_of_its_own_or_of_a_new_group_is_not_priced(?string $typed): void
+    {
+        $priced = fn (array $input) => array_map(fn (string $key) => $this->product($this->draft($input), $key)['priced'], ['pho-bo', 'pho-ga', 'bun-rieu']);
+        $this->assertSame([true, true, true], $priced([]));
+        $this->assertSame([true, false, true], $priced(['products' => ['pho-ga' => ['on' => '1', 'price' => $typed]]]));
+        $this->assertSame([true, false, true], $priced(['products' => ['pho-ga' => ['on' => '0', 'price' => $typed]]]));
+
+        $extra = fn (string $use) => ['groups' => ['mon-them' => ['use' => $use, 'name' => 'Đồ thêm', 'prices' => ['quay' => $typed]]]];
+        $this->assertSame([false, true, false], $priced($extra('new')));
+        $this->assertSame([true, true, true], $priced($extra('none')));
+        $this->assertSame([true, true, true], $priced($extra((string) $this->existing()->id)));
+    }
+
+    /** Cùng mức với form món và form nhóm, là mức bước lưu cho qua. */
+    public function test_the_highest_price_that_can_be_saved_is_still_priced(): void
+    {
+        $priced = fn (string $price, string $extra) => $this->product($this->draft([
+            'products' => ['pho-ga' => ['on' => '1', 'price' => $price]], 'groups' => ['to' => ['use' => 'new', 'prices' => ['to-lon' => $extra]]],
+        ]), 'pho-ga')['priced'];
+
+        $this->assertTrue($priced('9999999999', '999999999'));
+        $this->assertFalse($priced('10000000000', '0'));
+        $this->assertFalse($priced('0', '1000000000'));
+    }
+
     public function test_malformed_input_is_treated_as_not_entered(): void
     {
         $this->existing();

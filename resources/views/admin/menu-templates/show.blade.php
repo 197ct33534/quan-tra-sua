@@ -12,10 +12,11 @@
 {{--
     `form_end` phải là ô cuối cùng của form: thiếu nó nghĩa là máy chủ chưa nhận đủ.
     `novalidate`: ô giá của món không chọn hay nhóm không tạo mà để trống thì trình duyệt chặn gửi, dù không cần tới.
-    Không tắt `autocomplete` như các form khác, để bấm lùi thì trình duyệt trả lại những gì đã gõ.
+    Không tắt `autocomplete` của cả form như các form khác, để bấm lùi thì trình duyệt trả lại những giá đã gõ.
 --}}
 <form action="{{ route('admin.menu-templates.store', $key) }}" method="POST" class="max-w-4xl" novalidate data-lock data-menu-template="{{ route('admin.menu-templates.preview', $key) }}">
     @csrf
+    <input type="hidden" name="template" value="{{ $key }}">
     <input type="hidden" name="version" value="{{ $draft->version() }}">
     <div class="space-y-5">
         <p>Giá trong mẫu là ví dụ, bạn sửa theo giá của quán. Chưa có gì được tạo cho tới khi bạn bấm nút Tạo ở cuối trang.</p>
@@ -35,10 +36,13 @@
             <p class="hint" id="open-help">Không bật thì món mới đang tắt bán, khách chưa thấy. Bật thì những món ghi "Chưa bán được" vẫn tắt.</p>
         </section>
     </div>
-    {{-- Nút xem lại đứng trước để bấm Enter trong ô giá không tạo thực đơn. Tải lại cũng qua đường đó để giữ những gì đã gõ. --}}
+    {{-- Nút xem lại đứng trước để bấm Enter trong ô giá không tạo thực đơn. --}}
     @php($review = route('admin.menu-templates.preview', $key).'#cac-mon')
     <div class="save-actions mt-5 flex flex-wrap gap-2">
-        <div class="basis-full" role="alert"><p class="notice notice-bad items-center py-1" data-stale hidden><x-icon name="alert" /><span>Danh sách vừa thay đổi. Bạn <button class="link min-h-11" formaction="{{ $review }}">tải lại trang</button> để xem lại nhé.</span></p></div>
+        <div class="basis-full" role="alert">
+            <p class="notice notice-bad items-center py-1" data-stale hidden><x-icon name="alert" /><span>Danh sách vừa thay đổi. Bấm <button class="link min-h-11" formaction="{{ $review }}">Xem lại</button>, giá bạn đã nhập vẫn còn.</span></p>
+            <p class="notice notice-bad items-center" data-failed hidden><x-icon name="alert" />Chưa tính lại được giá. Bạn bấm Xem lại giá và tình trạng nhé.</p>
+        </div>
         <button class="btn btn-line max-lg:flex-1" formaction="{{ $review }}">Xem lại giá và tình trạng</button>
         <button class="btn btn-go" data-create>Tạo các món đã chọn</button>
     </div>
