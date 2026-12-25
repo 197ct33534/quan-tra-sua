@@ -33,6 +33,19 @@ class PricingService
     }
 
     /**
+     * Tổng phải trả của từng cách nhận hàng, từ cùng một báo giá.
+     *
+     * @param  array{subtotal: int, discount: int}  $quote
+     * @return array{delivery: int, takeaway: int}
+     */
+    public function totals(array $quote): array
+    {
+        $total = fn (string $fulfillment) => $this->total($quote['subtotal'], $quote['discount'], $this->shippingFee($fulfillment, $quote['subtotal']));
+
+        return ['delivery' => $total('delivery'), 'takeaway' => $total('takeaway')];
+    }
+
+    /**
      * Mã xác nhận cho từng cách nhận hàng, để khách đổi cách nhận trên trang mà không cần tải lại.
      *
      * @param  array<string, array{quantity: int, unit_price: int}>  $items
@@ -47,17 +60,14 @@ class PricingService
             $lines[] = [(string) $rowId, (int) $item['quantity'], (int) $item['unit_price']];
         }
 
-        $digest = function (string $fulfillment) use ($lines, $quote) {
-            $shipping = $this->shippingFee($fulfillment, $quote['subtotal']);
-
-            return Digest::of([
-                'lines' => $lines,
-                'coupon' => $quote['coupon']?->code,
-                'discount' => $quote['discount'],
-                'shipping_fee' => $shipping,
-                'total' => $this->total($quote['subtotal'], $quote['discount'], $shipping),
-            ]);
-        };
+        $totals = $this->totals($quote);
+        $digest = fn (string $fulfillment) => Digest::of([
+            'lines' => $lines,
+            'coupon' => $quote['coupon']?->code,
+            'discount' => $quote['discount'],
+            'shipping_fee' => $this->shippingFee($fulfillment, $quote['subtotal']),
+            'total' => $totals[$fulfillment],
+        ]);
 
         return ['delivery' => $digest('delivery'), 'takeaway' => $digest('takeaway')];
     }

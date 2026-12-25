@@ -50,6 +50,7 @@ class CheckoutController extends Controller
         return view('checkout.index', [
             'items' => $items,
             'quote' => $quote,
+            'totals' => $this->pricing->totals($quote),
             'seen' => $this->pricing->digests($items, $quote),
             'fulfillment' => $fulfillment,
             'user' => Auth::user(),
@@ -82,10 +83,10 @@ class CheckoutController extends Controller
         $order = DB::transaction(function () use ($request, $data, $subtotal, $items, $address, $changes) {
             $quote = $this->pricing->quote($subtotal, $data['fulfillment'], true);
             if ($quote['notice']) {
-                return back()->withInput($request->except('seen'))->with('error', $quote['notice']);
+                return back()->withInput($request->except('seen'))->with('error', CartService::withChanges($quote['notice'], $changes));
             }
             if (max($quote['subtotal'], $quote['total']) > 9999999999) {
-                return redirect()->route('cart.index')->with('error', 'Đơn vượt giới hạn thanh toán. Vui lòng chia thành nhiều đơn.');
+                return redirect()->route('cart.index')->with('error', CartService::withChanges('Đơn vượt giới hạn thanh toán. Vui lòng chia thành nhiều đơn.', $changes));
             }
 
             // Chỉ tạo đơn khi khách đã thấy đúng các món, giá và tổng này.

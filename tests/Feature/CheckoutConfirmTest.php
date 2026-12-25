@@ -160,7 +160,7 @@ class CheckoutConfirmTest extends TestCase
         $this->product->update(['price' => 10000]);
 
         $this->order($seen)->assertRedirect('/thanh-toan')
-            ->assertSessionHas('error', 'Đơn chưa đạt giá trị tối thiểu của mã giảm giá.')
+            ->assertSessionHas('error', 'Đơn chưa đạt giá trị tối thiểu của mã giảm giá. Giá vừa thay đổi. Trà đào: 35.000đ nay là 20.000đ.')
             ->assertSessionHasInput('address', '12 Lê Lợi');
         $this->assertDatabaseCount('orders', 0);
         $this->assertSame('GIAM', session(PricingService::SESSION_KEY));
@@ -168,6 +168,56 @@ class CheckoutConfirmTest extends TestCase
         // Đọc lại mã xác nhận mới cũng không đặt được khi mã giảm giá còn trong giỏ.
         $this->order($this->openCheckout())->assertSessionHas('error', 'Đơn chưa đạt giá trị tối thiểu của mã giảm giá.');
         $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_price_rise_is_reported_when_the_coupon_is_switched_off(): void
+    {
+        $coupon = $this->useCoupon();
+        $seen = $this->openCheckout();
+        $coupon->update(['is_active' => false]);
+        $this->product->update(['price' => 30000]);
+
+        $this->order($seen)->assertRedirect('/thanh-toan')
+            ->assertSessionHas('error', 'Mã giảm giá không còn hiệu lực. Giá vừa thay đổi. Trà đào: 35.000đ nay là 40.000đ.');
+        $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_price_rise_is_reported_when_the_order_exceeds_the_money_limit(): void
+    {
+        $seen = $this->openCheckout();
+        $this->product->update(['price' => 5000000000]);
+
+        $this->order($seen)->assertRedirect(route('cart.index'))
+            ->assertSessionHas('error', 'Đơn vượt giới hạn thanh toán. Vui lòng chia thành nhiều đơn. Giá vừa thay đổi. Trà đào: 35.000đ nay là 5.000.010.000đ.');
+        $this->assertDatabaseCount('orders', 0);
+    }
+
+    public static function pageTotals(): array
+    {
+        return [
+            'có phí giao' => [0, 'Giao tận nơi: 85.000đ. Nhận tại quán: 70.000đ.'],
+            'có mã giảm giá' => [10000, 'Giao tận nơi: 75.000đ. Nhận tại quán: 60.000đ.'],
+            // Ngưỡng tính trước mã giảm giá: 70.000đ đạt ngưỡng dù chỉ còn trả 60.000đ.
+            'miễn phí giao và mã giảm giá' => [10000, 'Giao tận nơi: 60.000đ. Nhận tại quán: 60.000đ.', 70000],
+        ];
+    }
+
+    #[DataProvider('pageTotals')]
+    public function test_page_shows_both_totals_before_any_script_runs(int $discount, string $line, ?int $freeFrom = null): void
+    {
+        if ($discount) {
+            $this->useCoupon($discount);
+        }
+        if ($freeFrom) {
+            app(ShopSettings::class)->save(['free_shipping_from' => $freeFrom]);
+        }
+
+        foreach (['delivery', 'takeaway'] as $fulfillment) {
+            $page = $this->withSession(['_old_input' => compact('fulfillment')])->get('/thanh-toan')->assertOk()
+                ->assertViewHas('fulfillment', $fulfillment)
+                ->assertSee('id="both-totals"', false)->assertSee($line)->assertDontSee('<noscript', false);
+            $this->assertDoesNotMatchRegularExpression('/id="both-totals"[^>]*\shidden/', $page->getContent());
+        }
     }
 
     public function test_back_button_after_change_asks_again(): void
