@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\Product;
 use App\Services\SalesReport;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
@@ -26,7 +27,8 @@ class DashboardController extends Controller
         $recentOrders = (clone $open)->oldest()->limit(8)
             ->get(['id', 'order_code', 'customer_name', 'status', 'fulfillment', 'created_at', 'total']);
         $openCount = $recentOrders->count() < 8 ? $recentOrders->count() : $open->count();
+        $menuEmpty = Product::doesntExist();
 
-        return view('admin.dashboard', compact('today', 'yesterday', 'placedToday', 'placedYesterday', 'recentOrders', 'openCount') + $report->breakdown(today()->subDays(6), $now));
+        return view('admin.dashboard', compact('today', 'yesterday', 'placedToday', 'placedYesterday', 'recentOrders', 'openCount', 'menuEmpty') + $report->breakdown(today()->subDays(6), $now));
     }
 }

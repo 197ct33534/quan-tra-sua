@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\MenuTemplateApplyController;
+use App\Http\Controllers\Admin\MenuTemplateController;
 use App\Http\Controllers\Admin\OptionGroupController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\OwnOptionController;
@@ -101,9 +102,11 @@ Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(fun
         Route::resource('categories', AdminCategoryController::class)->except('show');
         Route::resource('products', AdminProductController::class)->except(['index', 'show']);
         Route::resource('option-groups', OptionGroupController::class)->except(['index', 'show']);
-        Route::get('menu-templates/{key}', fn () => response()->noContent())->name('menu-templates.show'); // tạm, nhánh dot-d5 thay
+        Route::post('label-preview', [OptionGroupController::class, 'labelPreview'])->name('label-preview');
+        Route::get('menu-templates', [MenuTemplateController::class, 'index'])->name('menu-templates.index');
+        Route::get('menu-templates/{key}', [MenuTemplateController::class, 'show'])->name('menu-templates.show');
+        Route::match(['get', 'post'], 'menu-templates/{key}/preview', [MenuTemplateController::class, 'preview'])->name('menu-templates.preview');
         Route::post('menu-templates/{key}', [MenuTemplateApplyController::class, 'store'])->name('menu-templates.store');
         Route::post('menu-templates-open', [MenuTemplateApplyController::class, 'open'])->name('menu-templates.open');
-        Route::post('label-preview', [OptionGroupController::class, 'labelPreview'])->name('label-preview');
     });
 });

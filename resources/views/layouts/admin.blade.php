@@ -14,7 +14,7 @@
         ['admin.dashboard', 'home', 'Tổng quan', 'admin.dashboard', true],
         ['admin.orders.index', 'receipt', 'Đơn hàng', 'admin.orders.*', false],
         ['admin.reports.index', 'chart', 'Báo cáo', 'admin.reports.*', true],
-        ['admin.products.index', 'cup', 'Món', 'admin.products.*', false],
+        ['admin.products.index', 'cup', 'Món', ['admin.products.*', 'admin.menu-templates.*'], false],
         ['admin.option-groups.index', 'dots', 'Lựa chọn món', ['admin.option-groups.*', 'admin.own-options.*'], false],
         ['admin.categories.index', 'folder', 'Danh mục', 'admin.categories.*', true],
         ['admin.coupons.index', 'tag', 'Mã giảm giá', 'admin.coupons.*', true],
