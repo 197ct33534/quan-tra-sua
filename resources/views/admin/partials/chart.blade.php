@@ -1,54 +1,60 @@
+{{-- Biểu đồ cột vẽ sẵn ở máy chủ, số liệu từ App\Support\SalesChart. Tham số: $id, $title, $chart, $note (chuỗi, tùy chọn).
+     Mỗi cột là một nút chọn ẩn: chạm vào, hoặc Tab rồi bấm phím mũi tên là thấy số tiền, không cần script. --}}
 @php
-    // Trục tròn số: 1, 2, 2.5 hoặc 5 nhân lũy thừa của 10.
-    $max = max(1, max($data));
-    $power = 10 ** floor(log10($max));
-    $top = $power * collect([1, 2, 2.5, 5, 10])->first(fn ($step) => $step * $power >= $max);
-    $short = fn ($value) => $value >= 1000000 ? rtrim(rtrim(number_format($value / 1000000, 2, ',', '.'), '0'), ',').' tr' : number_format($value / 1000, 0, ',', '.').'k';
-    $every = max(1, (int) ceil(count($data) / 8));
-    $keys = array_keys($data);
-    $peakKey = max($data) > 0 ? array_search(max($data), $data, true) : null;
+    $short = \App\Support\SalesChart::short(...);
+    $money = fn (int $value) => number_format($value, 0, ',', '.').'đ';
+    $count = count($chart['points']);
+    $top = $chart['top'];
+    $at = fn (int $index) => round(($index + 0.5) * 100 / $count, 2).'%';
+    $start = array_search(true, array_column($chart['points'], 'focus'), true);
+    $height = fn (int $value) => round($value * 100 / $top, 2).'%';
 @endphp
-<figure>
-    <figcaption class="font-display text-lg font-bold">{{ $title }}</figcaption>
-    @if($peakKey === null)
-        <p class="my-5 rounded-lg bg-mist px-4 py-6 text-center text-sm text-ink-soft">Chưa ghi nhận doanh thu trong khoảng này.</p>
-    @else
-    <div class="mt-8 flex gap-2" aria-hidden="true">
-        <div class="money flex h-48 flex-col justify-between text-right text-[13px] leading-none text-ink-soft"><span>{{ $short($top) }}</span><span>{{ $short($top / 2) }}</span><span>0</span></div>
-        <div class="@container min-w-0 grow">
-            <div class="relative h-48">
-                <div class="absolute inset-x-0 top-0 border-t border-line"></div><div class="absolute inset-x-0 top-1/2 border-t border-line"></div>
-                <div class="absolute inset-0 flex gap-[2px] border-b-[1.5px] border-ink">
-                    @foreach($data as $key => $value)
-                        <div class="bar" style="--point: {{ round(($loop->index + 0.5) * 100 / $loop->count, 2) }}%; --value: {{ round($value * 100 / $top, 2) }}%">
-                            <i></i>
-                            <span>{{ $label($key) }}: @vnd($value)</span>
-                            @if($key === $peakKey)<b class="money absolute -translate-y-1 text-[13px] font-semibold">{{ $short($value) }}</b>@endif
-                        </div>
-                    @endforeach
-                </div>
+<figure class="chart">
+    <figcaption>
+        <h2>{{ $title }}</h2>
+        @isset($note)<p>{{ $note }}</p>@endisset
+        {{-- Màn hẹp không đủ chỗ ghi cạnh vạch trung bình thì ghi ở đây. --}}
+        @if($chart['average'])<p class="chart-key" aria-hidden="true">Trung bình {{ $short($chart['average']) }} mỗi {{ $chart['weekly'] ? 'tuần' : 'ngày' }}</p>@endif
+    </figcaption>
+    <div @class(['chart-frame', 'has-average' => $chart['average'], 'is-few' => $count <= 10])>
+        <div class="chart-scale" aria-hidden="true"><span>{{ $short($top) }}</span><span>{{ $short($top / 2) }}</span><span>0</span></div>
+        <div class="chart-plot" role="radiogroup" aria-label="{{ $title }}. Dùng phím mũi tên để xem từng cột.">
+            <div class="chart-columns">
+                @foreach($chart['points'] as $point)
+                    <label @class(['chart-column', 'is-focus' => $point['focus']]) style="--at: {{ $at($loop->index) }}; --value: {{ $height($point['value']) }}">
+                        <input type="radio" name="{{ $id }}" aria-label="{{ $point['name'] }}: {{ $money($point['value']) }}" autocomplete="off" @checked($loop->index === $start)>
+                        <i></i>
+                        <span class="chart-tip" aria-hidden="true"><b>{{ $money($point['value']) }}</b>{{ $point['name'] }}</span>
+                    </label>
+                @endforeach
             </div>
-            <div class="mt-1.5 flex gap-[2px] text-[13px] leading-none text-ink-soft">
-                @foreach($keys as $i => $key)
-                    <span class="relative h-4 min-w-0 flex-1">
-                        @if($i % $every === 0)
-                            <span @class([
-                                'absolute left-1/2 -translate-x-1/2 whitespace-nowrap',
-                                '@max-[23rem]:hidden' => $i % (2 * $every) !== 0,
-                                '@max-[23rem]:left-auto @max-[23rem]:right-0 @max-[23rem]:translate-x-0' => $loop->last,
-                            ])>{{ $label($key) }}</span>
-                        @endif
-                    </span>
+            @if($chart['average'])
+                <div class="chart-average" style="--value: {{ $height($chart['average']) }}" aria-hidden="true"><span>TB<b>{{ $short($chart['average']) }}</b></span></div>
+            @endif
+            <div class="chart-caps" aria-hidden="true">
+                @foreach($chart['points'] as $point)
+                    @if($point['cap'])
+                        <b style="--at: {{ $at($loop->index) }}; --value: {{ $height($point['value']) }}">{{ $short($point['value']) }}</b>
+                    @endif
+                @endforeach
+            </div>
+            <div @class(['chart-ticks', 'has-sub' => end($chart['points'])['sub']]) aria-hidden="true">
+                @foreach($chart['points'] as $point)
+                    @if($point['label'])
+                        <span @class(['is-now' => $point['now'], 'is-wide' => $point['label'] === 'wide']) style="--at: {{ $at($loop->index) }}">@if($point['tick'] === 'Hôm nay')<span class="tick-long">Hôm nay</span><span class="tick-short">Nay</span>@else{{ $point['tick'] }}@endif @if($point['sub'])<small>{{ $point['sub'] }}</small>@endif</span>
+                    @endif
                 @endforeach
             </div>
         </div>
     </div>
-    @endif
-    <details class="mt-3">
-        <summary class="link inline-flex min-h-11 items-center text-sm">Xem bảng số</summary>
-        <div class="max-h-72 overflow-y-auto"><table class="grid-table">
-            <thead><tr><th scope="col">{{ $unit }}</th><th scope="col" class="text-right">Doanh thu</th></tr></thead>
-            <tbody>@foreach($data as $key => $value)<tr><th scope="row">{{ $label($key) }}</th><td class="money text-right">@vnd($value)</td></tr>@endforeach</tbody>
+    <details class="chart-table">
+        <summary class="link">Xem bảng số</summary>
+        <div class="chart-table-scroll"><table class="grid-table">
+            <thead><tr><th scope="col">{{ $chart['unit'] }}</th><th scope="col" class="text-right">Doanh thu</th></tr></thead>
+            <tbody>
+                @foreach($chart['rows'] as [$name, $value])<tr><th scope="row">{{ $name }}</th><td class="money text-right">{{ $money($value) }}</td></tr>@endforeach
+                @if($chart['average'])<tr><th scope="row">Trung bình mỗi ngày</th><td class="money text-right"><b>{{ $money($chart['per_day']) }}</b></td></tr>@endif
+            </tbody>
         </table></div>
     </details>
 </figure>

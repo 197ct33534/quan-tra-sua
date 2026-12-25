@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Services\SalesReport;
+use App\Services\ShopSettings;
+use App\Support\SalesChart;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(SalesReport $report): View|RedirectResponse
+    public function index(SalesReport $report, ShopSettings $settings): View|RedirectResponse
     {
         // Nhân viên không xem doanh thu: vào thẳng bàn đơn.
         if (! auth()->user()->isAdmin()) {
@@ -27,6 +29,11 @@ class DashboardController extends Controller
             ->get(['id', 'order_code', 'customer_name', 'status', 'fulfillment', 'created_at', 'total']);
         $openCount = $recentOrders->count() < 8 ? $recentOrders->count() : $open->count();
 
-        return view('admin.dashboard', compact('today', 'yesterday', 'placedToday', 'placedYesterday', 'recentOrders', 'openCount') + $report->breakdown(today()->subDays(6), $now));
+        $week = $report->breakdown(today()->subDays(6), $now);
+        $chart = SalesChart::days($week['daily'], today()->toDateString());
+        $shop = $settings->all();
+        $pace = SalesChart::pace($week['slots'], $now, $shop['opens_at'], $shop['closes_at']);
+
+        return view('admin.dashboard', compact('today', 'yesterday', 'placedToday', 'placedYesterday', 'recentOrders', 'openCount', 'chart', 'pace') + $week);
     }
 }

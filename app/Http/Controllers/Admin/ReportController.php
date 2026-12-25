@@ -5,17 +5,28 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ReportRequest;
 use App\Services\SalesReport;
+use App\Services\ShopSettings;
+use App\Support\SalesChart;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
-    public function index(ReportRequest $request, SalesReport $report): View|StreamedResponse
+    public function index(ReportRequest $request, SalesReport $report, ShopSettings $settings): View|StreamedResponse
     {
         [$from,$to] = $request->dates();
         $data = $report->breakdown($from, $to) + $report->ratios($from, $to);
         if (! $request->boolean('csv')) {
-            return view('admin.reports', compact('from', 'to') + $data);
+            $shop = $settings->all();
+            // Xem riêng hôm nay thì biểu đồ giờ dừng ở giờ hiện tại.
+            $until = $from->isToday() && $to->isToday() ? now()->hour : null;
+            $window = SalesChart::window($data['hourly'], $shop['opens_at'], $shop['closes_at'], $until);
+
+            return view('admin.reports', compact('from', 'to') + $data + [
+                'previous' => $report->previous($from, $to),
+                'dayChart' => SalesChart::days($data['daily']),
+                'hourChart' => $window ? SalesChart::hours($data['hourly'], $window) : null,
+            ]);
         }
 
         return response()->streamDownload(function () use ($data, $from, $to) {

@@ -17,6 +17,31 @@ class SalesReport
         return $this->summary((int) $result->revenue, (int) $result->qty);
     }
 
+    /**
+     * Kỳ liền trước, dài bằng kỳ đang xem. Kỳ đang xem chưa hết thì kỳ trước cũng chỉ tính tới đúng giờ này,
+     * nếu không thì sáng nào doanh thu cũng thành giảm.
+     *
+     * @return ?array{from: CarbonInterface, to: CarbonInterface, partial: bool, revenue: int, count: int, average: int}
+     */
+    public function previous(CarbonInterface $from, CarbonInterface $to): ?array
+    {
+        if ($from->isFuture()) {
+            return null;
+        }
+        $days = (int) $from->copy()->startOfDay()->diffInDays($to->copy()->startOfDay()) + 1;
+        $partial = $to->isFuture();
+        $start = $from->copy()->subDays($days);
+        $end = ($partial ? now() : $to->copy())->subDays($days);
+
+        return ['from' => $start, 'to' => $end, 'partial' => $partial] + $this->totals($start, $end);
+    }
+
+    /** Phần trăm tăng giảm. Trước đó chưa có gì thì không so được. */
+    public static function change(int $now, int $before): ?int
+    {
+        return $before > 0 ? (int) round(($now - $before) * 100 / $before) : null;
+    }
+
     private function summary(int $revenue, int $count): array
     {
         return ['revenue' => $revenue, 'count' => $count, 'average' => $count ? intdiv($revenue, $count) : 0];
@@ -29,6 +54,7 @@ class SalesReport
             $daily[$day->format('Y-m-d')] = 0;
         }
         $hourly = array_fill(0, 24, 0);
+        $slots = [];
         // DATETIME có cùng dạng YYYY-MM-DD HH:MM:SS trên SQLite và MySQL.
         $count = 0;
         $rows = Order::where('status', 'completed')->whereBetween('completed_at', [$from, $to])
@@ -38,14 +64,16 @@ class SalesReport
             $count += (int) $row->qty;
             $daily[substr($row->slot, 0, 10)] += (int) $row->revenue;
             $hourly[(int) substr($row->slot, 11, 2)] += (int) $row->revenue;
+            $slots[$row->slot] = (int) $row->revenue;
         }
         $top = OrderItem::join('orders', 'orders.id', '=', 'order_items.order_id')
             ->where('orders.status', 'completed')->whereBetween('orders.completed_at', [$from, $to])
-            ->selectRaw('MAX(order_items.product_name) as product_name, SUM(quantity) as qty')
+            ->selectRaw('product_id, MAX(order_items.product_name) as product_name, SUM(quantity) as qty')
+            ->with('product:id,slug,image,image_style')
             ->groupBy('product_id')->groupByRaw('CASE WHEN product_id IS NULL THEN order_items.product_name ELSE NULL END')
             ->orderByDesc('qty')->orderBy('product_name')->limit(10)->get();
 
-        return compact('daily', 'hourly', 'top') + $this->summary(array_sum($daily), $count);
+        return compact('daily', 'hourly', 'slots', 'top') + $this->summary(array_sum($daily), $count);
     }
 
     public function ratios(CarbonInterface $from, CarbonInterface $to): array
