@@ -220,6 +220,7 @@ class MenuTemplatePageTest extends TestCase
             ],
             'products' => ['pho-bo' => ['on' => '1', 'price' => '50000'], 'pho-ga' => ['on' => '1', 'price' => '45000'], 'bun-rieu' => ['on' => '1', 'price' => '40000']],
             'open' => '0',
+            'template' => 'pho',
             'version' => $this->version(),
             'form_end' => '1',
         ], $fields);
@@ -296,7 +297,7 @@ class MenuTemplatePageTest extends TestCase
         $this->assertFalse($this->field($page, 'groups[thit][use]', 'none')->hasAttribute('checked'));
         $this->assertFalse($this->asks($page, 'thit'));
         $text = $this->group($page, 'thit');
-        $this->assertStringContainsString('Quán đã có nhóm cùng tên, nội dung tương đương', $text);
+        $this->assertStringContainsString('Quán đã có nhóm cùng tên, nội dung giống mẫu', $text);
         $this->assertStringContainsString('Dùng nhóm đang có: Tái +3.000đ (hết), Chín (chọn sẵn)', $text);
         $this->assertStringContainsString('Nhóm này chọn sẵn Chín, mẫu chọn sẵn Tái.', $text);
         $described = $this->field($page, 'groups[thit][use]', (string) $group->id)->getAttribute('aria-describedby');
@@ -315,7 +316,7 @@ class MenuTemplatePageTest extends TestCase
         $this->assertSame(0, $page->query('//input[@name="groups[mon-them][use]"][@type="hidden"]')->length);
         $this->assertTrue($this->asks($page, 'mon-them'));
         $text = $this->group($page, 'mon-them');
-        $this->assertStringContainsString('Quán đã có nhóm cùng tên, nội dung khác', $text);
+        $this->assertStringContainsString('Quán đã có nhóm cùng tên, nội dung khác mẫu', $text);
         $this->assertStringContainsString('Dùng nhóm đang có: Trứng chần +5.000đ, Quẩy +5.000đ Chọn nhiều, tối đa 1', $text);
         $this->assertSame('Cỡ tô, Loại thịt Khách trả: Tô thường 50.000đ · Tô lớn 60.000đ Thêm nhanh được', $this->row($page, 'pho-bo'));
 
@@ -348,6 +349,50 @@ class MenuTemplatePageTest extends TestCase
         $this->assertFalse($this->asks($page, 'mon-them'));
         $this->assertSame('', $page->query('//*[@data-undecided]')->item(0)->getAttribute('data-undecided'));
         $this->assertSame('mon-them', $this->open()->query('//*[@data-undecided]')->item(0)->getAttribute('data-undecided'));
+    }
+
+    /** Bấm Xem lại thì trang nhảy tới danh sách món, còn nhóm bị hỏi lại nằm phía trên. */
+    public function test_undecided_groups_are_linked_from_the_top_of_the_products(): void
+    {
+        $note = '//*[@id="cac-mon"]//*[@data-asks]';
+        $this->assertTrue($this->open()->query($note)->item(0)->hasAttribute('hidden'));
+
+        $this->existing('mon-them', ['max_select' => 1]);
+        $this->existing('thit', ['options' => [2 => ['name' => 'Nạm', 'price' => 0]]]);
+        foreach ([$this->get(route('admin.menu-templates.show', 'pho')), $this->preview([]), $this->preview([], ['X-Requested-With' => 'XMLHttpRequest'])] as $response) {
+            $page = $this->dom($response);
+            $shown = $page->query('//*[@data-asks]')->item(0);
+            $this->assertFalse($shown->hasAttribute('hidden'));
+            $this->assertSame('Bạn cần chọn cách dùng nhóm: Loại thịt, Món thêm.', trim(preg_replace('/\s+/u', ' ', $shown->textContent)));
+            $links = iterator_to_array($page->query('.//a', $shown));
+            $this->assertSame(['#nhom-thit', '#nhom-mon-them'], array_map(fn ($link) => $link->getAttribute('href'), $links));
+        }
+        $this->assertTrue($this->dom($this->preview(['groups' => ['thit' => ['use' => 'none'], 'mon-them' => ['use' => 'none']]]))->query($note)->item(0)->hasAttribute('hidden'));
+    }
+
+    /** Trình duyệt khôi phục nút tròn theo thứ tự chứ không theo giá trị: có thêm nhóm trùng tên thì lùi lại sẽ chọn nhầm nhóm đó. */
+    public function test_browsers_do_not_restore_how_a_group_is_used(): void
+    {
+        $this->existing('mon-them', ['max_select' => 1]);
+        $boxes = $this->open()->query('//input[starts-with(@name, "groups[") and contains(@name, "[use]")]');
+        $this->assertSame(7, $boxes->length);
+        foreach ($boxes as $box) {
+            $this->assertSame('off', $box->getAttribute('autocomplete'));
+        }
+        $this->assertSame(0, $this->open()->query('//form[@data-menu-template][@autocomplete] | //input[@type="number"][@autocomplete]')->length);
+    }
+
+    public function test_a_wrong_price_is_said_instead_of_a_free_product(): void
+    {
+        $page = $this->dom($this->preview(['products' => ['pho-ga' => ['on' => '1', 'price' => '55.000']]]));
+        $this->assertSame('Cỡ tô Giá chưa đúng, bạn nhập chỉ chữ số, ví dụ 55000.', $this->row($page, 'pho-ga'));
+        $this->assertStringContainsString('Thêm nhanh được', $this->row($page, 'pho-bo'));
+    }
+
+    public function test_a_failed_recalculation_has_a_notice_waiting(): void
+    {
+        $page = $this->open();
+        $this->assertSame('Chưa tính lại được giá. Bạn bấm Xem lại giá và tình trạng nhé.', $this->text($page, '//*[contains(@class, "save-actions")]//*[@data-failed][@hidden]'));
     }
 
     /** Nhóm đang chọn vừa bị đổi tên: hiện ô bỏ trống thì gửi lại là âm thầm bỏ câu hỏi. */
@@ -387,11 +432,11 @@ class MenuTemplatePageTest extends TestCase
         return [
             'groups' => [
                 'to' => ['use' => 'new', 'prices' => ['to-thuong' => '0', 'to-lon' => '12000']],
-                'thit' => ['use' => 'none', 'prices' => ['tai' => '0', 'chin' => '1000']],
-                'mon-them' => ['use' => 'new', 'prices' => ['trung-chan' => '6000', 'quay' => '']],
+                'thit' => ['use' => 'none', 'prices' => ['tai' => '0', 'chin' => '']],
+                'mon-them' => ['use' => 'new', 'prices' => ['trung-chan' => '6000', 'quay' => '4000']],
             ],
             'products' => ['pho-bo' => ['on' => '1', 'price' => '55000'], 'pho-ga' => ['on' => '0', 'price' => '46000'], 'bun-rieu' => ['on' => '1', 'price' => '-5']],
-            'open' => '1', 'version' => 'cu', 'form_end' => '1',
+            'open' => '1', 'template' => 'pho', 'version' => 'cu', 'form_end' => '1',
         ];
     }
 
@@ -427,8 +472,7 @@ class MenuTemplatePageTest extends TestCase
 
         $notice = $open->query('//*[@data-stale]')->item(0);
         $this->assertTrue($notice->hasAttribute('hidden'));
-        $this->assertSame('Danh sách vừa thay đổi. Bạn tải lại trang để xem lại nhé.', $this->text($open, '//*[@data-stale]'));
-        // Tải lại bằng nút này thì những gì đã gõ vẫn còn.
+        $this->assertSame('Danh sách vừa thay đổi. Bấm Xem lại, giá bạn đã nhập vẫn còn.', $this->text($open, '//*[@data-stale]'));
         $this->assertSame(route('admin.menu-templates.preview', 'pho'), strtok($open->query('.//button', $notice)->item(0)->getAttribute('formaction'), '#'));
     }
 
@@ -437,8 +481,8 @@ class MenuTemplatePageTest extends TestCase
         $meat = $this->existing('thit');
         $meat->options()->where('is_default', true)->update(['is_available' => false]);
         $page = $this->open();
-        $this->assertStringContainsString('Khách trả: Tô thường Từ 50.000đ · Tô lớn Từ 60.000đ', $this->row($page, 'pho-bo'));
-        $this->assertStringNotContainsString('Từ', $this->row($page, 'pho-ga'));
+        $this->assertStringContainsString('Khách trả: Tô thường từ 50.000đ · Tô lớn từ 60.000đ', $this->row($page, 'pho-bo'));
+        $this->assertStringNotContainsString('từ ', $this->row($page, 'pho-ga'));
 
         // Không còn gì để chọn thì trang bán hàng cũng không ghi "Từ".
         $meat->options()->update(['is_available' => false]);
@@ -536,13 +580,35 @@ class MenuTemplatePageTest extends TestCase
         $this->assertSame([false, true], $reopen());
     }
 
-    /** Form khác vừa báo lỗi ở tab bên cạnh cũng để lại dữ liệu cũ. */
-    public function test_leftovers_without_form_end_are_ignored(): void
+    /** Form khác, hay mẫu khác, vừa báo lỗi ở tab bên cạnh cũng để lại dữ liệu cũ. */
+    public function test_leftovers_of_another_form_or_template_are_ignored(): void
     {
-        $this->refuse(array_diff_key($this->edited(), ['form_end' => 1]), []);
-        $fields = $this->formFields($this->get(route('admin.menu-templates.show', 'pho'))->getContent());
+        foreach ([['template' => null], ['template' => 'pizza'], ['template' => ['pho']]] as $other) {
+            $this->refuse($other + $this->edited(), []);
+            $fields = $this->formFields($this->get(route('admin.menu-templates.show', 'pho'))->getContent());
+            $this->assertSame(['50000', '0'], [$fields['products']['pho-bo']['price'], $fields['open']]);
+        }
+    }
 
-        $this->assertSame(['50000', '0'], [$fields['products']['pho-bo']['price'], $fields['open']]);
+    /** Gửi đúng form của trang tới bước lưu thật, qua cả hai đường từ chối: báo lỗi ô nhập và danh sách vừa đổi. */
+    public function test_both_ways_of_refusing_reopen_the_page_with_what_was_typed(): void
+    {
+        $url = route('admin.menu-templates.show', 'pho');
+        $form = array_replace_recursive($this->formFields($this->get($url)->getContent()), ['products' => ['pho-bo' => ['price' => '55000'], 'pho-ga' => ['on' => '0']], 'groups' => ['to' => ['prices' => ['to-lon' => '12000']]]]);
+        $typed = function () use ($url) {
+            $fields = $this->formFields($this->get($url)->getContent());
+
+            return [$fields['products']['pho-bo']['price'], $fields['products']['pho-ga']['on'], $fields['groups']['to']['prices']['to-lon']];
+        };
+
+        $this->post(route('admin.menu-templates.store', 'pho'), array_replace_recursive($form, ['products' => ['bun-rieu' => ['price' => '40.000']]]))
+            ->assertRedirect($url)->assertSessionHasErrors('products.bun-rieu.price');
+        $this->assertSame(['55000', '0', '12000'], $typed());
+
+        $this->existing('thit');
+        $this->post(route('admin.menu-templates.store', 'pho'), $form)->assertRedirect($url)->assertSessionHas('error');
+        $this->assertSame(['55000', '0', '12000'], $typed());
+        $this->assertSame(0, Product::count());
     }
 
     /** Vừa gõ xong đã bấm Tạo thì yêu cầu xem trước có thể chen vào giữa lúc báo lỗi và lúc mở lại trang. */

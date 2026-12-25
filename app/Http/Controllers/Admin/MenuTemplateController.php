@@ -19,8 +19,8 @@ class MenuTemplateController extends Controller
 
     public function show(Request $request, string $key): View
     {
-        // Chỉ dùng lại dữ liệu của chính form này, không lấy nhầm của form khác vừa báo lỗi ở tab bên cạnh.
-        return $this->page('show', $key, $request->old('form_end') === null ? null : $request->old());
+        // Chỉ dùng lại dữ liệu của chính mẫu này, không lấy nhầm của form khác hay mẫu khác vừa báo lỗi ở tab bên cạnh.
+        return $this->page('show', $key, $request->old('template') === $key ? $request->old() : null);
     }
 
     /**

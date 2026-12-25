@@ -19,8 +19,10 @@ use LogicException;
  */
 class MenuDraft
 {
-    /** Bằng mức form món cho nhập, và đủ nhỏ để cộng không bao giờ tràn số. */
+    /** Bằng mức form món và form nhóm cho nhập, và đủ nhỏ để cộng không bao giờ tràn số. */
     private const MAX_PRICE = 9999999999;
+
+    private const MAX_EXTRA = 999999999;
 
     /** @var Collection<string, Collection<int, OptionGroup>> Nhóm dùng chung quán đang có, theo tên đã chuẩn hóa. */
     private Collection $shared;
@@ -59,10 +61,10 @@ class MenuDraft
      * - `data`: đúng nhóm sẽ tạo khi `use` là `new`, để đưa thẳng vào OptionGroupWriter::save().
      * - `matches`: nhóm dùng chung quán đang có trùng tên. `same`: id nhóm tương đương khi có đúng một.
      * - `use`: `new`, `none`, id trong `matches`, hoặc null là chưa quyết định. Form có `version` cũ hoặc thiếu thì chỉ giữ id của `same`.
-     * - `name`, `prices`: những gì ô nhập phải hiện lại, kể cả khi sai. Giá sai được tính là 0.
+     * - `name`, `prices`: những gì ô nhập phải hiện lại, kể cả khi sai. Giá sai được tính là 0 và `priced` là false.
      * - `needed`: có món đang chọn dùng tới.
      *
-     * @return array<string, array{key: string, own: bool, group: OptionGroup, data: array, matches: Collection<int, OptionGroup>, same: ?int, warnings: array<int, string>, use: int|string|null, name: string, prices: array<string, string>, needed: bool}>
+     * @return array<string, array{key: string, own: bool, group: OptionGroup, data: array, matches: Collection<int, OptionGroup>, same: ?int, warnings: array<int, string>, use: int|string|null, name: string, prices: array<string, string>, priced: bool, needed: bool}>
      */
     public function groups(): array
     {
@@ -73,9 +75,10 @@ class MenuDraft
      * Danh mục và món theo khóa trong mẫu. `optionGroups` của món theo khóa nhóm, đúng thứ tự khách thấy;
      * nhóm chưa quyết định hoặc không dùng thì không có mặt.
      *
-     * `price` là những gì ô nhập phải hiện lại, `prices` là giá khách trả.
+     * `price` là những gì ô nhập phải hiện lại, `prices` là giá khách trả. `priced` false là giá món hoặc phụ thu của
+     * một nhóm sẽ tạo đang sai, nên `prices` không dùng được.
      *
-     * @return array<string, array{key: string, name: string, existing: ?Category, products: array<string, array{key: string, product: Product, exists: bool, on: bool, price: string, state: string, reason: string, prices: list<array{name: ?string, total: int, from: bool}>}>}>
+     * @return array<string, array{key: string, name: string, existing: ?Category, products: array<string, array{key: string, product: Product, exists: bool, on: bool, price: string, priced: bool, state: string, reason: string, prices: list<array{name: ?string, total: int, from: bool}>}>}>
      */
     public function categories(): array
     {
@@ -152,9 +155,12 @@ class MenuDraft
             $data = $this->keyedByName(OptionGroupWriter::fromPreset($preset));
             $typed = is_array($row['prices'] ?? null) ? $row['prices'] : [];
             $prices = [];
+            $priced = true;
             foreach ($data['options'] as $o => $option) {
                 $prices[$o] = $this->typed($typed, $o, $option['price']);
-                $data['options'][$o]['price'] = $this->price($prices[$o]);
+                $price = $this->price($prices[$o], self::MAX_EXTRA);
+                $priced = $priced && $price !== null;
+                $data['options'][$o]['price'] = $price ?? 0;
             }
             $group = OptionGroupWriter::draft($data);
             $same = $matches->filter(fn (OptionGroup $match) => $this->shape($match) === $this->shape($group));
@@ -173,6 +179,7 @@ class MenuDraft
                 'use' => $this->choice($row, $fresh ? $matches->modelKeys() : [$same], $taken, $taken ? $same : 'new'),
                 'name' => $name,
                 'prices' => $prices,
+                'priced' => $priced,
                 'needed' => false,
             ];
         }
@@ -192,9 +199,11 @@ class MenuDraft
             foreach ($category['products'] as $key => $item) {
                 $row = $input[$key] ?? null;
                 $exists = $this->exists[$c][$key];
-                $price = $this->typed($row ?? [], 'price', $item['price']);
+                $typed = $this->typed($row ?? [], 'price', $item['price']);
+                $price = $this->price($typed, self::MAX_PRICE);
+                $priced = $price !== null;
                 $product = new Product([
-                    'name' => $item['name'], 'price' => $this->price($price), 'image_style' => $category['image_style'],
+                    'name' => $item['name'], 'price' => $price ?? 0, 'image_style' => $category['image_style'],
                     'is_available' => false, 'sort_order' => (count($products) + 1) * 10,
                 ]);
                 // Món mới có trong mẫu sau khi mở form thì chưa có dòng nào, coi như ban đầu.
@@ -205,9 +214,10 @@ class MenuDraft
                         $groups->put($g, $attached[$g]);
                     }
                     $this->groups[$g]['needed'] = $this->groups[$g]['needed'] || $on;
+                    $priced = $priced && ($this->groups[$g]['use'] !== 'new' || $this->groups[$g]['priced']);
                 }
                 $product->setRelation('optionGroups', $groups);
-                $products[$key] = ['key' => $key, 'product' => $product, 'exists' => $exists, 'on' => $on, 'price' => $price]
+                $products[$key] = ['key' => $key, 'product' => $product, 'exists' => $exists, 'on' => $on, 'price' => $typed, 'priced' => $priced]
                     + self::state($product, $current) + ['prices' => $this->prices($product)];
             }
             $this->categories[$c] = ['key' => $c, 'name' => $category['name'], 'existing' => $current, 'products' => $products];
@@ -310,9 +320,9 @@ class MenuDraft
         return (string) ($value === null || is_scalar($value) ? $value : $default);
     }
 
-    /** Cùng cách hiểu số nguyên với rule `integer` của form. */
-    private function price(string $typed): int
+    /** Null khi giá sai. Cùng cách hiểu số nguyên với rule `integer` của form. */
+    private function price(string $typed, int $max): ?int
     {
-        return filter_var($typed, FILTER_VALIDATE_INT, ['options' => ['default' => 0, 'min_range' => 0, 'max_range' => self::MAX_PRICE]]);
+        return filter_var($typed, FILTER_VALIDATE_INT, ['options' => ['default' => null, 'min_range' => 0, 'max_range' => $max]]);
     }
 }

@@ -63,7 +63,7 @@ trait PostsTemplateForms
      * Form vừa mở, chưa sửa gì. Nhóm chưa quyết định thì chưa ô nào được chọn nên không có `use`; tên nhóm mới chỉ có khi trùng tên.
      *
      * @param  ?array  $old  Dữ liệu cũ khi trang mở lại sau khi bị từ chối. `version` luôn là mã mới tính, không lấy từ đây.
-     * @return array{products: array<string, array{on: string, price: string}>, groups: array<string, array>, version: string, form_end: string}
+     * @return array{products: array<string, array{on: string, price: string}>, groups: array<string, array>, template: string, version: string, form_end: string}
      */
     protected function templateForm(string $key = 'pho', ?array $old = null): array
     {
@@ -82,7 +82,7 @@ trait PostsTemplateForms
                 + ($row['matches']->isEmpty() ? [] : ['name' => $row['name']]);
         }
 
-        return array_filter(compact('products', 'groups')) + ['version' => $draft->version(), 'form_end' => '1'];
+        return array_filter(compact('products', 'groups')) + ['template' => $key, 'version' => $draft->version(), 'form_end' => '1'];
     }
 
     /** @param  ?array  $form  Null là form vừa mở. */
