@@ -91,11 +91,53 @@ chmod +x deploy.sh
 ./deploy.sh
 ```
 
-Script kéo code (`git pull --ff-only`), `composer install --no-dev --optimize-autoloader`, `npm ci` và `npm run build`, `php artisan migrate --force`, tạo `public/storage` nếu chưa có, xóa rồi nạp lại config/route/view cache, rồi `chown`/`chmod` `storage` và `bootstrap/cache` cho `www-data`.
+Script làm lần lượt, lỗi ở bước nào thì dừng ở bước đó:
 
-Lần sau chỉ cần `./deploy.sh` trong thư mục dự án.
+1. Từ chối chạy nếu trên máy chủ có tệp code bị sửa mà chưa commit, hoặc có commit riêng.
+2. Xem bản mới có migration nào phải kiểm tra tay không (tệp migration có dòng `@can-kiem-tra`).
+3. Bật bảo trì. Khách thấy trang "Trang đang bảo trì".
+4. Sao lưu cơ sở dữ liệu và kiểm tra bản sao trọn vẹn.
+5. Kéo code, `composer install`, `npm ci`, `npm run build`, `php artisan migrate --force`, tạo `public/storage` nếu chưa có, nạp lại config/route/view cache, rồi `chown`/`chmod` `storage` và `bootstrap/cache` cho `www-data`.
+6. Mở bán lại.
 
-Lần đầu, tạo tài khoản chủ quán:
+Cài lần đầu, khi chưa có thư mục `vendor` hay bảng nào, script bỏ qua bước 2, 3, 4 và 6.
+
+### Hai cách chạy
+
+| Lệnh | Khi nào dùng |
+| --- | --- |
+| `./deploy.sh` | Bản cập nhật thường. Xong thì tự mở bán lại |
+| `./deploy.sh --kiem-tra` | Muốn thử trước khi mở bán. Site vẫn bảo trì, script in ra link bí mật để bạn vào đặt thử |
+
+Bản có migration `@can-kiem-tra` chỉ chạy được bằng cách thứ hai. Thiếu `--kiem-tra` thì script từ chối và không đụng tới site đang bán. Kiểm tra xong, mở bán lại:
+
+```bash
+php artisan up
+```
+
+### Khi script báo lỗi
+
+Script in tên bước bị lỗi, đường dẫn bản sao lưu và cho biết site có đang bảo trì không. Nếu site đang bảo trì, nó giữ nguyên như vậy để không ai đặt hàng trên bản cập nhật dở. Sửa lỗi rồi chạy lại `./deploy.sh`: script chạy tiếp và giữ link bí mật cũ. Nếu báo thiếu tệp trong `vendor`, chạy `composer install --no-dev --optimize-autoloader` trước. Muốn bỏ bản mới thì xem mục **Quay lui**.
+
+### Bản sao lưu
+
+Mặc định nằm ở `~/sao-luu/{tên thư mục dự án}`, tên tệp có ngày giờ, chỉ người chạy script đọc được. Đổi chỗ lưu:
+
+```bash
+BACKUP_DIR=/mnt/sao-luu/quan ./deploy.sh
+```
+
+**Bản sao lưu có tên, số điện thoại và địa chỉ của khách.** Không để trong thư mục dự án hay thư mục web, không gửi qua chat hay email. Script không tự xóa bản cũ, thỉnh thoảng xóa bớt để khỏi đầy ổ đĩa.
+
+Sao lưu riêng, không cần triển khai: `php artisan shop:backup ~/sao-luu/quan-tra-sua`. Lệnh cần `mysqldump`, có sẵn khi cài `mysql-server`. Nếu nó nằm ngoài `PATH`, điền `DB_DUMP_BINARY` trong `.env` rồi chạy `php artisan config:cache`.
+
+### Lần đầu nâng cấp lên bản có bảo trì và sao lưu
+
+Lần này máy chủ vẫn đang chạy `deploy.sh` cũ, nên chưa bật bảo trì và chưa sao lưu. Bản đó không đổi cơ sở dữ liệu nên chấp nhận được. Từ lần sau mới có đủ các bước trên.
+
+### Tạo tài khoản chủ quán
+
+Chỉ làm một lần sau khi cài:
 
 ```bash
 php artisan admin:create
@@ -149,6 +191,54 @@ sudo certbot renew --dry-run
 ```
 
 Sau khi có HTTPS, xác nhận `APP_URL` trong `.env` là `https://example.com`, rồi chạy lại `./deploy.sh` để nạp `config:cache`.
+
+## Quay lui
+
+Trước hết xem quán đã mở bán lại và có đơn mới chưa.
+
+### Chưa mở bán lại
+
+Khôi phục bản sao lưu và quay về bản code trước. Không mất gì, vì từ lúc sao lưu chưa có ai đặt hàng.
+
+`deploy.sh` in sẵn hai thứ cần dùng: **Bản code lúc bắt đầu** và **Bản sao lưu**. Nếu đã chạy lại script nhiều lần vì lỗi, dùng hai giá trị của **lần chạy đầu tiên**, vì các bản sao lưu sau đó có thể chứa dữ liệu đã đổi dở.
+
+Giữ site ở chế độ bảo trì, thay `BAN_CU` và `TEP_SAO_LUU` rồi chạy từng lệnh. Lệnh nào lỗi thì dừng lại:
+
+```bash
+cd /var/www/quan-tra-sua
+gunzip -t TEP_SAO_LUU
+
+git reset --hard BAN_CU
+composer install --no-dev --optimize-autoloader --no-interaction
+npm ci
+npm run build
+php artisan config:clear
+
+php artisan db:wipe --force
+gunzip -c TEP_SAO_LUU | mysql -u trasua -p tra_sua_shop
+
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+sudo chown -R www-data:www-data storage bootstrap/cache
+sudo chmod -R ug+rwx storage bootstrap/cache
+```
+
+`gunzip -t` không in gì là tệp còn nguyên. `db:wipe` xóa mọi bảng, kể cả bảng do bản mới tạo thêm, nên chỉ chạy khi `gunzip -t` không báo lỗi. `mysql` hỏi mật khẩu trong `DB_PASSWORD`.
+
+Vào site bằng link bí mật, xem thực đơn và vài đơn gần nhất. Đúng rồi thì `php artisan up`.
+
+Chưa chạy lại `./deploy.sh` cho tới khi có bản sửa lỗi trên repo, vì script sẽ kéo đúng bản vừa bỏ về.
+
+### Đã mở bán và có đơn mới
+
+**Không khôi phục bản sao lưu**, vì sẽ mất các đơn đặt sau lúc sao lưu. Sửa lỗi trên bản mới rồi triển khai tiếp.
+
+Lỗi nặng thì vào **Cài đặt quán → Trạng thái**, chọn **Tạm ngưng** để không nhận đơn trong lúc sửa. Bàn đơn vẫn dùng được cho các đơn đã đặt.
+
+### Tập trước
+
+Khôi phục thử một lần trên bản demo trước khi triển khai bản có migration `@can-kiem-tra`.
 
 ## Mở tìm kiếm Google cho quán
 
