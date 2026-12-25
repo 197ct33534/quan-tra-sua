@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
 use PDO;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\Process\Process as SymfonyProcess;
@@ -117,6 +118,42 @@ class BackupDatabaseTest extends TestCase
         $copy = new PDO('sqlite:'.$file);
         $this->assertSame(['An', 'Bình 🧋', 'Chi'], $copy->query('select customer_name from orders order by id')->fetchAll(PDO::FETCH_COLUMN));
         $copy = null;
+    }
+
+    /** @return array<string, array{array<string, string>, array<string, string>, list<string>}> */
+    public static function connections(): array
+    {
+        return [
+            'qua socket' => [['unix_socket' => '/run/mysqld/quan.sock'], ['socket' => '/run/mysqld/quan.sock', 'protocol' => 'SOCKET'], ['host', 'port']],
+            'qua cổng' => [['host' => '127.0.0.1', 'port' => '3307'], ['host' => '127.0.0.1', 'port' => '3307', 'protocol' => 'TCP'], ['socket']],
+            // PHP và mysqldump đều hiểu localhost là socket mặc định, không ép cách nối.
+            'localhost' => [['host' => 'localhost', 'port' => '3306'], ['host' => 'localhost'], ['socket', 'protocol']],
+        ];
+    }
+
+    /** Laravel ưu tiên socket còn mysqldump ưu tiên host, nên ghi cả hai thì có thể sao lưu nhầm máy chủ mà vẫn báo thành công. */
+    #[DataProvider('connections')]
+    public function test_dump_connects_the_same_way_as_the_site(array $config, array $expected, array $absent): void
+    {
+        $this->mysql();
+        config(['database.connections.quan' => $config + config('database.connections.quan')]);
+        DB::purge('quan');
+        Schema::create('orders', fn ($table) => $table->id());
+        $contents = null;
+        Process::fake(function ($process) use (&$contents) {
+            $contents = File::get($this->argument($process->command, 'defaults-extra-file'));
+
+            return Process::result(errorOutput: 'dừng', exitCode: 2);
+        });
+        $this->backup();
+
+        $this->assertNotNull($contents);
+        foreach ($expected as $name => $value) {
+            $this->assertSame($value, $this->option($contents, $name));
+        }
+        foreach ($absent as $name) {
+            $this->assertDoesNotMatchRegularExpression("/^$name=/m", $contents);
+        }
     }
 
     #[TestWith([true])]

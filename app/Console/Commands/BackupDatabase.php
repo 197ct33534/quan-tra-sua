@@ -116,11 +116,16 @@ class BackupDatabase extends Command
             throw new RuntimeException("Không tạo được thư mục tạm {$home}.");
         }
 
+        // Nối đúng như Laravel: có socket thì Laravel bỏ qua host và cổng, còn mysqldump thì ngược lại. Ghi cả hai có thể
+        // sao lưu nhầm máy chủ khác mà vẫn báo thành công.
+        $host = $connection->getConfig('host');
+        $address = match (true) {
+            filled($socket = $connection->getConfig('unix_socket')) => ['protocol' => 'SOCKET', 'socket' => $socket],
+            $host === 'localhost' => ['host' => $host],
+            default => ['protocol' => 'TCP', 'host' => $host, 'port' => $connection->getConfig('port')],
+        };
         $options = "[client]\n";
-        foreach ([
-            'host' => $connection->getConfig('host'),
-            'port' => $connection->getConfig('port'),
-            'socket' => $connection->getConfig('unix_socket'),
+        foreach ($address + [
             'user' => $connection->getConfig('username'),
             'password' => $connection->getConfig('password'),
             'default-character-set' => 'utf8mb4',
