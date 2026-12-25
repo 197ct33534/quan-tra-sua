@@ -28,6 +28,7 @@
                 <div class="entry-actions mt-2 flex flex-wrap gap-x-5">
                     <a href="{{ route('admin.option-groups.edit', ['option_group' => $group, 'them' => 1]) }}" class="link" aria-label="Thêm lựa chọn vào nhóm {{ $group->name }}">Thêm lựa chọn</a>
                     <a href="{{ route('admin.option-groups.edit', $group) }}" class="link" aria-label="Sửa nhóm {{ $group->name }}">Sửa</a>
+                    <a href="{{ route('admin.option-groups.create', ['tu' => $group->id]) }}" class="link" aria-label="Nhân bản nhóm {{ $group->name }}">Nhân bản</a>
                     <form action="{{ route('admin.option-groups.destroy', $group) }}" method="POST" data-confirm="Xóa nhóm {{ $group->name }}?">@csrf @method('DELETE')<button class="link" aria-label="Xóa nhóm {{ $group->name }}">Xóa</button></form>
                 </div>
             @endif

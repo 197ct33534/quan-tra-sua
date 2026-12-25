@@ -51,6 +51,11 @@ class OptionGroupController extends Controller
 
     public function create(Request $request): View
     {
+        // Đang có dữ liệu nhập dở thì dùng nó, không đọc lại nhóm gốc: nhóm đó có thể vừa bị xóa.
+        if ($request->query->has('tu') && $request->old('form_end') === null) {
+            return $this->form(new OptionGroup, $this->copyOf($request->query('tu')));
+        }
+
         $key = $request->query('mau');
         $preset = is_string($key) ? config('option_presets')[$key] ?? null : null;
 
@@ -170,6 +175,17 @@ class OptionGroupController extends Controller
             'categories' => Category::with(['products' => fn ($query) => $query->orderBy('sort_order')->orderBy('name')->select('id', 'category_id', 'name')])
                 ->has('products')->orderBy('sort_order')->orderBy('id')->get(),
         ]);
+    }
+
+    private function copyOf(mixed $id): OptionGroup
+    {
+        abort_unless(is_string($id) && ctype_digit($id), 404);
+        $group = OptionGroup::shared()->with('options')->findOrFail($id);
+        $suffix = ' (bản sao)';
+        $copy = OptionGroupWriter::copy($group);
+        $copy->name = rtrim(mb_substr($group->name, 0, 60 - mb_strlen($suffix))).$suffix;
+
+        return $copy;
     }
 
     private function presetInput(array $preset): array

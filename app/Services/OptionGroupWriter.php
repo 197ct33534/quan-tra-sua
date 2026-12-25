@@ -44,6 +44,15 @@ class OptionGroupWriter
         return $group->setRelation('options', $options);
     }
 
+    /** Bản nháp chép từ nhóm đã lưu, không mang id nào: lưu nó là tạo nhóm và lựa chọn mới. */
+    public static function copy(OptionGroup $group): OptionGroup
+    {
+        // Khóa dạng chữ để không ai đọc nhầm thành id; ô "Chọn sẵn" trỏ theo khóa này.
+        $options = $group->options->values()->mapWithKeys(fn (Option $option, int $i) => ["sao$i" => $option->replicate(['option_group_id'])]);
+
+        return $group->replicate(['product_id'])->setRelations(['options' => $options]);
+    }
+
     /**
      * Tên những lựa chọn đã lưu mà bản nháp không còn, để trang mở lại sau khi báo lỗi vẫn hỏi trước khi xóa.
      *
