@@ -432,20 +432,17 @@ class MenuTemplatePageTest extends TestCase
         $this->assertSame(route('admin.menu-templates.preview', 'pho'), strtok($open->query('.//button', $notice)->item(0)->getAttribute('formaction'), '#'));
     }
 
-    public function test_a_price_that_is_only_a_minimum_says_from(): void
+    public function test_a_price_that_is_only_a_minimum_says_from_like_the_menu_does(): void
     {
-        $draft = new class('pho', MenuTemplates::find('pho')) extends MenuDraft
-        {
-            public function categories(): array
-            {
-                return array_replace_recursive(parent::categories(), ['bun' => ['products' => ['bun-rieu' => ['prices' => [['from' => true]]]]]]);
-            }
-        };
-        $page = new DOMDocument;
-        @$page->loadHTML('<?xml encoding="utf-8"?>'.view('admin.menu-templates._products', ['draft' => $draft, 'errors' => new ViewErrorBag])->render());
+        $meat = $this->existing('thit');
+        $meat->options()->where('is_default', true)->update(['is_available' => false]);
+        $page = $this->open();
+        $this->assertStringContainsString('Khách trả: Tô thường Từ 50.000đ · Tô lớn Từ 60.000đ', $this->row($page, 'pho-bo'));
+        $this->assertStringNotContainsString('Từ', $this->row($page, 'pho-ga'));
 
-        $this->assertStringContainsString('Khách trả: Từ 40.000đ', $this->row(new DOMXPath($page), 'bun-rieu'));
-        $this->assertStringNotContainsString('Từ', $this->row(new DOMXPath($page), 'pho-bo'));
+        // Không còn gì để chọn thì trang bán hàng cũng không ghi "Từ".
+        $meat->options()->update(['is_available' => false]);
+        $this->assertStringContainsString('Khách trả: Tô thường 50.000đ · Tô lớn 60.000đ', $this->row($this->open(), 'pho-bo'));
     }
 
     public function test_previewing_writes_nothing_and_survives_broken_input(): void
@@ -520,6 +517,23 @@ class MenuTemplatePageTest extends TestCase
         $fields = $this->formFields($this->get(route('admin.menu-templates.show', 'pho'))->getContent());
         unset($fields['_token']);
         $this->assertEquals(['version' => $this->version()] + $this->edited(), $fields);
+    }
+
+    /** Nhóm khác nội dung do chủ quán tự chọn chỉ được giữ khi mã phiên bản đã gửi còn đúng, nên mã đó phải tới được MenuDraft. */
+    public function test_a_refused_form_keeps_the_group_chosen_by_hand_until_the_list_changes(): void
+    {
+        $group = $this->existing('mon-them', ['max_select' => 1]);
+        $form = array_replace_recursive($this->edited(), ['version' => $this->version(), 'groups' => ['mon-them' => ['use' => (string) $group->id, 'name' => 'Đồ thêm']]]);
+        $reopen = function () use ($form, $group) {
+            $this->refuse($form, ['products.bun-rieu.price' => 'Giá sai.']);
+            $page = $this->open();
+
+            return [$this->field($page, 'groups[mon-them][use]', (string) $group->id)->hasAttribute('checked'), $this->asks($page, 'mon-them')];
+        };
+        $this->assertSame([true, false], $reopen());
+
+        $group->options()->update(['price' => 1000]);
+        $this->assertSame([false, true], $reopen());
     }
 
     /** Form khác vừa báo lỗi ở tab bên cạnh cũng để lại dữ liệu cũ. */

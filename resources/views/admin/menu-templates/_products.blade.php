@@ -21,6 +21,7 @@
             <ul>
                 @foreach($category['products'] as $p => $row)
                     @php($name = $row['product']->name)
+                    @php($blocked = $row['product']->blockedGroup())
                     <li class="border-t border-line py-2">
                         @if($row['exists'])
                             <p class="pl-8 font-semibold text-ink-soft">{{ $name }}</p>
@@ -40,7 +41,7 @@
                             @else
                                 @if($row['product']->optionGroups->isNotEmpty())<p class="text-ink-soft">{{ $row['product']->optionGroups->pluck('name')->join(', ') }}</p>@endif
                                 <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                                    <p>Khách trả: @foreach($row['prices'] as $price){{ $loop->first ? '' : ' · ' }}<span class="inline-block">{{ $price['name'] }} <b class="money font-semibold">{{ ($price['from'] ?? false) ? 'Từ ' : '' }}@vnd($price['total'])</b></span>@endforeach</p>
+                                    <p>Khách trả: @foreach($row['prices'] as $price){{ $loop->first ? '' : ' · ' }}<span class="inline-block">{{ $price['name'] }} <b class="money font-semibold">{{ $price['from'] && ! $blocked ? 'Từ ' : '' }}@vnd($price['total'])</b></span>@endforeach</p>
                                     <p class="rounded px-1.5 font-medium {{ $tone[$row['state']] }}" data-state="{{ $row['state'] }}">{{ $row['reason'] }}</p>
                                 </div>
                             @endif
