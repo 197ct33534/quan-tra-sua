@@ -35,6 +35,9 @@ Mỗi câu hỏi cho khách (size, topping, cốt bánh...) là một **nhóm l�
 - **Nhóm dùng chung** nằm ở trang **Lựa chọn món**, gắn vào nhiều món. Hết trân châu thì tắt một lần cho mọi món. Có sẵn mẫu Size, Đường, Đá, Độ cay.
 - **Nhóm riêng** nằm trong form của từng món, dùng khi phụ thu mỗi món một khác, ví dụ size.
 - Nhóm có thể chọn một hoặc chọn nhiều, bắt buộc hoặc không, giới hạn số lượng tối đa. Nhóm chọn một, bắt buộc đặt được lựa chọn "Chọn sẵn".
+- **Tên** và **chữ in trên tem** tách riêng: ghi chữ in ngắn như "BV" thì tem và bàn đơn gọn, còn khách luôn đọc "Bò viên" kèm tên nhóm, ở mọi trang và trên bill.
+- Món mới gần giống món cũ thì bấm **Thêm món giống**, nhóm mới gần giống nhóm cũ thì bấm **Nhân bản**. Chưa bấm Lưu thì chưa có gì thay đổi.
+- Hết ly L thì vào **Lựa chọn món**, phần **Lựa chọn riêng của món**, mở danh sách món có "Lớn (L)", chọn món rồi tắt một lượt. Lựa chọn nằm ở nhiều danh mục thì không chọn sẵn món nào, để không tắt nhầm pizza L.
 - Món không gắn nhóm nào thì khách chỉ chọn số lượng. Nhóm bắt buộc đã hết sạch lựa chọn thì món tạm chưa mua được.
 
 Đơn lưu lại tên, chữ in và giá của lựa chọn lúc đặt. Sửa hay xóa nhóm về sau không làm đổi đơn cũ.
@@ -45,7 +48,7 @@ Mỗi câu hỏi cho khách (size, topping, cốt bánh...) là một **nhóm l�
 | --- | --- | --- | --- |
 | Đặt món, theo dõi và hủy đơn chưa pha | có | có | có |
 | Bàn đơn, ghi nhận tiền, in tem và bill | | có | có |
-| Bật tắt món và lựa chọn dùng chung còn bán | | có | có |
+| Bật tắt món và lựa chọn còn bán, kể cả nhiều món một lượt | | có | có |
 | Doanh thu, báo cáo, xuất CSV | | | có |
 | Sửa món, giá, nhóm lựa chọn, danh mục, mã giảm giá, cài đặt quán | | | có |
 

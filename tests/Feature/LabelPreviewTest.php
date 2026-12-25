@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\OptionGroup;
-use App\Models\OrderItem;
 use App\Models\User;
 use App\Services\LabelSample;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -92,12 +91,8 @@ class LabelPreviewTest extends TestCase
         $this->preview($form)->assertSee('Trà cam');
     }
 
-    /** Cần `OrderItem::variantLine()` đọc `options` (Task 3). Trước khi ghép nhánh thì bỏ qua. */
     public function test_rendered_label_prints_the_sample_options(): void
     {
-        if (OrderItem::variantLine((new OrderItem)->setAttribute('options', [['group_id' => 1, 'group' => 'A', 'multiple' => false, 'id' => 1, 'name' => 'B', 'label' => null, 'price' => 0]])) === '') {
-            $this->markTestSkipped('variantLine() chưa đọc options trên nhánh này.');
-        }
         $this->preview($this->group('Topping', ['Kem', '<script>alert(1)</script>'], ['is_multiple' => '1']))
             ->assertSee('Topping Kem, <script>alert(1)</script>')->assertDontSee('<script>alert', false);
     }

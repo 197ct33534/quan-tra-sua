@@ -59,8 +59,8 @@ Dùng mẫu có sẵn: [Size] [Đường] [Đá] [Độ cay]
 ```
 
 - Nhân viên bật tắt Còn / Hết từng lựa chọn, như topping hiện nay. Chỉ chủ quán thêm, sửa, xóa.
-- Nhóm dùng chung có nút "Nhân bản" (đợt C): mở form nhóm mới đã điền sẵn, chưa gắn vào món nào.
-- Phần dưới của trang là "Lựa chọn riêng của món" (đợt C), gộp theo tên nhóm và tên lựa chọn. Hết ly L thì nhân viên bấm một lần cho mọi món, hoặc mở ra tắt từng món:
+- Nhóm dùng chung có nút "Nhân bản": mở form nhóm mới đã điền sẵn, chưa gắn vào món nào.
+- Phần dưới của trang là "Lựa chọn riêng của món", gộp theo tên nhóm và tên lựa chọn. Hết ly L thì nhân viên bấm một lần cho mọi món, hoặc mở ra tắt từng món:
 
 ```
 Lựa chọn riêng của món
@@ -96,7 +96,7 @@ Mỗi nhóm có ô thứ tự; khách thấy các nhóm theo thứ tự đó, s�
 
 Form món có thêm mục "Kiểu ảnh", chọn bằng hình minh họa: ly, đĩa, hoặc ảnh thường. Nó chỉ để giao diện chọn cách bày ảnh, không ảnh hưởng tới lựa chọn hay giá.
 
-Danh sách món có nút "Thêm món giống món này" (đợt C): mở form món mới đã điền sẵn danh mục, giá, kiểu ảnh, nhóm dùng chung và bản sao các nhóm riêng. Tên và ảnh để trống.
+Danh sách món có nút "Thêm món giống món này": mở form món mới đã điền sẵn danh mục, giá, kiểu ảnh, nhóm dùng chung và bản sao các nhóm riêng. Tên và ảnh để trống.
 
 **Xem trước tem.** Form món hiện tem mẫu 50 × 30 mm: chữ dài nhất của mỗi nhóm chọn một, và với nhóm chọn nhiều là các lựa chọn dài nhất, số lượng bằng "Tối đa". Nhóm không giới hạn thì lấy 3 và ghi rõ "Tem mẫu với 3 lựa chọn {tên nhóm}", vì khách có thể chọn nhiều hơn. Dưới tem ghi "Vừa 1 tem" hoặc "Cần 2 tem, nên đặt chữ in ngắn hơn". Form nhóm hiện tem mẫu chỉ có nhóm đó. Xem trước và trang in dùng chung một đoạn mã, để kết quả giống nhau.
 
@@ -233,7 +233,7 @@ Mỗi phần tử trong dòng giỏ hàng và trong `order_items.options` có c�
 11. **Giới hạn:** mỗi món tối đa 10 nhóm, mỗi nhóm tối đa 100 lựa chọn, tên nhóm tối đa 60 ký tự, tên lựa chọn tối đa 255 ký tự, chữ in trên tem tối đa 40 ký tự, `max_select` từ 1 đến 100.
 12. **Giá hiển thị:** giá món cộng phụ thu của lựa chọn mặc định trong các nhóm chọn một, bắt buộc. Nhóm bắt buộc không có mặc định còn bán thì cộng mức phụ thu thấp nhất còn bán và ghi "Từ" trước giá. Dùng cho thẻ món, trang chủ, ảnh chia sẻ và dữ liệu tìm kiếm. Tính ở một chỗ trong `Product`.
 13. **Số câu truy vấn** ở trang chủ, thực đơn, danh sách món admin không tăng theo số món.
-14. **Quyền:** nhân viên chỉ đổi được còn / hết, ở nhóm dùng chung (đợt B) và nhóm riêng (đợt C). Bật tắt nhiều món nhận danh sách id lựa chọn đã xác nhận, không nhận tên; id phải thuộc nhóm riêng có đúng tên nhóm và tên lựa chọn đang xem.
+14. **Quyền:** nhân viên chỉ đổi được còn / hết, ở nhóm dùng chung và nhóm riêng. Bật tắt nhiều món nhận danh sách id lựa chọn đã xác nhận, không nhận tên; id phải thuộc nhóm riêng có đúng tên nhóm và tên lựa chọn đang xem.
 
 ## Nâng cấp quán đang chạy
 

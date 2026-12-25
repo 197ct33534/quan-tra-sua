@@ -10,6 +10,7 @@ Mọi câu hỏi cho khách (size, đường, đá, độ cay, topping, cốt b�
 
 - Nhóm chọn một hoặc chọn nhiều (`is_multiple`), bắt buộc hoặc không (`is_required`), tối đa `max_select` (null là không giới hạn). `product_id` null là nhóm dùng chung, có giá trị là nhóm riêng của món đó.
 - `OptionSelection::resolve()` là nơi duy nhất kiểm tra lựa chọn và tạo bản chụp. Bản chụp dùng chung cho dòng giỏ và `order_items.options`: `group_id, group, multiple, id, name, label, price`.
+- Bản chụp có hai cách ghi. `OrderItem::customerLine()` và `billLines()` là chữ cho khách, gồm tên nhóm và tên đầy đủ. `OrderItem::variantLine()` là chữ in cho tem, bàn đơn, Telegram, Zalo. Trang nào khách thấy thì không dùng chữ in (`label`). Script trang món dựng cùng dòng bằng `resources/js/choice-line.js`; hai bên cùng chạy theo `tests/fixtures/choice-lines.json`.
 - `is_default` chỉ có ở nhóm chọn một, bắt buộc. Mặc định đã hết thì khách tự chọn, không lấy lựa chọn khác thay. Chỉ thêm nhanh và đặt lại đơn cũ được tự lấy mặc định.
 - Nhóm bắt buộc hết sạch lựa chọn (`Product::blockedGroup()`) thì món chưa mua được.
 
@@ -29,7 +30,7 @@ VietQR: URL ảnh Napas/VietQR từ `config/services.php` (bin ngân hàng, số
 
 Mở giỏ, mở trang đặt hàng hoặc bấm đặt thì `CartService::refresh()` đọc lại tên, giá món, tên và phụ thu của lựa chọn từ DB, rồi báo từng món đổi giá hoặc đổi tên. Dòng không còn bán giữ nguyên giá cũ và chặn đặt hàng.
 
-Trang đặt hàng gửi `seen[delivery]` và `seen[takeaway]` do `PricingService::digests()` tạo từ các dòng, mã giảm giá, phí giao và tổng khách đang thấy. `CheckoutController::store` tính lại rồi so trong transaction: lệch, thiếu hoặc hỏng thì chưa tạo đơn, đưa khách về trang đặt hàng với tổng mới để bấm lần nữa.
+Trang đặt hàng gửi `seen[delivery]` và `seen[takeaway]` do `PricingService::digests()` tạo từ các dòng, mã giảm giá, phí giao và tổng khách đang thấy. `CheckoutController::store` tính lại rồi so trong transaction: lệch, thiếu hoặc hỏng thì chưa tạo đơn, đưa khách về trang đặt hàng với tổng mới để bấm lần nữa. Mã đi theo đúng những gì khách đọc: id, kiểu chọn, tên nhóm và tên của từng lựa chọn. Chỉ đổi chữ in hoặc thứ tự thì không hỏi lại.
 
 `rowId` giỏ gồm product và danh sách id lựa chọn đã sort. Cùng cấu hình thì cộng số lượng.
 

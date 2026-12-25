@@ -13,7 +13,7 @@ alwaysApply: false
 - Checkout đọc lại giá từ DB bằng `CartService::refresh()`, áp coupon và phí ship, rồi so mã xác nhận `seen` của khách. Lệch thì hỏi lại, không tạo đơn. Từ chối món và lựa chọn có `is_available = false`.
 - Sửa `user_id` đơn hàng thành nullable cho khách vãng lai. Khách đã đăng nhập vẫn gắn `user_id`.
 - Khách vãng lai xem lại đơn bằng mã đơn kèm đúng SĐT. Không mở trang đơn chỉ bằng mã.
-- Role `staff` chỉ đơn hàng, in bill, bật/tắt còn hàng. CRUD danh mục/sản phẩm/nhóm lựa chọn/coupon dành cho `admin`.
+- Role `staff` chỉ đơn hàng, in bill, bật/tắt còn hàng (lựa chọn riêng của món thì qua trang `own-options`, có danh sách món và mã phiên bản). CRUD danh mục/sản phẩm/nhóm lựa chọn/coupon dành cho `admin`.
 - Trạng thái đi `pending → confirmed → preparing → delivering → completed`. Khách hoặc admin chỉ hủy khi `pending` hoặc `confirmed`.
 - Test feature khi đổi giỏ, checkout, coupon, ship, quyền admin/staff.
 
