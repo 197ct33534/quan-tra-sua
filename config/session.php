@@ -214,4 +214,28 @@ return [
 
     'partitioned' => env('SESSION_PARTITIONED_COOKIE', false),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Khóa phiên
+    |--------------------------------------------------------------------------
+    |
+    | Các yêu cầu cùng một phiên chạy lần lượt: khách mở nhiều tab không mất
+    | món trong giỏ, bấm đặt hàng hai lần không thành hai đơn.
+    |
+    | Khóa mọi trang chứ không chỉ giỏ hàng, vì trang nào cũng ghi lại cả phiên
+    | khi xong: một trang chỉ đọc chạy song song vẫn đè giỏ cũ lên giỏ mới.
+    |
+    */
+
+    'block' => env('SESSION_BLOCK', true),
+
+    // Để trống thì dùng cache mặc định.
+    'block_store' => env('SESSION_BLOCK_STORE'),
+
+    // Khóa tự nhả sau chừng này giây nếu tiến trình chết giữa chừng.
+    'block_lock_seconds' => 30,
+
+    // Chờ quá lâu thì báo khách thử lại (xem bootstrap/app.php).
+    'block_wait_seconds' => 10,
+
 ];

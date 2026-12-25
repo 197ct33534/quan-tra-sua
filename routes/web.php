@@ -41,8 +41,7 @@ Route::post('/gio-hang/ma-giam-gia', [CartController::class, 'applyCoupon'])->na
 Route::delete('/gio-hang/ma-giam-gia', [CartController::class, 'removeCoupon'])->name('cart.coupon.remove');
 
 Route::get('/thanh-toan', [CheckoutController::class, 'index'])->name('checkout.index');
-// block(): cùng một phiên chỉ đặt lần lượt, tránh bấm hai lần thành hai đơn.
-Route::post('/thanh-toan', [CheckoutController::class, 'store'])->name('checkout.store')->block(10, 10);
+Route::post('/thanh-toan', [CheckoutController::class, 'store'])->name('checkout.store');
 Route::get('/dat-hang/thanh-cong', [CheckoutController::class, 'success'])->name('checkout.success');
 
 Route::get('/track-order', [TrackOrderController::class, 'create'])->name('track.form');
