@@ -34,5 +34,6 @@
     'logout' => '<path d="M10 4H5v16h5M9.5 12H20M16 8l4 4-4 4"/>',
     'download' => '<path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.500M5 20h14"/>',
     'alert' => '<path d="M12 4 2.5 20h19zM12 10v4.500M12 17v.500"/>',
+    'power' => '<path d="M12 3.500v8M7 6.500a7.5 7.5 0 1 0 10 0"/>',
 ])
 <svg {{ $attributes->has('class') ? $attributes : $attributes->merge(['class' => 'size-5 shrink-0']) }} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $paths[$name] !!}</svg>
