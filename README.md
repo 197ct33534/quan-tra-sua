@@ -59,7 +59,7 @@ php artisan serve
 
 `admin:create` hỏi tên, email, số điện thoại, mật khẩu và tạo tài khoản chủ quán. Không có dữ liệu mẫu trong bản cài thật.
 
-Nâng cấp từ bản cũ: sao lưu cơ sở dữ liệu rồi chạy `php artisan migrate`. Món, đơn và tài khoản cũ được giữ. Giờ hệ thống nay là giờ Việt Nam (`APP_TIMEZONE`); đơn tạo trước đó lưu theo giờ UTC nên sẽ hiện sớm hơn 7 tiếng.
+Nâng cấp từ bản cũ trên máy phát triển: chạy `php artisan shop:backup {thư mục ngoài dự án}` rồi `php artisan migrate`. Trên máy chủ, `./deploy.sh` tự bật bảo trì và sao lưu, xem [DEPLOYMENT.md](DEPLOYMENT.md). Món, đơn và tài khoản cũ được giữ. Giờ hệ thống nay là giờ Việt Nam (`APP_TIMEZONE`); đơn tạo trước đó lưu theo giờ UTC nên sẽ hiện sớm hơn 7 tiếng.
 
 ## Kiểm thử
 
@@ -68,5 +68,11 @@ php artisan test
 ```
 
 Test dùng SQLite trong bộ nhớ.
+
+Kiểm tra `deploy.sh` trên repo tạm, không đụng tới site thật (Linux, hoặc Git Bash trên Windows):
+
+```bash
+bash tests/deploy/deploy.test.sh
+```
 
 Triển khai lên máy chủ: xem [DEPLOYMENT.md](DEPLOYMENT.md).
