@@ -151,7 +151,7 @@ class CartService
 
         $products = Product::available()->whereIn('id', array_unique(array_column($cart, 'product_id')))
             ->with('optionGroups.options')
-            ->get(['id', 'category_id', 'name', 'slug', 'price'])->keyBy('id');
+            ->get(['id', 'category_id', 'name', 'slug', 'price', 'image', 'image_style'])->keyBy('id');
         $changes = [];
         $errors = [];
         $fresh = $cart;
