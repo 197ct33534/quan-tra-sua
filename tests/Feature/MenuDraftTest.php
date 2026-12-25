@@ -69,6 +69,12 @@ class MenuDraftTest extends TestCase
         return new MenuDraft($key, MenuTemplates::find($key), $input);
     }
 
+    /** Form gửi từ trang vừa mở, chưa có gì đổi kể từ lúc đó. */
+    private function submit(array $input): MenuDraft
+    {
+        return $this->draft($input + ['version' => $this->draft()->version()]);
+    }
+
     private function product(MenuDraft $draft, string $key): array
     {
         return Arr::collapse(array_column($draft->categories(), 'products'))[$key];
@@ -142,6 +148,7 @@ class MenuDraftTest extends TestCase
         $this->assertSame(['Phở bò', 50000, 'plate', false], [$pho->name, $pho->price, $pho->image_style, $pho->is_available]);
         $this->assertSame(['do-cay' => 'Độ cay', 'to' => 'Cỡ tô', 'mon-them' => 'Món thêm'], $pho->optionGroups->map->name->all());
         $this->assertSame(['trung-chan', 'quay', 'bo-vien'], $pho->optionGroups['mon-them']->options->keys()->all());
+        $this->assertSame([10, 20, 10], array_map(fn ($key) => $this->product($draft, $key)['product']->sort_order, ['pho-bo', 'pho-ga', 'bun-rieu']));
     }
 
     public function test_the_saved_menu_is_the_one_previewed(): void
@@ -253,7 +260,7 @@ class MenuDraftTest extends TestCase
         $twin = $this->existing(change: fn (array $data) => array_replace_recursive($data, ['options' => [['price' => 9000]]]));
         $row = $this->draft()->groups()['mon-them'];
         $this->assertSame([null, null, [$different->id, $same->id, $twin->id]], [$row['same'], $row['use'], $row['matches']->modelKeys()]);
-        $this->assertSame($twin->id, $this->draft(['groups' => ['mon-them' => ['use' => (string) $twin->id]]])->groups()['mon-them']['use']);
+        $this->assertSame($twin->id, $this->submit(['groups' => ['mon-them' => ['use' => (string) $twin->id]]])->groups()['mon-them']['use']);
     }
 
     public function test_groups_owned_by_a_product_never_match(): void
@@ -284,7 +291,8 @@ class MenuDraftTest extends TestCase
     public function test_an_unusable_choice_means_undecided(Closure $use): void
     {
         $this->existing();
-        $draft = $this->draft(['groups' => ['mon-them' => ['use' => $use($this)]]]);
+        $choice = $use($this);
+        $draft = $this->submit(['groups' => ['mon-them' => ['use' => $choice]]]);
 
         $this->assertNull($draft->groups()['mon-them']['use']);
         $this->assertSame(['to'], $this->product($draft, 'bun-rieu')['product']->optionGroups->keys()->all());
@@ -293,7 +301,7 @@ class MenuDraftTest extends TestCase
     public function test_the_owner_can_reuse_create_or_skip_a_group(): void
     {
         $group = $this->existing(change: fn (array $data) => ['max_select' => 1] + $data);
-        $attached = fn (array $row) => $this->product($this->draft(['groups' => ['mon-them' => $row]]), 'bun-rieu')['product']->optionGroups->get('mon-them');
+        $attached = fn (array $row) => $this->product($this->submit(['groups' => ['mon-them' => $row]]), 'bun-rieu')['product']->optionGroups->get('mon-them');
 
         $this->assertTrue($attached(['use' => (string) $group->id])->is($group));
         $this->assertNull($attached(['use' => 'none']));
@@ -332,6 +340,49 @@ class MenuDraftTest extends TestCase
         $this->assertSame('new', $this->draft(array_replace_recursive($input, ['groups' => ['mon-them' => ['name' => 'Đồ thêm']]]))->groups()['mon-them']['use']);
     }
 
+    public static function changesToAPreselectedGroup(): array
+    {
+        return [
+            'đổi nội dung' => [fn (self $test, OptionGroup $group) => $group->options()->create(['name' => 'Thêm bánh'])],
+            'thêm nhóm tương đương' => [fn (self $test) => $test->existing()],
+        ];
+    }
+
+    /** Form gửi cùng một id dù máy chọn sẵn hay chủ quán tự chọn, nên nhóm đã khác đi thì phải hỏi lại. */
+    #[DataProvider('changesToAPreselectedGroup')]
+    public function test_a_preselected_group_that_changed_after_the_form_opened_is_asked_again(Closure $change): void
+    {
+        $group = $this->existing();
+        $opened = $this->draft();
+        $form = ['version' => $opened->version(), 'groups' => ['mon-them' => ['use' => (string) $opened->groups()['mon-them']['use'], 'name' => 'Món thêm (Phở, bún)', 'prices' => ['quay' => '7000']]]];
+        $this->assertSame($group->id, $this->draft($form)->groups()['mon-them']['use']);
+
+        $change($this, $group);
+        $row = $this->draft($form)->groups()['mon-them'];
+        $this->assertSame([null, '7000'], [$row['use'], $row['prices']['quay']]);
+        $this->assertNull($this->draft(Arr::except($form, 'version'))->groups()['mon-them']['use']);
+    }
+
+    public function test_a_group_that_is_still_equivalent_stays_chosen_when_something_else_changed(): void
+    {
+        $group = $this->existing();
+        $form = ['version' => $this->draft()->version(), 'groups' => ['mon-them' => ['use' => (string) $group->id], 'do-cay' => ['use' => 'none']]];
+        $this->addProduct('Phở gà');
+
+        $this->assertSame([$group->id, 'none'], [$this->draft($form)->groups()['mon-them']['use'], $this->draft($form)->groups()['do-cay']['use']]);
+    }
+
+    public function test_a_different_group_picked_by_hand_is_kept_until_the_page_changes(): void
+    {
+        $group = $this->existing(change: fn (array $data) => ['max_select' => 1] + $data);
+        $form = ['version' => $this->draft()->version(), 'products' => ['pho-ga' => ['on' => '1', 'price' => 'abc']], 'groups' => ['mon-them' => ['use' => (string) $group->id]]];
+        $this->assertSame($group->id, $this->draft($form)->groups()['mon-them']['use']);
+
+        $group->options()->where('name', 'Quẩy')->update(['price' => 9000]);
+        $this->assertNull($this->draft($form)->groups()['mon-them']['use']);
+        $this->assertNull($this->draft(['version' => ['x']] + $form)->groups()['mon-them']['use']);
+    }
+
     public function test_existing_categories_and_products_are_recognised_by_name(): void
     {
         $hidden = $this->category('PHỞ', active: false);
@@ -344,6 +395,7 @@ class MenuDraftTest extends TestCase
 
         $active = $this->category('Phở');
         $this->category('phở', active: false);
+        $this->category('PHỞ');
         $this->assertSame($active->id, $this->draft()->categories()['pho']['existing']->id);
     }
 
@@ -451,15 +503,41 @@ class MenuDraftTest extends TestCase
 
     public function test_prices_list_what_the_customer_pays(): void
     {
-        $this->assertSame([['name' => 'Tô thường', 'total' => 50000], ['name' => 'Tô lớn', 'total' => 60000]], $this->product($this->draft(), 'pho-bo')['prices']);
+        $this->assertSame([['name' => 'Tô thường', 'total' => 50000, 'from' => false], ['name' => 'Tô lớn', 'total' => 60000, 'from' => false]], $this->product($this->draft(), 'pho-bo')['prices']);
 
         $pizza = $this->product($draft = $this->draft(key: 'pizza'), 'pizza-bo');
-        $this->assertSame([['name' => 'Nhỏ 20 cm', 'total' => 95000], ['name' => 'Lớn 30 cm', 'total' => 155000]], $pizza['prices']);
+        $this->assertSame([['name' => 'Nhỏ 20 cm', 'total' => 95000, 'from' => false], ['name' => 'Lớn 30 cm', 'total' => 155000, 'from' => false]], $pizza['prices']);
         $this->assertSame(95000, $pizza['product']->displayPrice());
-        $this->assertSame([['name' => null, 'total' => 30000]], $this->product($draft, 'khoai-tay')['prices']);
+        $this->assertSame([['name' => null, 'total' => 30000, 'from' => false]], $this->product($draft, 'khoai-tay')['prices']);
 
         $draft = $this->draft(['groups' => ['size' => ['use' => 'none']]], 'pizza');
-        $this->assertSame([['name' => 'Đế mỏng', 'total' => 95000], ['name' => 'Viền phô mai', 'total' => 110000]], $this->product($draft, 'pizza-bo')['prices']);
+        $this->assertSame([['name' => 'Đế mỏng', 'total' => 95000, 'from' => false], ['name' => 'Viền phô mai', 'total' => 110000, 'from' => false]], $this->product($draft, 'pizza-bo')['prices']);
+    }
+
+    public function test_a_surcharge_the_customer_may_skip_is_not_a_price(): void
+    {
+        $row = $this->product($this->draft(['groups' => ['to' => ['use' => 'none']]]), 'bun-rieu');
+
+        $this->assertSame(['mon-them'], $row['product']->optionGroups->keys()->all());
+        $this->assertSame([['name' => null, 'total' => 40000, 'from' => false]], $row['prices']);
+    }
+
+    public function test_prices_are_a_starting_point_when_another_group_has_no_default(): void
+    {
+        $group = $this->existing('do-cay', fn (array $data) => ['default' => null] + array_replace_recursive($data, ['options' => [['price' => 1000], ['price' => 2000], ['price' => 1000], ['price' => 1000]]]));
+        // Đang liệt kê chính nhóm chưa có lựa chọn chọn sẵn thì mỗi dòng đã là giá đúng.
+        $this->assertSame([[51000, false], [52000, false], [51000, false], [51000, false]], $this->totals('pho-bo'));
+
+        $group->options()->update(['price' => 0]);
+        $this->assertSame([[50000, true], [60000, true]], $this->totals('pho-bo'));
+        $this->assertSame([[50000, true]], $this->totals('pho-bo', ['groups' => ['to' => ['use' => 'none']]]));
+        $this->assertSame([[45000, false], [55000, false]], $this->totals('pho-ga'));
+    }
+
+    /** @return list<array{int, bool}> */
+    private function totals(string $key, ?array $input = null): array
+    {
+        return array_map(fn (array $row) => [$row['total'], $row['from']], $this->product($this->draft($input), $key)['prices']);
     }
 
     public function test_prices_skip_what_an_existing_group_has_run_out_of(): void
@@ -483,6 +561,8 @@ class MenuDraftTest extends TestCase
             'thêm món' => [fn (self $test) => $test->addProduct('Phở gà')],
             'thêm nhóm' => [fn (self $test) => $test->existing('do-cay')],
             'đổi tên nhóm' => [fn () => OptionGroup::where('name', 'Món thêm')->update(['name' => 'món thêm'])],
+            'kiểu chọn' => [fn () => OptionGroup::where('name', 'Món thêm')->update(['is_multiple' => false])],
+            'bắt buộc' => [fn () => OptionGroup::where('name', 'Món thêm')->update(['is_required' => true])],
             'số chọn tối đa' => [fn () => OptionGroup::where('name', 'Món thêm')->update(['max_select' => 2])],
             'tên lựa chọn' => [fn () => Option::where('name', 'Quẩy')->update(['name' => 'Quẩy giòn'])],
             'thêm lựa chọn' => [fn () => OptionGroup::where('name', 'Món thêm')->sole()->options()->create(['name' => 'Bánh'])],

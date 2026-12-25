@@ -108,7 +108,7 @@ So tên bỏ qua hoa thường, khoảng trắng thừa và cách gõ dấu, nh�
 - **Sáu mẫu không được tự đụng nhau:** hai mẫu có nhóm dùng chung cùng tên thì nội dung phải y hệt. Vì vậy là "Topping pizza" chứ không phải "Topping", và "Không lấy rau" ở bánh mì khác "Không lấy" ở phở. Có test giữ điều này.
 - **Hai người cùng áp dụng, hoặc bấm hai lần:** có hai lớp.
   - Một khóa chung cho thao tác áp dụng mẫu của quán (`Cache::lock`), lấy trước khi mở giao dịch và nhả sau khi giao dịch xong. Khóa của phiên không đủ, vì hai người là hai phiên. Chờ quá 10 giây thì báo `Có người đang áp dụng mẫu. Bạn thử lại sau ít giây nhé.`
-  - Trang mang mã phiên bản gồm đúng những gì đang hiện: nội dung mẫu, danh mục và món trùng tên, nhóm trùng tên với lựa chọn, phụ thu, còn hay hết. Tính lại **sau khi đã lấy khóa**; khác thì không tạo gì và yêu cầu xem lại, **giữ nguyên giá đã nhập**. Giá được giữ theo khóa của món và của lựa chọn, không theo vị trí: mẫu vừa được cập nhật thì chỉ những món, lựa chọn còn cùng khóa lấy lại giá đã nhập, thứ mới dùng giá của mẫu.
+  - Trang mang mã phiên bản gồm đúng những gì đang hiện: nội dung mẫu, danh mục và món trùng tên, nhóm trùng tên với lựa chọn, phụ thu, còn hay hết. Tính lại **sau khi đã lấy khóa**; khác thì không tạo gì và yêu cầu xem lại, **giữ nguyên giá đã nhập**. Giá được giữ theo khóa của món và của lựa chọn, không theo vị trí: mẫu vừa được cập nhật thì chỉ những món, lựa chọn còn cùng khóa lấy lại giá đã nhập, thứ mới dùng giá của mẫu. Lựa chọn "Dùng nhóm đang có" chỉ được giữ lại khi nhóm đó vẫn là nhóm tương đương duy nhất; không thì chủ quán phải chọn lại, vì nội dung nhóm có thể vừa đổi mà form cũ không phân biệt được máy chọn sẵn hay chủ quán tự chọn.
 - Tất cả tạo trong một giao dịch: lỗi giữa chừng thì không để lại gì.
 
 ## Nội dung sáu mẫu
@@ -136,7 +136,7 @@ So tên bỏ qua hoa thường, khoảng trắng thừa và cách gõ dấu, nh�
 - Trình duyệt chỉ gửi lên khóa, ô chọn, giá, và tên của nhóm mới khi trùng tên. Mọi thứ khác luôn đọc từ file mẫu trên máy chủ.
 - Lưu nhóm qua `OptionGroupWriter::save()` như form, nên cùng một quy tắc. **File mẫu không đưa thẳng vào hàm này được:** mẫu ghi `is_default` ở từng lựa chọn, còn hàm lưu đọc `default` của nhóm và `is_available`, nên truyền thẳng thì mọi lựa chọn thành hết hàng và không có mặc định. Phần chuyển đổi đang nằm trong `OptionGroupController::presetInput()` được tách ra dùng chung cho mẫu nhóm và mẫu theo ngành.
 - Xem trước và lưu dựng món từ cùng một chỗ, để thứ chủ quán thấy là thứ được tạo.
-- Thứ tự danh mục mới nối sau danh mục đang có. Danh sách món chờ bật bán là một dòng trong bảng `settings`.
+- Thứ tự danh mục mới nối sau danh mục đang có, món mới nối sau món đang có trong danh mục. Danh sách món chờ bật bán là một dòng trong bảng `settings`.
 - Khóa của lựa chọn là tên viết không dấu (`Trứng chần` thành `trung-chan`), tính từ tên nên đổi tên là đổi khóa, và không trùng trong một nhóm.
 
 ## Sửa kèm
