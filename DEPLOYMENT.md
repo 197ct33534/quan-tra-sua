@@ -389,6 +389,7 @@ Giữ site ở chế độ bảo trì, thay `BAN_CU` và `TEP_SAO_LUU` bằng ha
 
 ```bash
 cd /var/www/quan-tra-sua \
+  && gunzip -t TEP_SAO_LUU \
   && gunzip -c TEP_SAO_LUU | tail -n 1 | grep -- '-- Dump completed' \
   && sudo mysql -e "DROP DATABASE IF EXISTS tra_sua_khoi_phuc; CREATE DATABASE tra_sua_khoi_phuc CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON tra_sua_khoi_phuc.* TO 'trasua'@'localhost';" \
   && gunzip -c TEP_SAO_LUU | mysql -u trasua -p tra_sua_khoi_phuc \
@@ -408,22 +409,28 @@ cd /var/www/quan-tra-sua \
   && php artisan config:clear
 ```
 
-**3. Xóa dữ liệu hiện tại và nạp bản sao lưu.** Khối này xóa mọi bảng, kể cả bảng do bản mới tạo thêm, và không hoàn tác được. Nó tự dừng trước khi xóa nếu site chưa bảo trì, bản sao lưu không trọn vẹn, hoặc Laravel đang nối tới một cơ sở dữ liệu khác với `DICH`. Sửa `DICH` thành `DB_DATABASE@DB_HOST` trong `.env` của quán:
+**3. Xóa dữ liệu hiện tại và nạp bản sao lưu.** Khối này xóa mọi bảng, kể cả bảng do bản mới tạo thêm, và không hoàn tác được. Nó tự dừng trước khi xóa nếu site chưa bảo trì, bản sao lưu không trọn vẹn, mật khẩu sai, hoặc Laravel đang nối tới một cơ sở dữ liệu, máy chủ hay cổng khác. Sửa ba dòng `CSDL`, `MAY`, `CONG` cho khớp `DB_DATABASE`, `DB_HOST`, `DB_PORT` trong `.env` của quán. Khối này hỏi mật khẩu trong `DB_PASSWORD` và thử đăng nhập trước khi xóa:
 
 ```bash
 (
   set -euo pipefail
   TEP=TEP_SAO_LUU
-  DICH=tra_sua_shop@127.0.0.1
+  CSDL=tra_sua_shop
+  MAY=127.0.0.1
+  CONG=3306
   cd /var/www/quan-tra-sua
   dung() { echo "DỪNG, chưa xóa gì: $1"; exit 1; }
   [ -e storage/framework/down ] || dung "site chưa ở chế độ bảo trì"
+  gunzip -t "$TEP" || dung "tệp sao lưu bị hỏng"
   gunzip -c "$TEP" | tail -n 1 | grep -q -- '-- Dump completed' || dung "bản sao lưu không trọn vẹn"
-  DANG_NOI=$(php artisan tinker --execute='echo DB::connection()->getDatabaseName()."@".DB::connection()->getConfig("host");') || dung "không đọc được cấu hình"
-  [ "$DANG_NOI" = "$DICH" ] || dung "Laravel đang nối tới $DANG_NOI, không phải $DICH"
-  php artisan db:wipe --force
-  gunzip -c "$TEP" | mysql -h "${DICH#*@}" -u trasua -p "${DICH%@*}" || { echo "CHƯA NẠP XONG, cơ sở dữ liệu đang trống. Chạy lại đúng khối này."; exit 1; }
-  echo "Đã khôi phục $DICH"
+  DANG_NOI=$(php artisan tinker --execute='$c = DB::connection(); echo $c->getDatabaseName()."@".$c->getConfig("host").":".$c->getConfig("port");') || dung "không đọc được cấu hình"
+  [ "$DANG_NOI" = "$CSDL@$MAY:$CONG" ] || dung "Laravel đang nối tới $DANG_NOI, không phải $CSDL@$MAY:$CONG"
+  read -rsp "Mật khẩu cơ sở dữ liệu: " MYSQL_PWD < /dev/tty; echo
+  export MYSQL_PWD
+  mysql -h "$MAY" -P "$CONG" -u trasua "$CSDL" -e "SELECT 1" > /dev/null || dung "không đăng nhập được cơ sở dữ liệu"
+  php artisan db:wipe --force || { echo "XÓA LỖI, có thể đã mất một phần. Chạy lại đúng khối này."; exit 1; }
+  gunzip -c "$TEP" | mysql -h "$MAY" -P "$CONG" -u trasua "$CSDL" || { echo "CHƯA NẠP XONG, cơ sở dữ liệu đang trống hoặc thiếu. Chạy lại đúng khối này."; exit 1; }
+  echo "Đã khôi phục $CSDL@$MAY:$CONG"
 )
 ```
 
