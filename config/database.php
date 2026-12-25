@@ -116,6 +116,9 @@ return [
 
     ],
 
+    // Chương trình `php artisan shop:backup` dùng để sao lưu MySQL.
+    'dump_binary' => env('DB_DUMP_BINARY', 'mysqldump'),
+
     /*
     |--------------------------------------------------------------------------
     | Migration Repository Table
