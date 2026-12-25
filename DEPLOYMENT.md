@@ -151,9 +151,43 @@ BACKUP_DIR=/mnt/sao-luu/quan ./deploy.sh
 
 Sao lưu riêng, không cần triển khai: `php artisan shop:backup ~/sao-luu/quan-tra-sua`. Lệnh cần `mysqldump`, có sẵn khi cài `mysql-server`. Nếu nó nằm ngoài `PATH`, điền `DB_DUMP_BINARY` trong `.env` rồi chạy `php artisan config:cache`.
 
+### Kết nối MySQL cho các lệnh làm tay
+
+Các mục dưới đây có lệnh `mysql` và `mysqldump`. Gõ `mysql -u trasua -p` trống không thì nó nối tới máy chủ mặc định, có thể khác máy chủ của quán khi đổi cổng, dùng `DB_SOCKET` hoặc máy có nhiều MySQL. Vì vậy mọi lệnh dùng chung tệp `~/.tra-sua.cnf`, do chính Laravel ghi ra. Làm mục này một lần trước, và làm lại khi đổi `DB_*` trong `.env`.
+
+Dùng `DB_SOCKET` thì đặt `DB_HOST=localhost`. Bản `add5ecf` sao lưu theo `DB_HOST` trước, để `127.0.0.1` thì có thể sao lưu nhầm máy chủ khác.
+
+**1. Ghi tệp kết nối.** Tệp có mật khẩu nên chỉ bạn đọc được:
+
+```bash
+cd /var/www/quan-tra-sua
+rm -f ~/.tra-sua.cnf
+( umask 077; php artisan tinker --execute='$c = DB::connection(); $s = $c->getConfig("unix_socket"); $h = $c->getConfig("host"); $o = filled($s) ? ["protocol" => "SOCKET", "socket" => $s] : ($h === "localhost" ? ["host" => $h] : ["protocol" => "TCP", "host" => $h, "port" => $c->getConfig("port")]); echo "[client]\n"; foreach ($o + ["user" => $c->getConfig("username"), "password" => $c->getConfig("password")] as $k => $v) { echo $k, "=\"", addcslashes($v, "\\\""), "\"\n"; }' > ~/.tra-sua.cnf )
+```
+
+**2. So hai bên.** Mỗi máy chủ MySQL có một mã riêng, nên so mã thì đúng dù nối bằng cổng hay socket:
+
+```bash
+LARAVEL=$(php artisan tinker --execute='echo DB::scalar("select concat_ws(0x20, @@server_uuid, database())");')
+LENH=$(mysql --defaults-file="$HOME/.tra-sua.cnf" tra_sua_shop -N -e 'select concat_ws(0x20, @@server_uuid, database())')
+[ -n "$LARAVEL" ] && [ "$LARAVEL" = "$LENH" ] && echo "Cùng một cơ sở dữ liệu: $LENH" || echo "KHÁC NHAU, dừng lại"
+```
+
+Phải thấy `Cùng một cơ sở dữ liệu` và tên cơ sở dữ liệu của quán.
+
+**3. Cho phép tạo cơ sở dữ liệu tạm** tên `tra_sua_...`, để chạy thử và nạp thử mà không cần quyền quản trị:
+
+```bash
+sudo mysql --socket="$(mysql --defaults-file="$HOME/.tra-sua.cnf" -N -e 'select @@socket')" <<'SQL'
+GRANT ALL PRIVILEGES ON `tra\_sua\_%`.* TO 'trasua'@'localhost';
+SQL
+```
+
+Xong việc thì xóa tệp kết nối: `rm -f ~/.tra-sua.cnf`.
+
 ### Lần đầu nâng cấp lên bản có bảo trì và sao lưu
 
-Lần này máy chủ vẫn đang chạy `deploy.sh` cũ, chưa tự bảo trì và sao lưu. Script cũ vẫn chạy mọi migration còn thiếu, và quán lâu chưa cập nhật có thể còn migration sửa đơn cũ. Vì vậy làm tay các bước sau, khối nào có lỗi thì dừng lại.
+Lần này máy chủ vẫn đang chạy `deploy.sh` cũ, chưa tự bảo trì và sao lưu. Script cũ vẫn chạy mọi migration còn thiếu, và quán lâu chưa cập nhật có thể còn migration sửa đơn cũ. Vì vậy làm tay các bước sau, khối nào có lỗi thì dừng lại. Làm mục **Kết nối MySQL cho các lệnh làm tay** trước.
 
 **1. Bật bảo trì, dừng hẳn các yêu cầu đang chạy, ghi lại bản code hiện tại.** Bản cũ chưa có cách chờ đơn đang ghi, nên khởi động lại PHP: đơn nào chưa ghi xong thì bị hủy trọn vẹn, không có đơn ghi dở lọt sau bản sao lưu. Sửa `php8.3-fpm` nếu máy dùng phiên bản khác:
 
@@ -168,12 +202,12 @@ echo "Bản code lúc bắt đầu: $(git rev-parse --short HEAD)"
 
 Chép lại hai dòng vừa in ra.
 
-**2. Sao lưu ra ngoài thư mục dự án.** `mysqldump` hỏi mật khẩu cơ sở dữ liệu:
+**2. Sao lưu ra ngoài thư mục dự án:**
 
 ```bash
 mkdir -p -m 700 ~/sao-luu/quan-tra-sua
 TEP=~/sao-luu/quan-tra-sua/tra_sua_shop-$(date +%Y%m%d-%H%M%S).sql.gz
-( umask 077; set -o pipefail; mysqldump -u trasua -p --single-transaction --routines --triggers --hex-blob --no-tablespaces tra_sua_shop | gzip > "$TEP" ) \
+( umask 077; set -o pipefail; mysqldump --defaults-file="$HOME/.tra-sua.cnf" --single-transaction --routines --triggers --hex-blob --no-tablespaces tra_sua_shop | gzip > "$TEP" ) \
   && gzip -t "$TEP" && gunzip -c "$TEP" | tail -n 1 | grep -- '-- Dump completed' \
   && echo "Bản sao lưu: $TEP" || echo "SAO LƯU LỖI, dừng lại"
 ```
@@ -213,17 +247,18 @@ Bản này chuyển size, đường, đá, độ cay, topping và mọi đơn c�
 
 Khách đang có món trong giỏ sẽ phải chọn lại món đó, giỏ hàng có báo. Trang món khách mở từ trước cũng phải tải lại. Vì vậy nên nâng cấp lúc vắng khách.
 
-**1. Trước ngày nâng cấp**, phải có đủ hai điều:
+**1. Trước ngày nâng cấp**, phải có đủ ba điều:
 
 - Máy chủ đã chạy bản có bảo trì và sao lưu (mục ở trên). Kiểm tra bằng `grep -c can-kiem-tra deploy.sh`, ra số lớn hơn 0 là được. Ra 0 thì **không chạy `./deploy.sh`**, làm mục ở trên trước. Script cũ không biết dấu `@can-kiem-tra` nên sẽ chuyển dữ liệu rồi mở bán luôn.
 - Đã tập khôi phục một lần trên bản demo, theo mục **Quay lui**.
+- Đã làm mục **Kết nối MySQL cho các lệnh làm tay** và thấy `Cùng một cơ sở dữ liệu`.
 
 **2. Chạy thử trên một bản sao cơ sở dữ liệu.** Quán vẫn bán bình thường trong lúc thử. Tạo cơ sở dữ liệu tạm và sao lưu, dòng cuối in ra là đường dẫn tệp sao lưu:
 
 ```bash
-sudo mysql -e "CREATE DATABASE tra_sua_thu CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON tra_sua_thu.* TO 'trasua'@'localhost';"
-cd /var/www/quan-tra-sua
-php artisan shop:backup ~/sao-luu/quan-tra-sua
+cd /var/www/quan-tra-sua \
+  && mysql --defaults-file="$HOME/.tra-sua.cnf" -e "CREATE DATABASE tra_sua_thu CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" \
+  && php artisan shop:backup ~/sao-luu/quan-tra-sua
 ```
 
 Tải bản mới vào một thư mục riêng và trỏ nó vào cơ sở dữ liệu tạm:
@@ -235,17 +270,19 @@ cd /var/www/quan-tra-sua \
   && cp .env ~/thu-nang-cap/.env \
   && sed -i 's/^DB_DATABASE=.*/DB_DATABASE=tra_sua_thu/' ~/thu-nang-cap/.env \
   && cd ~/thu-nang-cap \
-  && composer install --no-dev --no-interaction \
-  && php artisan config:show database.connections.mysql.database \
-  && php artisan config:show database.connections.mysql.url
+  && composer install --no-dev --no-interaction
 ```
 
-Dòng trước phải hiện `tra_sua_thu`, dòng sau phải là `null`. **Khác thì dừng lại**, vì lệnh tiếp theo sẽ đụng tới dữ liệu thật. Đúng rồi thì nạp bản sao lưu và chuyển thử, thay `TEP_SAO_LUU` bằng đường dẫn ở trên:
+Nạp bản sao lưu và chuyển thử, thay `TEP_SAO_LUU` bằng đường dẫn ở trên. Khối này tự dừng nếu thư mục thử chưa trỏ vào `tra_sua_thu`, để không đụng tới dữ liệu thật:
 
 ```bash
 cd ~/thu-nang-cap \
-  && gunzip -c TEP_SAO_LUU | mysql -u trasua -p tra_sua_thu \
-  && php artisan migrate --force
+  && [ "$(php artisan tinker --execute='echo DB::scalar("select database()");')" = tra_sua_thu ] \
+  && gunzip -t TEP_SAO_LUU \
+  && gunzip -c TEP_SAO_LUU | tail -n 1 | grep -- '-- Dump completed' \
+  && gunzip -c TEP_SAO_LUU | mysql --defaults-file="$HOME/.tra-sua.cnf" tra_sua_thu \
+  && php artisan migrate --force \
+  || echo "LỖI, dừng lại"
 ```
 
 Chạy xong, migration in bảng đối chiếu. Chép lại để so với lần chạy thật:
@@ -263,13 +300,17 @@ Chạy xong, migration in bảng đối chiếu. Chép lại để so với lầ
 cd /var/www/quan-tra-sua && php artisan shop:backup ~/sao-luu/quan-tra-sua
 ```
 
-Thử lại từ đầu. Khối này chỉ xóa cơ sở dữ liệu tạm: tên `tra_sua_thu` ghi thẳng trong lệnh, không phụ thuộc bạn đang đứng ở thư mục nào. Thay `TEP_SAO_LUU_MOI` bằng đường dẫn vừa in ra:
+Thử lại từ đầu. Khối này chỉ xóa cơ sở dữ liệu tạm. Thay `TEP_SAO_LUU_MOI` bằng đường dẫn vừa in ra:
 
 ```bash
-sudo mysql -e "DROP DATABASE tra_sua_thu; CREATE DATABASE tra_sua_thu CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" \
-  && cd ~/thu-nang-cap \
-  && gunzip -c TEP_SAO_LUU_MOI | mysql -u trasua -p tra_sua_thu \
-  && php artisan migrate --force
+cd ~/thu-nang-cap \
+  && [ "$(php artisan tinker --execute='echo DB::scalar("select database()");')" = tra_sua_thu ] \
+  && mysql --defaults-file="$HOME/.tra-sua.cnf" -e "DROP DATABASE tra_sua_thu; CREATE DATABASE tra_sua_thu CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" \
+  && gunzip -t TEP_SAO_LUU_MOI \
+  && gunzip -c TEP_SAO_LUU_MOI | tail -n 1 | grep -- '-- Dump completed' \
+  && gunzip -c TEP_SAO_LUU_MOI | mysql --defaults-file="$HOME/.tra-sua.cnf" tra_sua_thu \
+  && php artisan migrate --force \
+  || echo "LỖI, dừng lại"
 ```
 
 Thử xong thì xóa bản tạm, vì nó có thông tin khách và mật khẩu:
@@ -277,7 +318,7 @@ Thử xong thì xóa bản tạm, vì nó có thông tin khách và mật khẩu
 ```bash
 cd ~
 rm -rf ~/thu-nang-cap
-sudo mysql -e "DROP DATABASE tra_sua_thu;"
+mysql --defaults-file="$HOME/.tra-sua.cnf" -e "DROP DATABASE tra_sua_thu"
 ```
 
 **3. Nâng cấp thật**, bắt buộc có `--kiem-tra`:
@@ -383,17 +424,17 @@ Khôi phục bản sao lưu và quay về bản code trước. Không mất đơ
 
 `deploy.sh` in sẵn hai thứ cần dùng: **Bản code lúc bắt đầu** và **Bản sao lưu**. Lần đầu nâng cấp thì đó là hai dòng bạn đã chép lại. Nếu đã chạy lại script nhiều lần vì lỗi, dùng hai giá trị của **lần chạy đầu tiên**, vì các bản sao lưu sau đó có thể chứa dữ liệu đã đổi dở.
 
-Giữ site ở chế độ bảo trì, thay `BAN_CU` và `TEP_SAO_LUU` bằng hai giá trị trên. Chạy lần lượt từng khối, khối nào có lỗi thì dừng lại.
+Làm mục **Kết nối MySQL cho các lệnh làm tay** nếu chưa có `~/.tra-sua.cnf`. Giữ site ở chế độ bảo trì, thay `BAN_CU` và `TEP_SAO_LUU` bằng hai giá trị trên. Chạy lần lượt từng khối, khối nào có lỗi thì dừng lại.
 
-**1. Nạp thử bản sao lưu vào một cơ sở dữ liệu tạm.** Bước này chưa đụng tới dữ liệu của quán. `mysql` hỏi mật khẩu trong `DB_PASSWORD`:
+**1. Nạp thử bản sao lưu vào một cơ sở dữ liệu tạm.** Bước này chưa đụng tới dữ liệu của quán:
 
 ```bash
 cd /var/www/quan-tra-sua \
   && gunzip -t TEP_SAO_LUU \
   && gunzip -c TEP_SAO_LUU | tail -n 1 | grep -- '-- Dump completed' \
-  && sudo mysql -e "DROP DATABASE IF EXISTS tra_sua_khoi_phuc; CREATE DATABASE tra_sua_khoi_phuc CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON tra_sua_khoi_phuc.* TO 'trasua'@'localhost';" \
-  && gunzip -c TEP_SAO_LUU | mysql -u trasua -p tra_sua_khoi_phuc \
-  && sudo mysql -e "SELECT COUNT(*) AS so_don, MAX(created_at) AS don_cuoi FROM tra_sua_khoi_phuc.orders; SELECT COUNT(*) AS so_mon FROM tra_sua_khoi_phuc.products;" \
+  && mysql --defaults-file="$HOME/.tra-sua.cnf" -e "DROP DATABASE IF EXISTS tra_sua_khoi_phuc; CREATE DATABASE tra_sua_khoi_phuc CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" \
+  && gunzip -c TEP_SAO_LUU | mysql --defaults-file="$HOME/.tra-sua.cnf" tra_sua_khoi_phuc \
+  && mysql --defaults-file="$HOME/.tra-sua.cnf" -e "SELECT COUNT(*) AS so_don, MAX(created_at) AS don_cuoi FROM tra_sua_khoi_phuc.orders; SELECT COUNT(*) AS so_mon FROM tra_sua_khoi_phuc.products;" \
   && echo "Nạp thử được" || echo "NẠP THỬ LỖI, dừng lại"
 ```
 
@@ -409,28 +450,26 @@ cd /var/www/quan-tra-sua \
   && php artisan config:clear
 ```
 
-**3. Xóa dữ liệu hiện tại và nạp bản sao lưu.** Khối này xóa mọi bảng, kể cả bảng do bản mới tạo thêm, và không hoàn tác được. Nó tự dừng trước khi xóa nếu site chưa bảo trì, bản sao lưu không trọn vẹn, mật khẩu sai, hoặc Laravel đang nối tới một cơ sở dữ liệu, máy chủ hay cổng khác. Sửa ba dòng `CSDL`, `MAY`, `CONG` cho khớp `DB_DATABASE`, `DB_HOST`, `DB_PORT` trong `.env` của quán. Khối này hỏi mật khẩu trong `DB_PASSWORD` và thử đăng nhập trước khi xóa:
+**3. Xóa dữ liệu hiện tại và nạp bản sao lưu.** Khối này xóa mọi bảng, kể cả bảng do bản mới tạo thêm, và không hoàn tác được. Sửa `CSDL` thành tên cơ sở dữ liệu của quán. Khối tự dừng trước khi xóa nếu site chưa bảo trì, bản sao lưu hỏng, thiếu hoặc của cơ sở dữ liệu khác, hay lệnh `mysql` và Laravel không cùng nối tới một máy chủ và đúng `CSDL`:
 
 ```bash
 (
   set -euo pipefail
   TEP=TEP_SAO_LUU
   CSDL=tra_sua_shop
-  MAY=127.0.0.1
-  CONG=3306
+  CNF="$HOME/.tra-sua.cnf"
   cd /var/www/quan-tra-sua
   dung() { echo "DỪNG, chưa xóa gì: $1"; exit 1; }
   [ -e storage/framework/down ] || dung "site chưa ở chế độ bảo trì"
   gunzip -t "$TEP" || dung "tệp sao lưu bị hỏng"
-  gunzip -c "$TEP" | tail -n 1 | grep -q -- '-- Dump completed' || dung "bản sao lưu không trọn vẹn"
-  DANG_NOI=$(php artisan tinker --execute='$c = DB::connection(); echo $c->getDatabaseName()."@".$c->getConfig("host").":".$c->getConfig("port");') || dung "không đọc được cấu hình"
-  [ "$DANG_NOI" = "$CSDL@$MAY:$CONG" ] || dung "Laravel đang nối tới $DANG_NOI, không phải $CSDL@$MAY:$CONG"
-  read -rsp "Mật khẩu cơ sở dữ liệu: " MYSQL_PWD < /dev/tty; echo
-  export MYSQL_PWD
-  mysql -h "$MAY" -P "$CONG" -u trasua "$CSDL" -e "SELECT 1" > /dev/null || dung "không đăng nhập được cơ sở dữ liệu"
+  gunzip -c "$TEP" | tail -n 1 | grep -c -- '-- Dump completed' > /dev/null || dung "bản sao lưu không trọn vẹn"
+  gunzip -c "$TEP" | sed -n '1,5p' | grep -c "Database: $CSDL\$" > /dev/null || dung "bản sao lưu không phải của $CSDL"
+  LARAVEL=$(php artisan tinker --execute='echo DB::scalar("select concat_ws(0x20, @@server_uuid, database())");') || dung "Laravel không nối được cơ sở dữ liệu"
+  LENH=$(mysql --defaults-file="$CNF" "$CSDL" -N -e 'select concat_ws(0x20, @@server_uuid, database())') || dung "lệnh mysql không nối được $CSDL"
+  [ -n "$LARAVEL" ] && [ "$LARAVEL" = "$LENH" ] || dung "Laravel đang nối tới [$LARAVEL], còn lệnh mysql tới [$LENH]"
   php artisan db:wipe --force || { echo "XÓA LỖI, có thể đã mất một phần. Chạy lại đúng khối này."; exit 1; }
-  gunzip -c "$TEP" | mysql -h "$MAY" -P "$CONG" -u trasua "$CSDL" || { echo "CHƯA NẠP XONG, cơ sở dữ liệu đang trống hoặc thiếu. Chạy lại đúng khối này."; exit 1; }
-  echo "Đã khôi phục $CSDL@$MAY:$CONG"
+  gunzip -c "$TEP" | mysql --defaults-file="$CNF" "$CSDL" || { echo "CHƯA NẠP XONG, cơ sở dữ liệu đang trống hoặc thiếu. Chạy lại đúng khối này."; exit 1; }
+  echo "Đã khôi phục $LENH"
 )
 ```
 
@@ -446,10 +485,11 @@ sudo chown -R www-data:www-data storage bootstrap/cache
 sudo chmod -R ug+rwx storage bootstrap/cache
 ```
 
-Vào site bằng link bí mật, xem thực đơn và vài đơn gần nhất. Đúng rồi thì `php artisan up`, rồi xóa cơ sở dữ liệu tạm vì nó có thông tin khách:
+Vào site bằng link bí mật, xem thực đơn và vài đơn gần nhất. Đúng rồi thì `php artisan up`, rồi xóa cơ sở dữ liệu tạm và tệp kết nối, vì chúng có thông tin khách và mật khẩu:
 
 ```bash
-sudo mysql -e "DROP DATABASE IF EXISTS tra_sua_khoi_phuc;"
+mysql --defaults-file="$HOME/.tra-sua.cnf" -e "DROP DATABASE IF EXISTS tra_sua_khoi_phuc"
+rm -f ~/.tra-sua.cnf
 ```
 
 Chưa chạy lại `./deploy.sh` cho tới khi có bản sửa lỗi trên repo, vì script sẽ kéo đúng bản vừa bỏ về.
