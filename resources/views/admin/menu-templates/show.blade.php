@@ -14,7 +14,7 @@
     `novalidate`: ô giá của món không chọn hay nhóm không tạo mà để trống thì trình duyệt chặn gửi, dù không cần tới.
     Không tắt `autocomplete` như các form khác, để bấm lùi thì trình duyệt trả lại những gì đã gõ.
 --}}
-<form action="{{ route('admin.menu-templates.store', $key) }}" method="POST" class="max-w-4xl" novalidate data-menu-template="{{ route('admin.menu-templates.preview', $key) }}">
+<form action="{{ route('admin.menu-templates.store', $key) }}" method="POST" class="max-w-4xl" novalidate data-lock data-menu-template="{{ route('admin.menu-templates.preview', $key) }}">
     @csrf
     <input type="hidden" name="version" value="{{ $draft->version() }}">
     <div class="space-y-5">

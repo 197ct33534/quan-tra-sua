@@ -4,7 +4,7 @@
     @foreach(\App\Services\PendingProducts::reasons($pending['products']) as $reason)
         <p class="font-semibold text-sate-ink">{{ $reason }}</p>
     @endforeach
-    <form action="{{ route('admin.menu-templates.open') }}" method="POST" class="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <form action="{{ route('admin.menu-templates.open') }}" method="POST" class="flex flex-wrap items-center gap-x-4 gap-y-2" data-lock>
         @csrf
         <input type="hidden" name="version" value="{{ $pending['version'] }}">
         @if($pending['ready'])

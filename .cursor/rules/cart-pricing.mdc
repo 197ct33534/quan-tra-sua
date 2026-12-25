@@ -10,6 +10,9 @@ Mọi câu hỏi cho khách (size, đường, đá, độ cay, topping, cốt b�
 
 - Nhóm chọn một hoặc chọn nhiều (`is_multiple`), bắt buộc hoặc không (`is_required`), tối đa `max_select` (null là không giới hạn). `product_id` null là nhóm dùng chung, có giá trị là nhóm riêng của món đó.
 - `OptionSelection::resolve()` là nơi duy nhất kiểm tra lựa chọn và tạo bản chụp. Bản chụp dùng chung cho dòng giỏ và `order_items.options`: `group_id, group, multiple, id, name, label, price`.
+- Mẫu thực đơn theo ngành nằm ở `config/menu_templates`, mẫu nhóm ở `config/option_presets.php`. Không đưa thẳng mảng mẫu vào `OptionGroupWriter::save()`: phải qua `OptionGroupWriter::fromPreset()`, nếu không mọi lựa chọn thành hết hàng và không có mặc định mà không báo lỗi. `MenuDraft` dựng món chưa lưu cho cả trang xem trước lẫn bước lưu; giá và tình trạng tính bằng hàm của `Product`, không viết lại.
+- Mẫu không bao giờ sửa, gắn thêm hay bật tắt thứ đang có. Nhóm dùng chung trùng tên chỉ được chọn sẵn khi là nhóm tương đương duy nhất.
+- Món từ mẫu chờ bật bán nằm ở dòng `menu_template_pending` của bảng `settings` (`PendingProducts`). Chỗ nào bật được một món (`is_available` thành true) thì phải gọi `PendingProducts::forget()` trong cùng giao dịch, để nút bật bán cùng lúc không bật lại món nhân viên đã tắt.
 - Bản chụp có hai cách ghi. `OrderItem::customerLine()` và `billLines()` là chữ cho khách, gồm tên nhóm và tên đầy đủ. `OrderItem::variantLine()` là chữ in cho tem, bàn đơn, Telegram, Zalo. Trang nào khách thấy thì không dùng chữ in (`label`). Script trang món dựng cùng dòng bằng `resources/js/choice-line.js`; hai bên cùng chạy theo `tests/fixtures/choice-lines.json`.
 - `is_default` chỉ có ở nhóm chọn một, bắt buộc. Mặc định đã hết thì khách tự chọn, không lấy lựa chọn khác thay. Chỉ thêm nhanh và đặt lại đơn cũ được tự lấy mặc định.
 - Nhóm bắt buộc hết sạch lựa chọn (`Product::blockedGroup()`) thì món chưa mua được.

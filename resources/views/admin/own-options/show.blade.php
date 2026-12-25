@@ -26,7 +26,7 @@
         <p class="panel p-8 text-center">Danh mục này không còn món nào có lựa chọn {{ $option }}.</p>
     @else
         {{-- `form_end` phải là ô cuối cùng của form: thiếu nó nghĩa là máy chủ chưa nhận đủ. --}}
-        <form action="{{ route('admin.own-options.update') }}" method="POST" autocomplete="off" data-switch-many>
+        <form action="{{ route('admin.own-options.update') }}" method="POST" autocomplete="off" data-switch-many data-lock>
             @csrf @method('PUT')
             <input type="hidden" name="group" value="{{ $group }}">
             <input type="hidden" name="option" value="{{ $option }}">

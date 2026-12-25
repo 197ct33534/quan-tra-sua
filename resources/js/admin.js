@@ -98,6 +98,14 @@ function watchCategories(form, selector) {
     return checkCategories;
 }
 
+// Bấm hai lần thì lần sau bị báo là danh sách vừa đổi. Chờ trình duyệt lấy xong dữ liệu rồi mới khóa, vì nút mang theo giá trị của nó.
+function lockAfterSubmit(form) {
+    const buttons = form.querySelectorAll('button');
+    form.addEventListener('submit', () => setTimeout(() => buttons.forEach((button) => { button.disabled = true; })));
+    window.addEventListener('pageshow', () => buttons.forEach((button) => { button.disabled = false; }));
+}
+document.querySelectorAll('[data-lock]').forEach(lockAfterSubmit);
+
 // Bật tắt lựa chọn riêng của nhiều món: số trên nút là số món đang chọn, một món có hai nhóm trùng tên chỉ tính một.
 const switchForm = document.querySelector('[data-switch-many]');
 if (switchForm) {
@@ -109,9 +117,6 @@ if (switchForm) {
     watchCategories(switchForm, '[name="ids[]"]');
     switchForm.addEventListener('change', showCount);
     showCount();
-    // Bấm hai lần thì lần sau bị báo là danh sách vừa đổi. Chờ trình duyệt lấy xong dữ liệu rồi mới khóa, vì nút mang theo Tắt hay Bật.
-    switchForm.addEventListener('submit', () => setTimeout(() => buttons.forEach((button) => { button.disabled = true; })));
-    window.addEventListener('pageshow', () => buttons.forEach((button) => { button.disabled = false; }));
 }
 
 // Mẫu theo ngành: sửa giá hay đổi nhóm thì máy chủ tính lại giá khách trả và tình trạng. Chỉ thay phần đó, không đụng ô đang gõ.
@@ -120,7 +125,6 @@ if (templateForm) {
     const product = '[type="checkbox"][name^="products["]';
     const create = templateForm.querySelector('[data-create]');
     const stale = templateForm.querySelector('[data-stale]');
-    const buttons = templateForm.querySelectorAll('.save-actions button');
     const showCount = () => { create.textContent = `Tạo ${templateForm.querySelectorAll(`${product}:checked`).length} món`; };
     const recalculate = askLatest(async () => {
         const response = await fetch(templateForm.dataset.menuTemplate, {
@@ -146,11 +150,8 @@ if (templateForm) {
     const checkCategories = watchCategories(templateForm, product);
     templateForm.addEventListener('change', showCount);
     templateForm.addEventListener('input', recalculate);
-    // Chờ trình duyệt lấy xong dữ liệu rồi mới khóa, như trang bật tắt nhiều món.
-    templateForm.addEventListener('submit', () => setTimeout(() => buttons.forEach((button) => { button.disabled = true; })));
     // Tải lại hay bấm lùi thì trình duyệt có thể vừa trả lại những gì đã gõ, khác với những gì máy chủ đã tính.
     window.addEventListener('pageshow', () => {
-        buttons.forEach((button) => { button.disabled = false; });
         checkCategories();
         showCount();
         recalculate();
