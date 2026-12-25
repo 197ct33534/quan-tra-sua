@@ -47,9 +47,7 @@ class ProductController extends Controller
     {
         DB::transaction(function () use ($request, $product) {
             $product->update(['is_available' => $request->boolean('available')]);
-            if ($product->is_available) {
-                $this->pending->forget($product->id);
-            }
+            $this->pending->forget($product->id);
         });
 
         return response()->json(['is_available' => $product->is_available]);
@@ -161,6 +159,7 @@ class ProductController extends Controller
             // Trước khi lưu ảnh và món: thiếu nhóm thì dừng mà không để lại gì.
             $shared = $this->lockSharedGroups($data['groups'] ?? []);
             $oldImage = $product->image;
+            $wasOnSale = $product->is_available;
             unset($data['image']);
             if ($request->hasFile('image')) {
                 $data['image'] = $stored = $request->file('image')->store('products', 'public');
@@ -171,7 +170,7 @@ class ProductController extends Controller
             } catch (UniqueConstraintViolationException) {
                 $request->refuseStale();
             }
-            if ($id && $product->is_available) {
+            if ($id && ($wasOnSale || $product->is_available)) { // chỉ sửa giá, ảnh thì món vẫn chờ bật
                 $this->pending->forget($id);
             }
 

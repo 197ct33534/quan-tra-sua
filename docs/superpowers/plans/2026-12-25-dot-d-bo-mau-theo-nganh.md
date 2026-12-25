@@ -159,8 +159,8 @@ return [
 - Trang xem trước là `admin.menu-templates.show` với tham số `key` (Task 5). Nhánh này khai báo tạm route đó để chuyển hướng được, khi ghép giữ bản của Task 5.
 - `MenuTemplateWriter::save(MenuDraft $draft, bool $open)`: trả về món đã tạo, số danh mục, số nhóm mới, các món không bật được kèm lý do.
 - `UniqueSlug::for(string $model, string $name, ?int $ignoreId = null): string`: gộp hai hàm `uniqueSlug` đang trùng nhau.
-- `PendingProducts`: danh sách món chờ bật bán của cả quán, lưu JSON `{names: list<string>, ids: list<int>}` ở dòng `menu_template_pending` của bảng `settings`. `add(string $template, array $ids)`, `forget(int $id)`, `clear()`, `panel(): ?array` (tên mẫu, món kèm giá và tình trạng, số bật được, `version`; món đã xóa tự rơi ra; null khi không còn món nào), `open(string $version)`. Áp dụng thêm mẫu khác thì nối thêm.
-- Nơi bật được một món chỉ có `ProductController::availability`, `saveProduct` và `PendingProducts::open`. Cả ba gỡ món khỏi danh sách trong cùng giao dịch, và khóa theo cùng thứ tự: dòng món trước, dòng `settings` sau. Không có danh sách chờ thì `availability` không khóa gì thêm.
+- `PendingProducts`: danh sách món chờ bật bán của cả quán, lưu JSON `{id món: tên mẫu}` ở dòng `menu_template_pending` của bảng `settings`. `add(string $template, array $ids)`, `forget(int $id)`, `dismiss(string $version)`, `panel(): ?array` (tên mẫu, món kèm giá và tình trạng, số bật được, `version`; món đã xóa tự rơi ra; null khi không còn món nào), `open(string $version)`. Áp dụng thêm mẫu khác thì nối thêm.
+- Nơi bật tắt được một món chỉ có `ProductController::availability`, `saveProduct` và `PendingProducts::open`. Cả ba gỡ món khỏi danh sách trong cùng giao dịch, và khóa theo cùng thứ tự: dòng món trước, dòng `settings` sau. Không có danh sách chờ thì `availability` không khóa gì thêm.
 
 - [ ] **Step 1: Viết `MenuTemplateApplyTest`**
 
@@ -219,7 +219,7 @@ return [
 
 - [ ] **`MenuTemplateJourneyTest`**, chạy cho cả sáu mẫu, đi bằng đúng HTML máy chủ trả về: quán trống → mở trang xem trước → gửi form với "Bán ngay" → thực đơn của khách có đủ món → thêm nhanh từng món → đặt hàng → đơn đúng tiền và đúng chữ cho khách → trang tem có đủ chữ in. Mọi món đều `ready`. Rồi áp dụng lần hai: mọi món đều ghi đã có.
 - [ ] **Hai mẫu trong một quán:** trà sữa rồi cà phê (dùng chung Đường), phở rồi bánh mì (không dùng chung gì), trà sữa rồi pizza (hai nhóm topping riêng). Dữ liệu của mẫu đầu không đổi.
-- [ ] Toàn bộ test trên SQLite, so với danh sách. Các lớp mới cùng `AdminOptionGroupTest`, `AdminCopyTest`, `CheckoutConfirmTest` trên MySQL 8 tạm. Hai tiến trình PHP thật cùng áp dụng một mẫu trên MySQL tạm, 20 lượt: luôn đúng một bộ món, không lỗi 500. Đồng bộ bằng một kết nối thứ ba giữ `LOCK TABLES categories READ`: cả hai đọc xong thực đơn rồi cùng dừng ở câu ghi đầu tiên, nhả ra là cùng ghi. Bỏ khóa của ứng dụng thì lượt nào cũng phải hỏng.
+- [ ] Toàn bộ test trên SQLite, so với danh sách. Các lớp mới cùng `AdminOptionGroupTest`, `AdminCopyTest`, `CheckoutConfirmTest` trên MySQL 8 tạm. Hai tiến trình PHP thật cùng áp dụng một mẫu trên MySQL tạm, 20 lượt: luôn đúng một bộ món, không lỗi 500. Đồng bộ bằng một kết nối thứ ba giữ `LOCK TABLES categories READ`: cả hai đọc xong thực đơn rồi cùng dừng ở câu ghi đầu tiên, nhả ra là cùng ghi. **Đính chính sau khi thử:** bỏ khóa thì phép thử này vẫn đúng một bộ món, vì cột `slug` duy nhất là lớp chặn thứ hai (người đến sau bị từ chối, không lỗi 500). Bằng chứng khóa có tác dụng là `MenuTemplateRaceTest`: bỏ khóa thì hỏng ngay lượt đầu.
 - [ ] Trình duyệt, 375 px và 1440 px: từ quán trống tới đơn đầu tiên với mẫu phở; quán trà sữa thêm mẫu bánh mì và pizza; ba tình trạng xanh, vàng, đỏ đổi khi chọn nhóm; tắt JavaScript rồi làm lại. Tem bánh kem đủ chữ. Không lỗi console.
 - [ ] Tài liệu: cách dùng mẫu, cách thêm một ngành mới (một file, chạy `MenuTemplateContentTest`), quy tắc không ghi đè.
 - [ ] Soát độc lập từng nhánh và toàn bộ trước khi xin gộp.

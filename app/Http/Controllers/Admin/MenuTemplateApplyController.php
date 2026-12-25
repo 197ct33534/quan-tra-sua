@@ -54,16 +54,15 @@ class MenuTemplateApplyController extends Controller
     public function open(Request $request, PendingProducts $pending): RedirectResponse
     {
         $response = redirect()->route('admin.products.index');
+        $stale = 'Danh sách vừa thay đổi. Bạn xem lại rồi bấm lại nhé.';
+        $version = is_string($request->input('version')) ? $request->input('version') : '';
         if ($request->boolean('dismiss')) {
-            $pending->clear();
-
-            return $response;
+            return $pending->dismiss($version) ? $response : $response->with('error', $stale);
         }
-        $version = $request->input('version');
-        $products = $pending->open(is_string($version) ? $version : '');
+        $products = $pending->open($version);
 
         return $products->isEmpty()
-            ? $response->with('error', 'Danh sách vừa thay đổi. Bạn xem lại rồi bấm lại nhé.')
+            ? $response->with('error', $stale)
             : $response->with('success', "Đã bật bán {$products->count()} món: ".Text::names($products->pluck('name')).'.');
     }
 }

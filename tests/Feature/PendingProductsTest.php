@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
 use Tests\Concerns\PostsTemplateForms;
 use Tests\Concerns\ReadsForms;
 use Tests\TestCase;
@@ -142,12 +144,34 @@ class PendingProductsTest extends TestCase
         $this->assertSame(['Phở bò' => true, 'Phở gà' => false, 'Bún riêu' => false], $this->states());
     }
 
+    /** Khung mở từ trước không có món của mẫu vừa áp dụng, nên bỏ cả danh sách là bỏ thứ chưa ai thấy. */
+    public function test_later_from_an_old_page_does_not_drop_products_nobody_saw(): void
+    {
+        $this->as('admin')->apply();
+        $version = $this->version();
+        $this->apply(key: 'banh-mi');
+
+        $later = fn (array $data) => $this->post(route('admin.menu-templates.open'), ['dismiss' => '1'] + $data);
+        $later(['version' => $version])->assertSessionHas('error', self::STALE);
+        $later([])->assertSessionHas('error', self::STALE);
+        $this->get(route('admin.products.index'))->assertSeeText('5 món vừa tạo từ mẫu Phở, bún và Bánh mì');
+
+        $version = $this->version();
+        $later(['version' => $version])->assertSessionMissing('error');
+        $later(['version' => $version])->assertSessionMissing('error'); // bấm hai lần
+        $this->get(route('admin.products.index'))->assertDontSeeText(self::PANEL);
+    }
+
     public function test_a_second_template_joins_the_offer_and_names_of_finished_ones_leave(): void
     {
         $this->as('admin')->apply();
         $this->apply(key: 'banh-mi');
         $this->get(route('admin.products.index'))
             ->assertSeeText('5 món vừa tạo từ mẫu Phở, bún và Bánh mì đang tắt bán: Phở bò 50.000đ, Phở gà 45.000đ, Bún riêu 40.000đ, Bánh mì thịt 20.000đ, Bánh mì trứng 15.000đ.');
+
+        // Bật hết món của mẫu đầu thì tên mẫu đó rời khung.
+        array_map(fn (string $name) => $this->toggle($name, true), ['Phở bò', 'Phở gà', 'Bún riêu']);
+        $this->get(route('admin.products.index'))->assertSeeText('2 món vừa tạo từ mẫu Bánh mì đang tắt bán:');
 
         // Cả lượt trước đã bị xóa hết chứ không được bật, nên danh sách vẫn còn id cũ.
         Product::query()->delete();
@@ -194,6 +218,16 @@ class PendingProductsTest extends TestCase
                 $test->as('staff')->toggle('Phở bò', true);
                 $test->toggle('Phở bò', false);
             }],
+            // Bấm tắt được là trang của họ từng thấy món đang bán.
+            'nhân viên bấm tắt khi món đã tắt' => [fn (self $test) => $test->as('staff')->toggle('Phở bò', false)],
+            'bật thẳng trong cơ sở dữ liệu, nhân viên tắt' => [function (self $test) {
+                $test->product('Phở bò')->update(['is_available' => true]);
+                $test->as('staff')->toggle('Phở bò', false);
+            }],
+            'bật thẳng trong cơ sở dữ liệu, chủ quán tắt bằng form món' => [function (self $test) {
+                $test->product('Phở bò')->update(['is_available' => true]);
+                $test->saveForm('Phở bò', ['is_available' => '0']);
+            }],
         ];
     }
 
@@ -214,7 +248,7 @@ class PendingProductsTest extends TestCase
         $this->assertSame(['Phở bò' => false, 'Phở gà' => true, 'Bún riêu' => true], $this->states());
     }
 
-    /** Bật thẳng trong cơ sở dữ liệu thì không ai gỡ món khỏi danh sách. */
+    /** Bật thẳng trong cơ sở dữ liệu thì món còn trong danh sách cho tới khi có người tắt nó. */
     public function test_products_already_on_sale_are_not_counted(): void
     {
         $this->as('admin')->apply();
@@ -228,7 +262,6 @@ class PendingProductsTest extends TestCase
     {
         $this->as('admin')->apply();
         $this->saveForm('Phở bò', ['price' => '52000']);
-        $this->toggle('Phở bò', false);
 
         $this->get(route('admin.products.index'))->assertSeeText('3 món vừa tạo từ mẫu Phở, bún đang tắt bán: Phở bò 52.000đ');
         $this->open($this->version())->assertSessionHas('success');
@@ -309,6 +342,33 @@ class PendingProductsTest extends TestCase
         $this->assertSame($before, $pending());
     }
 
+    #[TestWith(['5'])]
+    #[TestWith(['"x"'])]
+    #[TestWith(['true'])]
+    #[TestWith(['[["a"]]'])]
+    #[TestWith(['{"names":["a"],"ids":[1]}'])]
+    #[TestWith(['{"1":'])]
+    public function test_a_damaged_list_only_loses_the_offer(string $value): void
+    {
+        $this->as('admin')->apply();
+        DB::table('settings')->where('key', 'menu_template_pending')->update(['value' => $value]);
+
+        $this->get(route('admin.products.index'))->assertOk()->assertDontSeeText(self::PANEL);
+        $this->toggle('Phở bò', true);
+        $this->apply(key: 'banh-mi')->assertSessionHas('success');
+        $this->get(route('admin.products.index'))->assertSeeText('2 món vừa tạo từ mẫu Bánh mì đang tắt bán:');
+    }
+
+    /** Món đã bật mà danh sách chưa kịp gỡ thì lần bật cùng lúc sau có thể bật lại món nhân viên đã tắt. */
+    public function test_a_product_is_not_switched_when_the_list_cannot_be_updated(): void
+    {
+        $this->as('admin')->apply();
+        $this->partialMock(PendingProducts::class, fn ($mock) => $mock->shouldReceive('forget')->andThrow(new RuntimeException('hỏng')));
+
+        $this->postJson(route('admin.products.availability', $this->product('Phở bò')), ['available' => true])->assertStatus(500);
+        $this->assertFalse($this->product('Phở bò')->is_available);
+    }
+
     /**
      * Mọi nơi bật món đều khóa dòng món rồi mới tới danh sách chờ, nên không khóa chéo nhau. Câu đọc thường đầu tiên trong
      * giao dịch chốt ảnh chụp dữ liệu của MySQL, nên hai câu khóa phải đứng trước.
@@ -374,7 +434,7 @@ class PendingProductsTest extends TestCase
         $this->assertCount(3, $on, implode("\n", $on));
         $this->assertStringStartsWith('update products set is_available', $on[1]);
         $this->assertSame('select value from settings where key = ? limit 1', $on[2]);
-        $this->assertCount(2, $switch(false)); // tắt món thì không cần hỏi danh sách chờ
+        $this->assertCount(3, $switch(false));
     }
 
     public function test_the_products_page_costs_the_same_however_many_products_are_waiting(): void
@@ -389,7 +449,7 @@ class PendingProductsTest extends TestCase
 
         $this->as('staff');
         $staff = $count();
-        $this->as('admin')->post(route('admin.menu-templates.open'), ['dismiss' => '1']);
+        $this->as('admin')->post(route('admin.menu-templates.open'), ['dismiss' => '1', 'version' => $this->version()]);
         $this->assertSame($one - 4, $count()); // món, danh mục, nhóm, lựa chọn
         $this->as('staff');
         $this->assertSame($staff, $count());

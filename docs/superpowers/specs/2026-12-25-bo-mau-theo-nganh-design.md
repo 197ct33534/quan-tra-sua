@@ -80,7 +80,7 @@ Bún   Quán đã có danh mục này, đang ẩn    [✓] Chọn cả danh mụ
 Bạn xem lại giá và ảnh trước nhé.     [Bật bán 6 món]  Để sau
 ```
 
-- Chỉ đụng tới đúng những món vừa tạo và **chưa từng được bật bán**. Ai bật một món, bằng công tắc hay form món, ở bất kỳ phiên nào, thì món đó ra khỏi danh sách ngay trong cùng giao dịch và không quay lại nữa. Nhờ vậy chủ quán bật thử Phở bò, nhân viên hết thịt nên tắt đi, thì nút này không bật lại Phở bò.
+- Chỉ đụng tới đúng những món vừa tạo và **chưa từng được bật bán**. Ai bật hoặc tắt một món, bằng công tắc hay form món, ở bất kỳ phiên nào, thì món đó ra khỏi danh sách ngay trong cùng giao dịch và không quay lại nữa. Chỉ sửa giá, ảnh thì món vẫn chờ. Nhờ vậy chủ quán bật thử Phở bò, nhân viên hết thịt nên tắt đi, thì nút này không bật lại Phở bò.
 - Danh sách chờ là của cả quán, nằm trong bảng `settings` đang có (`menu_template_pending`), không nằm trong phiên đăng nhập: phiên của chủ quán không biết được phiên của nhân viên đã làm gì. Trình duyệt không gửi id lên.
 - Khung mang mã phiên bản của những gì đang hiện: từng món, tên, giá, danh mục, tình trạng. Bấm nút mà có gì đã đổi thì không bật món nào, báo `Danh sách vừa thay đổi. Bạn xem lại rồi bấm lại nhé.` như trang bật tắt nhiều món.
 - Món đỏ không được bật, số trên nút không tính món đó, và khung nêu lý do. Sửa xong thì khung tự tính lại.

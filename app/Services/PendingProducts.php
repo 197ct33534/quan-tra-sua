@@ -13,12 +13,12 @@ use Illuminate\Support\Str;
  * Món vừa tạo từ mẫu và chưa từng được bật bán, để chủ quán bật cùng lúc. Danh sách là của cả quán chứ không của phiên:
  * phiên của chủ quán không biết nhân viên vừa bật rồi tắt món nào.
  *
- * Nơi nào bật một món cũng phải gọi forget() trong cùng giao dịch, sau khi đã khóa dòng món. Luôn khóa món trước,
- * danh sách sau, để hai bên chờ nhau chứ không khóa chéo.
+ * Nơi nào bật hay tắt một món cũng phải gọi forget() trong cùng giao dịch, sau khi đã khóa dòng món. Tắt cũng gọi, vì món
+ * có thể đã được bật bằng đường không qua đây. Luôn khóa món trước, danh sách sau, để hai bên chờ nhau chứ không khóa chéo.
  */
 class PendingProducts
 {
-    /** Dòng trong bảng settings: `{names: list<string>, ids: list<int>}`, hoặc null khi không còn món nào. */
+    /** Dòng trong bảng settings: id món => tên mẫu, hoặc null khi không còn món nào. */
     private const KEY = 'menu_template_pending';
 
     public function __construct(private ShopSettings $settings) {}
@@ -26,24 +26,29 @@ class PendingProducts
     /** Gọi trong giao dịch tạo món. */
     public function add(string $template, array $ids): void
     {
-        $pending = $this->read(lock: true);
-        // Món của lượt trước đã bị xóa thì bỏ luôn, để tên mẫu cũ không còn đi theo.
-        $left = Product::whereKey($pending['ids'])->orderBy('id')->pluck('id')->all();
-        $this->write([...($left ? $pending['names'] : []), $template], [...$left, ...$ids]);
+        $this->write($this->read(lock: true) + array_fill_keys($ids, $template));
     }
 
-    /** Món vừa được bật. Không nằm trong danh sách thì chỉ tốn một câu đọc và không khóa gì. */
+    /** Món vừa được bật hay tắt. Không nằm trong danh sách thì chỉ tốn một câu đọc và không khóa gì. */
     public function forget(int $id): void
     {
-        if (in_array($id, $this->read()['ids'], true)) {
-            $pending = $this->read(lock: true);
-            $this->write($pending['names'], array_diff($pending['ids'], [$id]));
+        if (isset($this->read()[$id])) {
+            $this->write(array_diff_key($this->read(lock: true), [$id => true]));
         }
     }
 
-    public function clear(): void
+    /** "Để sau". False khi khung đã có thêm thứ chủ quán chưa nhìn thấy. */
+    public function dismiss(string $version): bool
     {
-        $this->write([], []);
+        return DB::transaction(function () use ($version) {
+            $panel = $this->describe($this->read(lock: true));
+            if ($panel && $panel['version'] !== $version) {
+                return false;
+            }
+            $this->write([]);
+
+            return true;
+        });
     }
 
     /**
@@ -65,7 +70,7 @@ class PendingProducts
     public function open(string $version): Collection
     {
         // Phải biết khóa món nào trước khi mở giao dịch: câu đọc thường đầu tiên ở trong đó chốt ảnh chụp dữ liệu của MySQL.
-        $ids = $this->read()['ids'];
+        $ids = array_keys($this->read());
 
         return DB::transaction(function () use ($ids, $version) {
             Product::whereKey($ids)->orderBy('id')->lockForUpdate()->pluck('id');
@@ -77,7 +82,7 @@ class PendingProducts
             }
             $open = $panel['products']->where('state', '!=', 'blocked')->pluck('product');
             Product::whereKey($open->pluck('id'))->update(['is_available' => true]);
-            $this->write($pending['names'], array_diff($pending['ids'], $open->pluck('id')->all()));
+            $this->write(array_diff_key($pending, $open->keyBy('id')->all()));
 
             return $open;
         }, 3);
@@ -96,16 +101,17 @@ class PendingProducts
             ->values()->all();
     }
 
+    /** @param  array<int, string>  $pending */
     private function describe(array $pending): ?array
     {
-        if (! $pending['ids']) {
+        if (! $pending) {
             return null;
         }
-        $rows = Product::whereKey($pending['ids'])->where('is_available', false)->with(['category', 'optionGroups.options'])->orderBy('id')->get()
+        $rows = Product::whereKey(array_keys($pending))->where('is_available', false)->with(['category', 'optionGroups.options'])->orderBy('id')->get()
             ->toBase()->map(fn (Product $product) => ['product' => $product] + MenuDraft::state($product, $product->category));
 
         return $rows->isEmpty() ? null : [
-            'template' => collect($pending['names'])->join(', ', ' và '),
+            'template' => $rows->map(fn (array $row) => $pending[$row['product']->id])->unique()->join(', ', ' và '),
             'products' => $rows,
             'ready' => $rows->where('state', '!=', 'blocked')->count(),
             'version' => Digest::of($rows->map(fn (array $row) => [
@@ -114,21 +120,24 @@ class PendingProducts
         ];
     }
 
-    /** @return array{names: list<string>, ids: list<int>} */
+    /** @return array<int, string> */
     private function read(bool $lock = false): array
     {
         return $this->decode(DB::table('settings')->where('key', self::KEY)->when($lock, fn ($query) => $query->lockForUpdate())->value('value'));
     }
 
+    /** @return array<int, string> */
     private function decode(?string $value): array
     {
-        return json_decode((string) $value, true) ?: ['names' => [], 'ids' => []];
+        $pending = json_decode((string) $value, true);
+
+        // Dòng này hỏng thì trang Món vẫn phải mở được, chỉ mất khung.
+        return array_filter(is_array($pending) ? $pending : [], fn ($name, $id) => is_int($id) && is_string($name), ARRAY_FILTER_USE_BOTH);
     }
 
-    private function write(array $names, array $ids): void
+    private function write(array $pending): void
     {
-        $this->settings->save([self::KEY => $ids
-            ? json_encode(['names' => array_values(array_unique($names)), 'ids' => array_values($ids)], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)
-            : null]);
+        // Luôn là đối tượng JSON: id liền nhau từ 0 thì json_encode ra danh sách và mất id.
+        $this->settings->save([self::KEY => $pending ? json_encode((object) $pending, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) : null]);
     }
 }
