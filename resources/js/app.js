@@ -1,3 +1,5 @@
+import { customerLine } from './choice-line.js';
+
 const vnd = (amount) => new Intl.NumberFormat('vi-VN').format(amount) + 'đ';
 
 // Chỉ tự tải lại trang chủ và thực đơn, tránh làm mất lựa chọn món hoặc thông tin thanh toán.
@@ -135,7 +137,7 @@ document.addEventListener('click', (event) => {
     savingNote.then(() => target.click());
 }, true);
 
-// Trang món: tem và giá đổi theo lựa chọn. Dòng chữ phải khớp OrderItem::variantLine().
+// Trang món: tem và giá đổi theo lựa chọn. Dòng chữ phải khớp OrderItem::customerLine().
 const product = document.querySelector('[data-product]');
 if (product) {
     const quantity = product.querySelector('#qty');
@@ -148,10 +150,9 @@ if (product) {
     }));
     const render = (lock = true) => {
         const count = Math.min(50, Math.max(1, parseInt(quantity.value, 10) || 1));
-        const parts = [];
+        const chosen = [];
         let fees = 0;
         let from = '';
-        let last = null;
         groups.forEach(({ name, multiple, required, max, inputs }) => {
             const picked = inputs.filter((el) => el.checked && el.value !== '');
             // Đủ số tối đa thì khóa các ô còn lại, bỏ bớt một ô là mở lại.
@@ -165,12 +166,9 @@ if (product) {
                 return;
             }
             fees += picked.reduce((sum, el) => sum + Number(el.dataset.fee), 0);
-            const labels = picked.map((el) => el.dataset.label).join(', ');
-            if (multiple && last === name) parts[parts.length - 1] += `, ${labels}`;
-            else parts.push(multiple ? `${name} ${labels}` : labels);
-            last = multiple ? name : null;
+            chosen.push({ name, multiple, names: picked.map((el) => el.dataset.name) });
         });
-        const line = parts.join(' | ');
+        const line = customerLine(chosen);
         product.querySelectorAll('[data-tem-line]').forEach((el) => { el.textContent = line; });
         product.querySelectorAll('[data-tem-corner]').forEach((el) => { el.textContent = `× ${count}`; });
         const total = from + vnd((Number(product.dataset.price) + fees) * count);

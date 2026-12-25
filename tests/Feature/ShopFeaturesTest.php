@@ -240,7 +240,7 @@ class ShopFeaturesTest extends TestCase
         $this->actingAs($customer)->get('/don-hang')->assertSee('Đặt lại');
         $this->post($url)->assertRedirect(route('cart.index'))->assertSessionHas('error', fn ($m) => str_contains($m, 'Cam') && str_contains($m, 'Đào kem'));
         $this->assertSame(68000, app(CartService::class)->subtotal());
-        $this->get('/gio-hang')->assertSee('30% Đường')->assertSee('Không đá');
+        $this->get('/gio-hang')->assertSee('Đường: 30%')->assertSee('Không đá');
     }
 
     public function test_cart_quick_add_edit_and_failed_merge_are_atomic(): void

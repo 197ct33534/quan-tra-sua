@@ -122,7 +122,7 @@ class CartService
     public static function rowLine(array $item): string
     {
         if (isset($item['options'])) {
-            return OrderItem::variantLine($item);
+            return OrderItem::customerLine($item);
         }
 
         return collect([$item['size_label'] ?? null, $item['sugar_label'] ?? null, $item['ice_label'] ?? null, $item['spice_label'] ?? null,
@@ -195,30 +195,46 @@ class CartService
         return compact('changes', 'error', 'errors', 'products');
     }
 
-    /**
-     * So một dòng trước và sau khi đọc lại từ thực đơn: tên món, nhóm chọn nhiều, lựa chọn, đơn giá.
-     * Lựa chọn được gọi bằng tên khách đã chọn trên trang món, chữ in chỉ nêu khi riêng nó đổi.
-     *
-     * @return list<array{name: string, old: int|string, new: int|string}>
-     */
+    /** @return list<array{name: string, old: int|string, new: int|string}> Một dòng trước và sau khi đọc lại từ thực đơn. */
     protected function rowChanges(array $before, array $after): array
+    {
+        $changes = self::renames($before, $after);
+        if ($before['unit_price'] !== $after['unit_price']) {
+            $changes[] = ['name' => $after['name'], 'old' => $before['unit_price'], 'new' => $after['unit_price']];
+        }
+
+        return $changes;
+    }
+
+    /**
+     * Tên món, nhóm và lựa chọn đã đổi giữa hai bản chụp có cùng các id lựa chọn, viết đúng như khách đọc.
+     * Chữ in đổi thì không nêu vì khách không thấy.
+     *
+     * @param  array{name: string, options: list<array>}  $before
+     * @param  array{name: string, options: list<array>}  $after
+     * @return list<array{name: string, old: string, new: string}>
+     */
+    public static function renames(array $before, array $after): array
     {
         $pairs = [[$before['name'], $after['name']]];
         $options = array_column($after['options'], null, 'id');
         foreach ($before['options'] as $old) {
             $new = $options[$old['id']];
-            if ($old['multiple'] !== $new['multiple']) {
-                $kind = fn (array $option) => $option['group'].($option['multiple'] ? ' (chọn nhiều)' : ' (chọn một)');
-                $pairs["group {$old['group_id']}"] = [$kind($old), $kind($new)];
-            } elseif ($old['multiple']) {
-                $pairs["group {$old['group_id']}"] = [$old['group'], $new['group']];
+            [$oldText, $newText] = [OrderItem::customerChoice($old), OrderItem::customerChoice($new)];
+            if (! $old['multiple'] && ! $new['multiple'] && $oldText !== $newText) {
+                $pairs[] = [$oldText, $newText];
+
+                continue;
             }
-            [$oldLabel, $newLabel] = [OrderItem::optionLabel($old), OrderItem::optionLabel($new)];
-            $pairs[] = $old['name'] === $new['name'] && $oldLabel !== $newLabel
-                ? ["{$old['name']} (in là $oldLabel)", "{$new['name']} (in là $newLabel)"]
-                : [$old['name'], $new['name']];
+            $kind = fn (array $option) => match (true) {
+                $old['multiple'] === $new['multiple'] => $option['group'],
+                $option['multiple'] => $option['group'].' (chọn nhiều)',
+                default => $option['group'].' (chọn một)',
+            };
+            // Nhiều lựa chọn cùng nhóm thì báo nhóm một lần.
+            $pairs["group {$new['group_id']}"] = [$kind($old), $kind($new)];
+            $pairs[] = [$old['name'], $new['name']];
         }
-        $pairs[] = [$before['unit_price'], $after['unit_price']];
 
         $changes = [];
         foreach ($pairs as [$old, $new]) {

@@ -1,0 +1,88 @@
+[
+    {
+        "options": [
+            {"group_id": 1, "group": "Size", "multiple": false, "id": 2, "name": "Vừa (M)", "label": "Size M", "price": 5000},
+            {"group_id": 2, "group": "Đường", "multiple": false, "id": 6, "name": "50%", "label": "50% Đường", "price": 0},
+            {"group_id": 3, "group": "Đá", "multiple": false, "id": 12, "name": "Không đá", "label": null, "price": 0},
+            {"group_id": 4, "group": "Topping", "multiple": true, "id": 13, "name": "Trân châu đen", "label": null, "price": 5000},
+            {"group_id": 4, "group": "Topping", "multiple": true, "id": 14, "name": "Pudding", "label": null, "price": 7000}
+        ],
+        "customer": "Size: Vừa (M) | Đường: 50% | Không đá | Topping: Trân châu đen, Pudding",
+        "label": "Size M | 50% Đường | Không đá | Topping Trân châu đen, Pudding"
+    },
+    {
+        "options": [
+            {"group_id": 5, "group": "Size tô", "multiple": false, "id": 20, "name": "Tô đặc biệt", "label": null, "price": 15000},
+            {"group_id": 6, "group": "Loại thịt", "multiple": false, "id": 21, "name": "Bò viên", "label": "BV", "price": 0},
+            {"group_id": 7, "group": "Thêm", "multiple": true, "id": 22, "name": "Trứng chần", "label": "TC", "price": 8000},
+            {"group_id": 7, "group": "Thêm", "multiple": true, "id": 23, "name": "Quẩy", "label": null, "price": 5000}
+        ],
+        "customer": "Size tô: Tô đặc biệt | Loại thịt: Bò viên | Thêm: Trứng chần, Quẩy",
+        "label": "Tô đặc biệt | BV | Thêm TC, Quẩy"
+    },
+    {
+        "options": [
+            {"group_id": 8, "group": "Nước dùng", "multiple": false, "id": 30, "name": "nước dùng", "label": null, "price": 0},
+            {"group_id": 9, "group": "ĐÁ", "multiple": false, "id": 31, "name": "Ít đá", "label": "50% Đá", "price": 0},
+            {"group_id": 10, "group": "Đá", "multiple": false, "id": 32, "name": "Da", "label": null, "price": 0}
+        ],
+        "customer": "nước dùng | Ít đá | Đá: Da",
+        "label": "nước dùng | 50% Đá | Da"
+    },
+    {
+        "options": [
+            {"group_id": 11, "group": "Topping", "multiple": true, "id": 40, "name": "Topping kem", "label": null, "price": 5000},
+            {"group_id": 12, "group": "Phụ kiện", "multiple": true, "id": 41, "name": "Nến", "label": null, "price": 0},
+            {"group_id": 12, "group": "Phụ kiện", "multiple": true, "id": 42, "name": "Dao", "label": null, "price": 0}
+        ],
+        "customer": "Topping: Topping kem | Phụ kiện: Nến, Dao",
+        "label": "Topping Topping kem | Phụ kiện Nến, Dao"
+    },
+    {
+        "options": [
+            {"group_id": 13, "group": "Topping", "multiple": true, "id": 50, "name": "Kem", "label": null, "price": 5000},
+            {"group_id": 14, "group": "Topping", "multiple": true, "id": 51, "name": "Thạch", "label": null, "price": 5000},
+            {"group_id": 15, "group": "Size", "multiple": false, "id": 52, "name": "Lớn (L)", "label": "Size L", "price": 10000},
+            {"group_id": 16, "group": "Topping", "multiple": true, "id": 53, "name": "Pudding", "label": null, "price": 7000}
+        ],
+        "customer": "Topping: Kem, Thạch | Size: Lớn (L) | Topping: Pudding",
+        "label": "Topping Kem, Thạch | Size L | Topping Pudding"
+    },
+    {
+        "options": [
+            {"group_id": 17, "group": "Nước <chấm>: cay | ngọt", "multiple": false, "id": 60, "name": "Mắm: 2 phần", "label": null, "price": 0},
+            {"group_id": 18, "group": "Cá | Tôm", "multiple": false, "id": 61, "name": "<b>Đặc biệt</b>", "label": "<i>ĐB</i>", "price": 0},
+            {"group_id": 19, "group": "Rau & \"gia vị\"", "multiple": true, "id": 62, "name": "Hành, ngò", "label": null, "price": 0},
+            {"group_id": 19, "group": "Rau & \"gia vị\"", "multiple": true, "id": 63, "name": "Ớt | tỏi: ít", "label": null, "price": 0},
+            {"group_id": 19, "group": "Rau & \"gia vị\"", "multiple": true, "id": 64, "name": "<script>alert('x')</script>", "label": null, "price": 0}
+        ],
+        "customer": "Nước <chấm>: cay | ngọt: Mắm: 2 phần | Cá | Tôm: <b>Đặc biệt</b> | Rau & \"gia vị\": Hành, ngò, Ớt | tỏi: ít, <script>alert('x')</script>",
+        "label": "Mắm: 2 phần | <i>ĐB</i> | Rau & \"gia vị\" Hành, ngò, Ớt | tỏi: ít, <script>alert('x')</script>"
+    },
+    {
+        "options": [
+            {"group_id": null, "group": "Size", "multiple": false, "id": null, "name": "", "label": null, "price": 5000},
+            {"group_id": null, "group": "Đường", "multiple": false, "id": null, "name": "50% Đường", "label": null, "price": 0},
+            {"group_id": null, "group": "Topping", "multiple": true, "id": null, "name": "Kem", "label": null, "price": 5000},
+            {"group_id": null, "group": "Topping", "multiple": true, "id": null, "name": "", "label": null, "price": 3000},
+            {"group_id": 4, "group": "Topping", "multiple": true, "id": 14, "name": "Pudding", "label": null, "price": 7000},
+            {"group_id": null, "group": "Phụ kiện", "multiple": true, "id": null, "name": "Nến", "label": null, "price": 0}
+        ],
+        "customer": "50% Đường | Topping: Kem, Pudding | Phụ kiện: Nến",
+        "label": "50% Đường | Topping Kem, Pudding | Phụ kiện Nến"
+    },
+    {
+        "options": [
+            {"group_id": null, "group": "Size", "multiple": false, "id": null, "name": "", "label": "Size M", "price": 5000},
+            {"group_id": null, "group": "Cốt", "multiple": false, "id": null, "name": "", "label": "Vani", "price": 0},
+            {"group_id": null, "group": "Topping", "multiple": true, "id": null, "name": "", "label": "Kem", "price": 5000}
+        ],
+        "customer": "Size M | Cốt: Vani | Topping: Kem",
+        "label": "Size M | Vani | Topping Kem"
+    },
+    {
+        "options": [],
+        "customer": "",
+        "label": ""
+    }
+]

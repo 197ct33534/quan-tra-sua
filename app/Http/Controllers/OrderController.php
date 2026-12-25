@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
-use App\Models\OrderItem;
 use App\Models\Product;
 use App\Services\CartService;
 use App\Services\OptionSelection;
@@ -59,7 +58,10 @@ class OrderController extends Controller
             try {
                 array_push($changes, ...$cart->add($product, $item->quantity, $ids));
                 $added += $item->quantity;
-                array_push($changes, ...$this->renamed($item, $product));
+                array_push($changes, ...CartService::renames(
+                    ['name' => $item->product_name, 'options' => $item->options ?? []],
+                    ['name' => $product->name, 'options' => $selection->resolve($product, $ids)],
+                ));
                 if ($filled) {
                     $review[] = $product->name;
                 }
@@ -74,21 +76,6 @@ class OrderController extends Controller
         }
 
         return $skipped ? $response->with('error', 'Không thể thêm '.implode(', ', $skipped)) : $response;
-    }
-
-    /**
-     * Món và lựa chọn đã đổi tên kể từ đơn cũ, để khách biết mình nhận gì.
-     *
-     * @return list<array{name: string, old: string, new: string}>
-     */
-    private function renamed(OrderItem $item, Product $product): array
-    {
-        $names = $product->optionGroups->flatMap->options->pluck('name', 'id');
-
-        return collect($item->options ?? [])->map(fn ($option) => [$option['name'], $names[$option['id']]])
-            ->prepend([$item->product_name, $product->name])
-            ->filter(fn ($pair) => $pair[0] !== $pair[1])
-            ->map(fn ($pair) => ['name' => $product->name, 'old' => $pair[0], 'new' => $pair[1]])->values()->all();
     }
 
     public function cancel(string $code): RedirectResponse

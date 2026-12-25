@@ -1,5 +1,5 @@
 @if($product->canQuickAdd())
-    @php($defaults = \App\Models\OrderItem::variantLine(['options' => $product->defaultSelection()]))
+    @php($defaults = \App\Models\OrderItem::customerLine(['options' => $product->defaultSelection()]))
     <form action="{{ route('cart.add') }}" method="POST" data-quick-add>
         @csrf
         <input type="hidden" name="product_id" value="{{ $product->id }}">

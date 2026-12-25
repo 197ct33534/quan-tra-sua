@@ -104,7 +104,7 @@ class Product extends Model
     {
         return Digest::of([$this->name, $this->price, $this->optionGroups->map(fn (OptionGroup $group) => [
             $group->id, $group->name, $group->is_multiple, $group->is_required, $group->max_select,
-            $group->availableOptions()->map(fn (Option $option) => [$option->id, $option->name, $option->printLabel(), $option->price])->values()->all(),
+            $group->availableOptions()->map(fn (Option $option) => [$option->id, $option->name, $option->price])->values()->all(),
         ])->values()->all()]);
     }
 
@@ -115,10 +115,7 @@ class Product extends Model
             return null;
         }
 
-        $defaults = $this->optionGroups->map(fn (OptionGroup $group) => $group->defaultOption())->filter()->sortBy('id')
-            ->map(fn (Option $option) => [$option->id, $option->name, $option->printLabel()])->values()->all();
-
-        return Digest::of([$this->id, $this->name, $this->displayPrice(), $defaults]);
+        return Digest::of([$this->id, $this->name, $this->displayPrice(), OrderItem::confirmable($this->defaultSelection())]);
     }
 
     public function getImageUrlAttribute(): string
