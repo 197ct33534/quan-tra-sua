@@ -461,12 +461,12 @@ class MenuTemplateApplyTest extends TestCase
 
     public function test_taken_slugs_get_a_number(): void
     {
-        $this->category('Khác')->products()->create(['name' => 'Phố bơ', 'slug' => 'pho-bo', 'price' => 1]);
+        $old = $this->category('Khác')->products()->create(['name' => 'Phố bơ', 'slug' => 'pho-bo', 'price' => 1]);
         Category::create(['name' => 'Bùn', 'slug' => 'bun']);
         config()->set('menu_templates.pho.categories.pho.products.pho-ga-2', ['name' => 'Phổ gá', 'price' => 1000, 'groups' => []]);
 
         $this->as('admin')->apply()->assertSessionHas('success');
-        $this->assertSame(['Phở bò' => 'pho-bo-1', 'Phở gà' => 'pho-ga', 'Phổ gá' => 'pho-ga-1', 'Bún riêu' => 'bun-rieu'], Product::where('id', '>', 1)->orderBy('id')->pluck('slug', 'name')->all());
+        $this->assertSame(['Phở bò' => 'pho-bo-1', 'Phở gà' => 'pho-ga', 'Phổ gá' => 'pho-ga-1', 'Bún riêu' => 'bun-rieu'], Product::whereKeyNot($old->id)->orderBy('id')->pluck('slug', 'name')->all());
         $this->assertSame('bun-1', Category::firstWhere('name', 'Bún')->slug);
     }
 
