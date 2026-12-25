@@ -6,6 +6,7 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\ProductSize;
 use App\Models\Topping;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Session;
 use InvalidArgumentException;
@@ -24,21 +25,18 @@ class CartService
 
     /**
      * @param  array{sugar?: int|string|null, ice?: int|string|null, spice?: string|null}  $variants
+     * @return array{name: string, old: int, new: int}|null Khác null khi dòng này đã có trong giỏ với đơn giá khác.
      */
-    public function add(Product $product, int $quantity = 1, ?string $size = null, array $toppingIds = [], array $variants = [], ?string $replace = null, ?Collection $availableToppings = null): void
+    public function add(Product $product, int $quantity = 1, ?string $size = null, array $toppingIds = [], array $variants = [], ?string $replace = null, ?Collection $availableToppings = null): ?array
     {
         $sugar = null;
         $ice = null;
         $spice = null;
-        $sizeFee = 0;
-        $sizeLabel = null;
         $sizeRow = null;
 
         if ($product->has_options) {
             $sizeRow = $this->resolveSize($product, $size);
             $size = $sizeRow->code;
-            $sizeFee = (int) $sizeRow->price;
-            $sizeLabel = $this->formatSizeLabel($sizeRow);
             $sugar = $this->normalizeLevel($variants['sugar'] ?? 100, OrderItem::SUGAR_LEVELS, 'Mức đường không hợp lệ.');
             $ice = $this->normalizeLevel($variants['ice'] ?? 100, OrderItem::ICE_LEVELS, 'Mức đá không hợp lệ.');
         } else {
@@ -47,23 +45,20 @@ class CartService
         }
 
         $toppings = [];
-        $toppingsFee = 0;
         if ($product->has_options && ! empty($toppingIds)) {
             $rows = $availableToppings?->whereIn('id', $toppingIds) ?? Topping::active()->whereIn('id', $toppingIds)->get();
             if ($rows->count() !== count($toppingIds)) {
                 throw new InvalidArgumentException('Topping đã chọn không còn bán.');
             }
             foreach ($rows as $t) {
-                $toppings[] = ['id' => $t->id, 'name' => $t->name, 'price' => (int) $t->price];
-                $toppingsFee += (int) $t->price;
+                $toppings[] = $this->toppingSnapshot($t);
             }
         }
 
-        $optionsFee = $sizeFee + $toppingsFee;
-        $unitPrice = (int) $product->price + $optionsFee;
         $rowId = $this->makeRowId($product->id, $size, $sugar, $ice, $spice, array_column($toppings, 'id'));
 
         $cart = $this->items();
+        $oldPrice = $cart[$rowId]['unit_price'] ?? null;
 
         $replacedNote = $replace !== null ? ($cart[$replace]['note'] ?? null) : null;
         if ($replace !== null) {
@@ -81,25 +76,24 @@ class CartService
             'product_id' => $product->id,
             'name' => $product->name,
             'image_url' => $product->image_url,
-            'base_price' => (int) $product->price,
             'size' => $size,
-            'size_label' => $sizeLabel,
             'sugar' => $sugar,
             'sugar_label' => OrderItem::sugarLabel($sugar),
             'ice' => $ice,
             'ice_label' => OrderItem::iceLabel($ice),
             'spice' => $spice,
             'spice_label' => OrderItem::spiceLabel($spice),
-            'toppings' => $toppings,
-            'options_fee' => $optionsFee,
-            'unit_price' => $unitPrice,
             'quantity' => $quantity,
             'note' => $this->cleanNote($note),
-        ];
-
-        $cart[$rowId]['line_total'] = $cart[$rowId]['unit_price'] * $cart[$rowId]['quantity'];
+        ] + $this->priceSnapshot($product, $sizeRow, $toppings, $quantity);
 
         Session::put($this->key, $cart);
+
+        $newPrice = $cart[$rowId]['unit_price'];
+
+        return $oldPrice !== null && $oldPrice !== $newPrice
+            ? ['name' => $product->name, 'old' => $oldPrice, 'new' => $newPrice]
+            : null;
     }
 
     public function update(string $rowId, int $quantity): void
@@ -161,30 +155,109 @@ class CartService
         return empty($this->items());
     }
 
-    public function unavailableMessage(): ?string
+    /**
+     * Đọc lại tên, giá và phụ thu của cả giỏ. Dòng không còn bán được thì giữ nguyên để khách tự xóa.
+     *
+     * @return array{changes: list<array{name: string, old: int, new: int}>, error: ?string, products: Collection<int, Product>}
+     */
+    public function refresh(): array
     {
-        $items = collect($this->items());
-        $products = Product::available()->whereIn('id', $items->pluck('product_id')->unique())
-            ->with('sizes:product_id,code')->get(['id', 'has_options'])->keyBy('id');
-        $ids = $items->pluck('toppings')->flatten(1)->pluck('id')->unique();
-        $active = $ids->isEmpty() ? collect() : Topping::active()->whereIn('id', $ids)->pluck('id')->flip();
-        foreach ($items as $item) {
+        $cart = $this->items();
+        if (! $cart) {
+            return ['changes' => [], 'error' => null, 'products' => new EloquentCollection];
+        }
+
+        $products = Product::available()->whereIn('id', array_unique(array_column($cart, 'product_id')))
+            ->with('sizes:id,product_id,code,label,price')
+            ->get(['id', 'category_id', 'name', 'slug', 'price', 'has_options'])->keyBy('id');
+        $ids = collect($cart)->pluck('toppings')->flatten(1)->pluck('id')->unique();
+        $toppings = $ids->isEmpty() ? collect() : Topping::active()->whereIn('id', $ids)->get(['id', 'name', 'price'])->keyBy('id');
+        $changes = [];
+        $error = null;
+        $fresh = $cart;
+
+        foreach ($cart as $rowId => $item) {
             if ($item['quantity'] > 50) {
-                return 'Mỗi dòng giỏ hàng chỉ được tối đa 50 phần. Vui lòng giảm số lượng.';
-            }
-            $product = $products->get($item['product_id']);
-            if (! $product || $product->has_options !== ($item['size'] !== null) || ($product->has_options && ! $product->sizes->containsStrict('code', $item['size']))) {
-                return 'Món '.($item['name'] ?? 'này').' hiện vừa hết hàng, vui lòng xóa khỏi giỏ để tiếp tục.';
+                $error ??= 'Mỗi dòng giỏ hàng chỉ được tối đa 50 phần. Vui lòng giảm số lượng.';
             }
 
-            foreach ($item['toppings'] ?? [] as $topping) {
-                if (! $active->has($topping['id'])) {
-                    return 'Topping '.($topping['name'] ?? 'đã chọn').' hiện vừa hết hàng, vui lòng xóa khỏi giỏ để tiếp tục.';
-                }
+            $product = $products->get($item['product_id']);
+            $size = $product?->has_options ? $product->sizes->firstWhere('code', '===', $item['size']) : null;
+            if (! $product || $product->has_options !== ($item['size'] !== null) || ($product->has_options && ! $size)) {
+                $error ??= 'Món '.($item['name'] ?? 'này').' hiện vừa hết hàng, vui lòng xóa khỏi giỏ để tiếp tục.';
+
+                continue;
+            }
+
+            $chosen = $item['toppings'] ?? [];
+            $gone = collect($chosen)->first(fn ($topping) => ! $toppings->has($topping['id']));
+            if ($gone) {
+                $error ??= 'Topping '.($gone['name'] ?? 'đã chọn').' hiện vừa hết hàng, vui lòng xóa khỏi giỏ để tiếp tục.';
+
+                continue;
+            }
+
+            $extras = array_map(fn ($topping) => $this->toppingSnapshot($toppings->get($topping['id'])), $chosen);
+            $fresh[$rowId] = array_replace($item, ['name' => $product->name], $this->priceSnapshot($product, $size, $extras, $item['quantity']));
+            if ($fresh[$rowId]['unit_price'] !== $item['unit_price']) {
+                $changes[] = ['name' => $product->name, 'old' => $item['unit_price'], 'new' => $fresh[$rowId]['unit_price']];
             }
         }
 
-        return null;
+        if ($fresh !== $cart) {
+            Session::put($this->key, $fresh);
+        }
+
+        return compact('changes', 'error', 'products');
+    }
+
+    /**
+     * @param  list<array{name: string, old: int, new: int}>  $changes
+     */
+    public static function describeChanges(array $changes): string
+    {
+        $vnd = fn (int $amount) => number_format($amount, 0, ',', '.').'đ';
+
+        // Cùng món khác mức đường, đá là nhiều dòng nhưng đổi giá như nhau, chỉ cần báo một lần.
+        return collect($changes)->map(fn ($change) => $change['name'].': '.$vnd($change['old']).' nay là '.$vnd($change['new']))
+            ->unique()->join('; ');
+    }
+
+    /**
+     * Nối câu báo đổi giá vào sau một thông báo có sẵn (nếu có).
+     *
+     * @param  list<array{name: string, old: int, new: int}>  $changes
+     */
+    public static function withChanges(string $message, array $changes): string
+    {
+        if (! $changes) {
+            return $message;
+        }
+
+        return ($message === '' ? '' : rtrim($message, '.').'. ').'Giá vừa thay đổi. '.self::describeChanges($changes).'.';
+    }
+
+    /**
+     * @param  list<array{id: int, name: string, price: int}>  $toppings
+     */
+    protected function priceSnapshot(Product $product, ?ProductSize $size, array $toppings, int $quantity): array
+    {
+        $optionsFee = (int) $size?->price + array_sum(array_column($toppings, 'price'));
+        $unitPrice = (int) $product->price + $optionsFee;
+
+        return [
+            'base_price' => (int) $product->price,
+            'size_label' => $size ? $this->formatSizeLabel($size) : null,
+            'toppings' => $toppings,
+            'options_fee' => $optionsFee,
+            'unit_price' => $unitPrice,
+            'line_total' => $unitPrice * $quantity,
+        ];
+    }
+
+    protected function toppingSnapshot(Topping $topping): array
+    {
+        return ['id' => $topping->id, 'name' => $topping->name, 'price' => (int) $topping->price];
     }
 
     protected function cleanNote(?string $note): ?string

@@ -369,7 +369,7 @@ class ShopFeaturesTest extends TestCase
             $this->order()->items()->create(['product_id' => $p->id, 'product_name' => 'Trà', 'quantity' => 1, 'unit_price' => 10000, 'line_total' => 10000]);
         };
         $add();
-        $limits = ['/' => 5, '/menu' => 5, '/admin/orders' => 6, '/admin/orders?view=list&partial=1' => 3, '/gio-hang' => 4, '/thanh-toan' => 5];
+        $limits = ['/' => 5, '/menu' => 5, '/admin/orders' => 6, '/admin/orders?view=list&partial=1' => 3, '/gio-hang' => 6, '/thanh-toan' => 5];
         foreach ($limits as $url => $limit) {
             $before[$url] = $this->queryCount($url);
             $this->assertLessThanOrEqual($limit, $before[$url], $url);

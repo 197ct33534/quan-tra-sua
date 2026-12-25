@@ -34,8 +34,12 @@ class CheckoutController extends Controller
             return redirect()->route('cart.index')->with('error', 'Giỏ hàng trống.');
         }
 
-        if ($message = $this->cart->unavailableMessage()) {
-            return redirect()->route('cart.index')->with('error', $message);
+        ['changes' => $changes, 'error' => $error] = $this->cart->refresh();
+        if ($error) {
+            return redirect()->route('cart.index')->with('error', CartService::withChanges($error, $changes));
+        }
+        if ($changes) {
+            session()->now('error', CartService::withChanges(session('error', ''), $changes));
         }
 
         $fulfillment = old('fulfillment', 'delivery');
@@ -61,8 +65,9 @@ class CheckoutController extends Controller
                 : redirect()->route('cart.index')->with('error', 'Giỏ hàng trống.');
         }
 
-        if ($message = $this->cart->unavailableMessage()) {
-            return redirect()->route('cart.index')->with('error', $message);
+        ['changes' => $changes, 'error' => $error] = $this->cart->refresh();
+        if ($error) {
+            return redirect()->route('cart.index')->with('error', CartService::withChanges($error, $changes));
         }
 
         $data = $request->validated();

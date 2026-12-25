@@ -43,6 +43,7 @@ class OrderController extends Controller
         $ids = $order->items->pluck('toppings')->flatten(1)->pluck('id')->filter()->unique();
         $toppings = $ids->isEmpty() ? collect() : Topping::active()->whereIn('id', $ids)->get();
         $skipped = [];
+        $changes = [];
         $added = 0;
         foreach ($order->items as $item) {
             $product = $products->get($item->product_id);
@@ -53,7 +54,7 @@ class OrderController extends Controller
                 continue;
             }
             try {
-                $cart->add($product, $item->quantity, $item->size, $ids, $item->only('sugar', 'ice', 'spice'), null, $toppings);
+                $changes[] = $cart->add($product, $item->quantity, $item->size, $ids, $item->only('sugar', 'ice', 'spice'), null, $toppings);
                 $added += $item->quantity;
             } catch (InvalidArgumentException $e) {
                 $skipped[] = $item->product_name.' ('.$e->getMessage().')';
@@ -61,7 +62,7 @@ class OrderController extends Controller
         }
         $response = redirect()->route('cart.index');
         if ($added) {
-            $response->with('success', "Đã thêm $added phần theo giá hiện tại.");
+            $response->with('success', CartService::withChanges("Đã thêm $added phần theo giá hiện tại.", array_filter($changes)));
         }
 
         return $skipped ? $response->with('error', 'Không thể thêm '.implode(', ', $skipped)) : $response;
