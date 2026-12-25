@@ -20,10 +20,14 @@
     .ready article { height: 30mm; overflow: hidden }
     .ready article header span { white-space: nowrap }
     .ready article .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-    .ready article footer span:first-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+    /* Tên khách tối đa hai dòng, dài hơn thì "…". Dãn dòng rộng để dấu của dòng thứ ba không lộ ra. */
+    .ready article footer { line-height: 1.5 }
+    .ready article footer span:first-child { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
     .ready article footer span:last-child { white-space: nowrap }
-    /* Chừa chỗ cho dấu chồng (Ổ, Ễ) và dấu nặng khỏi bị ô một dòng cắt mất, không đổi bố cục. */
-    .ready article .title, .ready article footer span:first-child { padding-block: .3em; margin-block: -.3em }
+    /* Chừa chỗ cho dấu chồng (Ổ, Ễ) và dấu nặng khỏi bị cắt, không đổi bố cục. Ô tên khách không
+       đệm dưới, nếu không dòng thứ ba sẽ lộ ra. */
+    .ready article .title { padding-block: .3em; margin-block: -.3em }
+    .ready article footer span:first-child { padding-top: .3em; margin-top: -.3em }
     @media screen {
         article { margin: 12px; outline: 1px solid #000; border-radius: 1mm }
         article.multi { outline-width: 3px }
