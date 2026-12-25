@@ -6,6 +6,7 @@ use App\Http\Middleware\TrackWrites;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Exceptions;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -45,6 +46,25 @@ class WriteTrackingTest extends TestCase
     {
         $this->post('/thu-loi')->assertStatus(500);
         $this->assertTrue($this->deployCanStart());
+    }
+
+    public function test_write_is_refused_when_the_lock_cannot_be_taken(): void
+    {
+        Exceptions::fake();
+        $reached = false;
+        Route::get('/thu-xem', fn () => 'xem');
+        Route::post('/thu-ghi', function () use (&$reached) {
+            $reached = true;
+        });
+        $this->app->useStoragePath(storage_path('khong-co-thu-muc-nay'));
+
+        $this->post('/thu-ghi')->assertStatus(503)->assertHeader('Retry-After')->assertSee('Quán chưa nhận được thao tác này');
+        $this->postJson('/thu-ghi')->assertStatus(503)->assertJsonPath('message', fn ($message) => str_contains($message, 'thử lại'));
+        $this->assertFalse($reached);
+        Exceptions::assertReported(fn (RuntimeException $e) => str_contains($e->getMessage(), 'dang-ghi.lock'));
+
+        // Trang chỉ xem vẫn mở được.
+        $this->get('/thu-xem')->assertOk();
     }
 
     public function test_two_writes_do_not_wait_for_each_other(): void

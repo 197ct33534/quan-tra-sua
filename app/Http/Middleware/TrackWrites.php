@@ -30,16 +30,26 @@ class TrackWrites
         // Tệp có thể do người triển khai tạo, www-data chỉ cần đọc được là khóa được.
         $file = @fopen(self::path(), 'r') ?: @fopen(self::path(), 'c');
         if (! $file || ! flock($file, LOCK_SH)) {
-            // Vẫn cho khách đặt hàng, nhưng phải để lại dấu vết vì sao lưu lúc này không còn chắc chắn.
-            report(new RuntimeException('Không giữ được khóa '.self::path()));
+            // Ghi mà không giữ khóa thì deploy.sh có thể sao lưu giữa chừng và mất đơn, nên từ chối.
+            report(new RuntimeException('Không giữ được khóa '.self::path().'. Kiểm tra quyền thư mục storage/framework.'));
+
+            return $this->refuse($request);
         }
 
         try {
             return $next($request);
         } finally {
-            if ($file) {
-                fclose($file);
-            }
+            fclose($file);
         }
+    }
+
+    private function refuse(Request $request): Response
+    {
+        $message = 'Quán chưa nhận được thao tác này. Bạn thử lại sau ít phút, hoặc gọi quán giúp nhé.';
+        $response = $request->expectsJson()
+            ? response()->json(['message' => $message], 503)
+            : response()->view('errors.minimal', ['title' => 'Bạn chờ chút nhé', 'message' => $message], 503);
+
+        return $response->header('Retry-After', '60');
     }
 }

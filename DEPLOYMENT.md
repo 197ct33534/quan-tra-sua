@@ -173,12 +173,12 @@ Chép lại hai dòng vừa in ra.
 ```bash
 mkdir -p -m 700 ~/sao-luu/quan-tra-sua
 TEP=~/sao-luu/quan-tra-sua/tra_sua_shop-$(date +%Y%m%d-%H%M%S).sql.gz
-( umask 077; mysqldump -u trasua -p --single-transaction --routines --triggers --hex-blob --no-tablespaces tra_sua_shop | gzip > "$TEP" )
-gunzip -c "$TEP" | tail -n 1
-echo "Bản sao lưu: $TEP"
+( umask 077; set -o pipefail; mysqldump -u trasua -p --single-transaction --routines --triggers --hex-blob --no-tablespaces tra_sua_shop | gzip > "$TEP" ) \
+  && gzip -t "$TEP" && gunzip -c "$TEP" | tail -n 1 | grep -- '-- Dump completed' \
+  && echo "Bản sao lưu: $TEP" || echo "SAO LƯU LỖI, dừng lại"
 ```
 
-Phải thấy dòng `-- Dump completed`. Không thấy thì bản sao lưu hỏng, dừng lại và làm lại khối này. Chép lại dòng **Bản sao lưu**.
+Phải thấy dòng `-- Dump completed` và dòng **Bản sao lưu**, chép lại dòng sau. Thấy `SAO LƯU LỖI` thì không làm khối 3, sửa lỗi rồi làm lại khối này.
 
 **3. Cập nhật bằng script cũ.** Site vẫn ở chế độ bảo trì sau khi chạy xong:
 
