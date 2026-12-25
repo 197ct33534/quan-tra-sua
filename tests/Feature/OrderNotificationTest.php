@@ -113,7 +113,7 @@ class OrderNotificationTest extends TestCase
             && str_contains($context['error'], '***') && ! str_contains($context['error'], 'SECRET'));
 
         $this->post('/gio-hang/them', ['product_id' => $product->id, 'quantity' => 1, 'spice' => 'none']);
-        $this->post('/thanh-toan', ['customer_name' => 'An', 'phone' => '0900123456', 'fulfillment' => 'takeaway', 'payment_method' => 'cod'])
+        $this->post('/thanh-toan', ['customer_name' => 'An', 'phone' => '0900123456', 'fulfillment' => 'takeaway', 'payment_method' => 'cod'] + $this->seen())
             ->assertRedirect(route('checkout.success'));
         $this->assertSame(1, Order::count());
     }

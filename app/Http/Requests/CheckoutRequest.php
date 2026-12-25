@@ -22,6 +22,8 @@ class CheckoutRequest extends FormRequest
             'address' => ['required_if:fulfillment,delivery', 'nullable', 'string', 'max:255'],
             'note' => ['nullable', 'string', 'max:500'],
             'payment_method' => ['required', 'in:cod,vietqr'],
+            // Mã hỏng hay thiếu thì controller hỏi khách xác nhận lại, không báo lỗi form.
+            'seen' => 'nullable',
         ];
     }
 
@@ -34,6 +36,7 @@ class CheckoutRequest extends FormRequest
             'fulfillment' => 'phương thức nhận hàng',
             'address' => 'địa chỉ giao hàng',
             'payment_method' => 'phương thức thanh toán',
+            'seen' => 'mã xác nhận',
         ];
     }
 }

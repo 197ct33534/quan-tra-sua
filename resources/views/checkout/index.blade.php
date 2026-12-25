@@ -11,6 +11,9 @@
 
     <form action="{{ route('checkout.store') }}" method="POST" id="checkout-form" class="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_26rem]">
         @csrf
+        @foreach($seen as $way => $digest)
+            <input type="hidden" name="seen[{{ $way }}]" value="{{ $digest }}" autocomplete="off">
+        @endforeach
         <div class="space-y-9">
             <fieldset>
                 <legend class="mb-3 font-display text-2xl font-extrabold">Bạn nhận món thế nào?</legend>

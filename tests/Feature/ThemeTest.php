@@ -49,7 +49,7 @@ class ThemeTest extends TestCase
         $this->post('/gio-hang/them', ['product_id' => $product->id, 'quantity' => 1])->assertRedirect(route('cart.index'));
         $this->get('/gio-hang')->assertOk()->assertSee('Trà thử');
         $this->get('/thanh-toan')->assertOk();
-        $this->post('/thanh-toan', ['customer_name' => 'An', 'phone' => '0900123456', 'fulfillment' => 'takeaway', 'payment_method' => 'cod'])->assertRedirect(route('checkout.success'));
+        $this->post('/thanh-toan', ['customer_name' => 'An', 'phone' => '0900123456', 'fulfillment' => 'takeaway', 'payment_method' => 'cod'] + $this->seen())->assertRedirect(route('checkout.success'));
         $this->get(route('checkout.success'))->assertOk()->assertSee('data-theme="'.$theme.'"', false);
     }
 

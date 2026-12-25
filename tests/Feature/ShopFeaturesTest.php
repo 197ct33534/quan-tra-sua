@@ -84,7 +84,7 @@ class ShopFeaturesTest extends TestCase
         $this->put('/admin/settings', $values)->assertSessionHas('success');
         $this->get('/menu')->assertOk()->assertSee('Mây')->assertSee('https://example.org/may')->assertDontSee('Zalo');
         $this->postJson('/gio-hang/them', ['product_id' => $this->product()->id, 'quantity' => 1])->assertJson(['count' => 1]);
-        $this->post('/thanh-toan', $this->checkout())->assertSessionHas('error', fn ($error) => str_contains($error, '22:00'));
+        $this->post('/thanh-toan', $this->checkout() + $this->seen())->assertSessionHas('error', fn ($error) => str_contains($error, '22:00'));
         $this->get('/thanh-toan')->assertRedirect(route('cart.index'));
         $this->assertDatabaseCount('orders', 0);
         foreach ([22 => true, 23 => true, 0 => true, 1 => true, 2 => false] as $hour => $open) {
@@ -93,7 +93,7 @@ class ShopFeaturesTest extends TestCase
         }
         $this->travelTo(today()->setTime(23, 0));
         $this->get('/thanh-toan')->assertSee('22.000đ');
-        $this->post('/thanh-toan', ['payment_method' => 'vietqr', 'fulfillment' => 'delivery', 'address' => 'Q1'] + $this->checkout())->assertSessionHas('success');
+        $this->post('/thanh-toan', ['payment_method' => 'vietqr', 'fulfillment' => 'delivery', 'address' => 'Q1'] + $this->checkout() + $this->seen())->assertSessionHas('success');
         $order = Order::firstOrFail();
         $this->assertSame(47000, $order->total);
         $this->get('/don-hang/'.$order->order_code)->assertSee('970422-012345')->assertSee('amount=47000');
@@ -122,9 +122,9 @@ class ShopFeaturesTest extends TestCase
         $this->post(route('cart.coupon.apply'), ['code' => 'giam'])->assertSessionHas('success');
         $other = $this->order(['coupon_code' => 'GIAM']);
         $this->get('/gio-hang')->assertDontSee('Mã hôm nay')->assertSee('Gỡ mã');
-        $this->post('/thanh-toan', $this->checkout())->assertSessionHas('error');
+        $this->post('/thanh-toan', $this->checkout() + $this->seen())->assertSessionHas('error');
         $other->update(['status' => 'cancelled']);
-        $this->post('/thanh-toan', $this->checkout())->assertSessionHas('success');
+        $this->post('/thanh-toan', $this->checkout() + $this->seen())->assertSessionHas('success');
         $this->assertDatabaseHas('orders', ['coupon_code' => 'GIAM', 'discount' => 5000, 'total' => 20000]);
         $this->post($url.'/toggle')->assertSessionHas('success');
         $this->assertFalse($coupon->fresh()->is_active);
@@ -282,7 +282,7 @@ class ShopFeaturesTest extends TestCase
         $this->post('/track-order', $order->only(['order_code', 'phone']))->assertRedirect(route('track.result'));
         $this->getJson(route('track.result'))->assertJson(['status' => 'pending', 'finished' => false])->assertJsonMissingPath('phone');
         app(CartService::class)->add($this->product());
-        $this->post('/thanh-toan', $this->checkout())->assertSessionHas('success');
+        $this->post('/thanh-toan', $this->checkout() + $this->seen())->assertSessionHas('success');
         $this->getJson(route('checkout.success'))->assertJson(['status' => 'pending']);
         $this->assertDatabaseHas('order_status_logs', ['from_status' => null, 'to_status' => 'pending']);
         $this->actingAs($this->user())->getJson($url)->assertNotFound();
@@ -343,7 +343,7 @@ class ShopFeaturesTest extends TestCase
         $cart->add($product, 1, 'S');
         DB::flushQueryLog();
         DB::enableQueryLog();
-        $this->post('/thanh-toan', $this->checkout())->assertSessionHas('success');
+        $this->post('/thanh-toan', $this->checkout() + $this->seen())->assertSessionHas('success');
         $writes = collect(DB::getQueryLog())->filter(fn ($q) => str_starts_with($q['query'], 'insert into') && str_contains($q['query'], 'order_items'));
         DB::disableQueryLog();
         $this->assertCount(1, $writes);
@@ -381,6 +381,6 @@ class ShopFeaturesTest extends TestCase
             $this->assertSame($before[$url], $this->queryCount($url), $url);
         }
         $t->update(['is_active' => false]);
-        $this->post('/thanh-toan', $this->checkout())->assertSessionHas('error');
+        $this->post('/thanh-toan', $this->checkout() + $this->seen())->assertSessionHas('error');
     }
 }
