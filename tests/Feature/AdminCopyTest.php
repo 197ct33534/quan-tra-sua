@@ -90,7 +90,8 @@ class AdminCopyTest extends TestCase
 
         $this->assertSame(['', '', (string) $source->category_id, '30000', '7', 'cup'],
             [$form['name'], $form['description'], $form['category_id'], $form['price'], $form['sort_order'], $form['image_style']]);
-        $this->assertSame(['0', '0'], [$form['is_available'], $form['is_featured']]);
+        // Món gốc đang hết, nổi bật; món mới thì như form trống.
+        $this->assertSame(['1', '0'], [$form['is_available'], $form['is_featured']]);
         $this->assertArrayNotHasKey('version', $form);
         $this->assertSame([
             $shared['Đường']->id => ['on' => '1', 'sort_order' => '25'],
@@ -229,6 +230,26 @@ class AdminCopyTest extends TestCase
         $this->from($url)->post(route('admin.option-groups.store'), ['name' => ''] + $form)->assertSessionHasErrors('name');
         $group->delete();
         $this->get($url)->assertOk();
+    }
+
+    public function test_copying_an_empty_group_offers_one_blank_row(): void
+    {
+        $product = $this->source();
+        $shared = OptionGroup::create(['name' => 'Rỗng']);
+        $product->ownGroups()->sole()->options()->delete();
+        $this->owner();
+
+        $group = $this->open(route('admin.option-groups.create', ['tu' => $shared->id]));
+        $own = $this->open($this->copyUrl($product))['own'];
+        $blank = $this->open(route('admin.option-groups.create'))['options'];
+
+        foreach ([$group['options'], reset($own)['options']] as $options) {
+            $this->assertSame(array_values($blank), array_values($options));
+        }
+        // Điền đúng dòng đó là lưu được, không cần script thêm dòng.
+        $key = array_key_first($group['options']);
+        $group['options'][$key]['name'] = 'Một';
+        $this->post(route('admin.option-groups.store'), $group)->assertSessionHas('success');
     }
 
     public function test_bad_source_ids_are_not_found(): void

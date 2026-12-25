@@ -58,7 +58,8 @@ class ProductController extends Controller
         abort_unless(is_string($id) && ctype_digit($id), 404);
         $source = Product::with('optionGroups.options')->findOrFail($id);
 
-        return $this->form(new Product($source->only(['category_id', 'price', 'image_style', 'sort_order', 'is_available'])), $source);
+        // Còn bán hay hết của món gốc không chép sang: món mới như form trống.
+        return $this->form(new Product($source->only(['category_id', 'price', 'image_style', 'sort_order']) + ['is_available' => true]), $source);
     }
 
     public function store(ProductRequest $request): RedirectResponse
@@ -142,16 +143,8 @@ class ProductController extends Controller
         $data['is_featured'] = $request->boolean('is_featured');
         $id = $product->id;
         $stored = null;
-        // Giao dịch bị hủy thì dòng món không còn nhắc tới ảnh vừa ghi, phải tự xóa.
-        $discard = function () use (&$stored) {
-            if ($stored) {
-                Storage::disk('public')->delete($stored);
-                $stored = null;
-            }
-        };
         // Hai người lưu cùng lúc có thể khóa chéo nhau, MySQL hủy một bên thì chạy lại từ đầu.
-        $save = function () use ($id, $data, $request, &$stored, $discard) {
-            $discard(); // ảnh của lần chạy trước
+        $save = function () use ($id, $data, $request, &$stored) {
             $product = $id ? Product::lockForUpdate()->findOrFail($id) : new Product;
             if ($id) {
                 OptionGroup::where('product_id', $product->id)->lockForUpdate()->pluck('id');
@@ -176,7 +169,10 @@ class ProductController extends Controller
         try {
             $oldImage = DB::transaction($save, 3);
         } catch (Throwable $e) {
-            $discard();
+            // Dòng món không còn nhắc tới ảnh vừa ghi. Các lần chạy lại dùng cùng một tên tệp nên chỉ có một.
+            if ($stored) {
+                Storage::disk('public')->delete($stored);
+            }
             throw $e;
         }
         if ($oldImage) {

@@ -49,6 +49,10 @@ class OptionGroupWriter
     {
         // Khóa dạng chữ để không ai đọc nhầm thành id; ô "Chọn sẵn" trỏ theo khóa này.
         $options = $group->options->values()->mapWithKeys(fn (Option $option, int $i) => ["sao$i" => $option->replicate(['option_group_id'])]);
+        // Như form nhóm mới: có sẵn một dòng trống để không có script vẫn lưu được.
+        if ($options->isEmpty()) {
+            $options->put('sao0', new Option(['sort_order' => 10]));
+        }
 
         return $group->replicate(['product_id'])->setRelations(['options' => $options]);
     }
