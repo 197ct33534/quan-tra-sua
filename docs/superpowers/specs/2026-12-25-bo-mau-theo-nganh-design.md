@@ -41,23 +41,48 @@ Nhóm lựa chọn
 │     Tô thường [0]đ (chọn sẵn)    Tô lớn [10.000]đ          │
 │ [✓] Món thêm    Chọn nhiều · dùng chung                    │
 │     Trứng chần [5.000]đ   Quẩy [5.000]đ   Bò viên [10.000]đ│
-│ Độ cay          Quán đã có nhóm này (4 lựa chọn, 16 món)   │
-│     (•) Dùng nhóm đang có   ( ) Không dùng                 │
+│ Không lấy       Quán đã có nhóm cùng tên, nội dung khác    │
+│     ( ) Dùng nhóm đang có: Hành, Ngò, Đồ chua (hết)        │
+│     ( ) Tạo nhóm mới, tên [Không lấy (Phở, bún)     ]      │
+│     ( ) Không dùng                                         │
 └────────────────────────────────────────────────────────────┘
 
 Phở                                       [✓] Chọn cả danh mục
-  [✓] Phở bò        [50.000]đ    Cỡ tô, Loại thịt, Món thêm
-  [✓] Phở gà        [45.000]đ    Cỡ tô, Món thêm
-      Bún bò Huế    Quán đã có món này
+  [✓] Phở bò     [50.000]đ   Cỡ tô, Loại thịt, Món thêm
+      Tô thường 50.000đ · Tô lớn 60.000đ        ● Thêm nhanh được
+      Phở gà     Quán đã có món này
+
+Bún   Quán đã có danh mục này, đang ẩn    [✓] Chọn cả danh mục
+  [✓] Bún riêu   [45.000]đ   Cỡ tô, Món thêm
+      Tô thường 45.000đ · Tô lớn 55.000đ
+      ● Chưa bán được: danh mục Bún đang ẩn
 
 [ ] Bán ngay sau khi tạo
-[ Tạo 6 món và 4 nhóm ]
+[ Xem lại giá và tình trạng ]   [ Tạo 2 món ]
 ```
 
 - **Chỉ sửa được giá** (giá món và phụ thu). Giá là thứ chắc chắn khác nhau giữa các quán, và phụ thu của nhóm riêng như size mà để sửa sau thì phải sửa từng món. Tên, chữ in, thêm bớt lựa chọn: sửa sau khi tạo.
-- Bỏ một nhóm thì các món được tạo không có nhóm đó. Bỏ một món thì không tạo món đó. Nhóm dùng chung mà không món nào được chọn dùng tới thì không tạo. Không chọn món nào thì báo `Bạn chưa chọn món nào.`
-- **"Bán ngay" mặc định tắt.** Giá trong mẫu chỉ là ví dụ và món chưa có ảnh, nên món mới ở trạng thái tắt bán, khách chưa thấy.
-- Tạo xong về trang Món, các món vừa tạo nằm trên cùng: `Đã tạo 6 món và 4 nhóm lựa chọn từ mẫu Phở, bún. Các món đang tắt bán, bạn xem lại rồi bật lên nhé.`
+- **Giá khách trả** hiện ngay dưới món và đổi theo giá, phụ thu đang gõ. Liệt kê theo nhóm bắt buộc đầu tiên có phụ thu (thường là size), đã cộng phụ thu chọn sẵn của các nhóm khác.
+- **Tình trạng từng món**, đổi theo nhóm đang chọn:
+  - Xanh, `Thêm nhanh được`.
+  - Vàng, `Khách cần tự chọn {tên nhóm}`: nhóm bắt buộc không có lựa chọn chọn sẵn còn bán.
+  - Đỏ, `Chưa bán được: nhóm {tên} đã hết mọi lựa chọn` hoặc `Chưa bán được: danh mục {tên} đang ẩn`.
+- Giá và tình trạng do máy chủ tính, bằng đúng hàm trang bán hàng đang dùng. Có JavaScript thì tự cập nhật khi sửa; không có thì bấm "Xem lại giá và tình trạng", những gì đã nhập vẫn còn.
+- Bỏ một nhóm thì các món được tạo không có nhóm đó. Bỏ một món thì không tạo món đó. Bỏ hết món của một danh mục thì không tạo danh mục đó. Nhóm dùng chung mà không món nào được chọn dùng tới thì không tạo. Không chọn món nào thì báo `Bạn chưa chọn món nào.`
+- **"Bán ngay" mặc định tắt.** Giá trong mẫu chỉ là ví dụ và món chưa có ảnh, nên món mới ở trạng thái tắt bán, khách chưa thấy. Bật ô này thì chỉ món xanh và vàng được bán; món đỏ vẫn tắt, để không tự lên bán khi có người mở lại danh mục hay bật lại lựa chọn.
+
+**Sau khi tạo** về trang Món, câu báo `Đã tạo 6 món, 1 danh mục và 4 nhóm lựa chọn từ mẫu Phở, bún.` Có món đỏ thì thêm cảnh báo nổi bật, nêu tên món và lý do.
+
+**Bật bán cùng lúc.** Còn món vừa tạo đang tắt thì đầu trang Món có khung:
+
+```
+6 món vừa tạo từ mẫu Phở, bún đang tắt bán: Phở bò, Phở gà, ...
+Bạn xem lại giá và ảnh trước nhé.     [Bật bán 6 món]  Để sau
+```
+
+- Chỉ đụng tới đúng những món vừa tạo và còn đang tắt. Danh sách nằm trong phiên đăng nhập trên máy chủ, trình duyệt không gửi id lên.
+- Món đỏ không được bật, số trên nút không tính món đó, và khung nêu lý do. Sửa xong thì khung tự tính lại.
+- Khung còn đó tới khi các món đã bật hết hoặc bị xóa, chủ quán bấm "Để sau", hoặc hết phiên đăng nhập. Sau đó vẫn bật từng món như thường.
 
 ## Không ghi đè
 
@@ -67,12 +92,19 @@ So tên bỏ qua hoa thường, khoảng trắng thừa và cách gõ dấu, nh�
 |---|---|
 | Danh mục cùng tên | Đặt món mới vào danh mục đó, không sửa gì ở danh mục. Danh mục đang ẩn thì ghi rõ trên trang xem trước |
 | Món cùng tên, ở bất kỳ danh mục nào | Ghi "Quán đã có món này", không chọn được |
-| Nhóm **dùng chung** cùng tên | Chủ quán chọn "Dùng nhóm đang có" (mặc định, có hiện các lựa chọn của nhóm đó) hoặc "Không dùng". Không sửa nhóm, không tạo nhóm thứ hai trùng tên. Có nhiều nhóm trùng tên thì chọn một |
+| Nhóm **dùng chung** cùng tên, nội dung tương đương | Chọn sẵn "Dùng nhóm đang có". Đổi được sang "Tạo nhóm mới" hoặc "Không dùng" |
+| Nhóm **dùng chung** cùng tên, nội dung khác | Không chọn sẵn gì, chủ quán phải chọn một trong ba: dùng nhóm đang có, tạo nhóm mới với tên phân biệt, không dùng |
 | Nhóm **riêng** cùng tên ở món khác | Không liên quan, món mới có nhóm riêng của nó |
 
-- Mẫu không bao giờ gắn nhóm vào món đang có, không sửa, không xóa, không bật tắt gì đang có.
-- Nhóm dùng chung của mỗi ngành đặt tên đủ rõ để không trùng nhầm: "Topping pizza" chứ không phải "Topping", để quán bán cả trà sữa lẫn pizza không gắn trân châu vào pizza.
-- Bấm hai lần hoặc hai người cùng áp dụng: trang mang mã phiên bản của mẫu và của những gì trùng tên (danh mục, món, nhóm). Lúc lưu tính lại, khác thì không tạo gì và yêu cầu xem lại. Mã chỉ gồm những gì trang đang hiện, nên nhân viên bật tắt món trong lúc đó không làm chủ quán phải nhập lại giá. Nhờ vậy không ra hai bộ món giống nhau.
+- **Tương đương** là cùng kiểu chọn, cùng bắt buộc hay không, và cùng tập tên lựa chọn, không kể thứ tự. Khác phụ thu vẫn là tương đương, vì giá trong mẫu chỉ là ví dụ và giá của quán mới đúng.
+- Trước khi quyết định, chủ quán thấy đủ lựa chọn, phụ thu và còn hay hết của nhóm đang có. Có nhiều nhóm trùng tên thì hiện từng nhóm.
+- Tên gợi ý cho nhóm mới là `{tên nhóm} ({tên mẫu})`, sửa được, tối đa 60 ký tự, không trùng nhóm dùng chung nào. Khách sẽ đọc tên này.
+- Nhóm mà không món nào đang chọn dùng tới thì không phải quyết định.
+- Mẫu không sửa nhóm đang có. Mẫu không bao giờ gắn nhóm vào món đang có, không sửa, không xóa, không bật tắt gì đang có.
+- **Sáu mẫu không được tự đụng nhau:** hai mẫu có nhóm dùng chung cùng tên thì nội dung phải y hệt. Vì vậy là "Topping pizza" chứ không phải "Topping", và "Không lấy rau" ở bánh mì khác "Không lấy" ở phở. Có test giữ điều này.
+- **Hai người cùng áp dụng, hoặc bấm hai lần:** có hai lớp.
+  - Một khóa chung cho thao tác áp dụng mẫu của quán (`Cache::lock`), lấy trước khi mở giao dịch và nhả sau khi giao dịch xong. Khóa của phiên không đủ, vì hai người là hai phiên. Chờ quá 10 giây thì báo `Có người đang áp dụng mẫu. Bạn thử lại sau ít giây nhé.`
+  - Trang mang mã phiên bản gồm đúng những gì đang hiện: nội dung mẫu, danh mục và món trùng tên, nhóm trùng tên với lựa chọn, phụ thu, còn hay hết. Tính lại **sau khi đã lấy khóa**; khác thì không tạo gì và yêu cầu xem lại, **giữ nguyên giá đã nhập**.
 - Tất cả tạo trong một giao dịch: lỗi giữa chừng thì không để lại gì.
 
 ## Nội dung sáu mẫu
@@ -84,12 +116,12 @@ So tên bỏ qua hoa thường, khoảng trắng thừa và cách gõ dấu, nh�
 | **Trà sữa** | Trà sữa: truyền thống, matcha, khoai môn, hồng trà sữa. Trà trái cây: đào cam sả, vải, chanh dây | Size (riêng), Đường, Đá, Topping: trân châu đen, trân châu trắng, thạch, pudding, kem cheese |
 | **Cà phê** | Cà phê: đen, sữa, bạc xỉu, cappuccino. Trà: trà đào, trà gừng | Size (riêng), Nóng hay đá: Đá*, Nóng. Đường. Loại sữa: Sữa thường*, Sữa yến mạch (chỉ món có sữa) |
 | **Phở, bún** | Phở: bò, gà. Bún: bún bò Huế, bún riêu, bún thịt nướng | Cỡ tô (riêng): Tô thường*, Tô lớn. Loại thịt: Tái*, Chín, Tái nạm, Tái gầu (chỉ phở bò). Món thêm: trứng chần, quẩy, bò viên, thêm bánh. Không lấy: Hành, Giá, Nước béo |
-| **Bánh mì** | Bánh mì: thịt, trứng, chả cá, gà xé, xíu mại | Thêm nhân: thịt, chả, trứng, pate. Nước sốt: tương ớt, mayonnaise, nước tương. Không lấy: Hành, Ngò, Đồ chua, Dưa leo. Độ cay |
+| **Bánh mì** | Bánh mì: thịt, trứng, chả cá, gà xé, xíu mại | Thêm nhân: thịt, chả, trứng, pate. Nước sốt: tương ớt, mayonnaise, nước tương. Không lấy rau: Hành, Ngò, Đồ chua, Dưa leo. Độ cay |
 | **Pizza** | Pizza: phô mai, bò, gà nấm, hải sản. Món kèm: khoai tây chiên, salad | Size (riêng): Nhỏ 20 cm*, Vừa 25 cm, Lớn 30 cm. Đế bánh: Đế mỏng*, Đế dày, Viền phô mai. Phô mai: Phô mai thường*, Thêm phô mai, Không phô mai. Topping pizza: xúc xích, nấm, bắp, hải sản |
 | **Bánh kem** | Bánh kem: sinh nhật, trái cây, socola. Bánh nhỏ: cupcake, tiramisu | Size bánh (riêng): 16 cm*, 20 cm, 24 cm. Cốt bánh: Vani*, Socola, Trà xanh. Nhân: Dâu*, Xoài, Socola. Kem phủ: Kem tươi*, Kem bơ. Trang trí (tối đa 3): hoa tươi, trái cây, socola, nến số |
 
 - Cà phê không có nhóm "Đá" theo phần trăm: khách chọn Nóng thì câu hỏi đó vô nghĩa, mà hệ thống chưa có "chọn A mới hỏi B".
-- "Không lấy" là nhóm chọn nhiều, không bắt buộc. Khách đọc `Không lấy: Hành, Ngò`, tem in `Không lấy Hành, Ngò`.
+- "Không lấy" và "Không lấy rau" là nhóm chọn nhiều, không bắt buộc. Khách đọc `Không lấy: Hành, Ngò`, tem in `Không lấy Hành, Ngò`.
 - **Chữ in trên tem phải tự nói lên nghĩa**, vì tem không in tên nhóm chọn một. Bánh cốt socola nhân dâu mà in `16 cm | Socola | Dâu` thì thợ làm bánh dễ nhầm cốt với nhân, nên mẫu đặt chữ in là `Cốt socola`, `Nhân dâu`. Khách vẫn đọc `Cốt bánh: Socola | Nhân: Dâu`.
 - Mẫu không kèm ảnh. Món dùng hình thay thế theo kiểu ảnh (ly, đĩa, ảnh thường) như món mới bình thường; vài món trà sữa trùng tên với ảnh có sẵn trong `public/images/products` thì hiện ảnh đó.
 
@@ -97,25 +129,27 @@ So tên bỏ qua hoa thường, khoảng trắng thừa và cách gõ dấu, nh�
 
 - `config/menu_templates/{khóa}.php`, mỗi ngành một file: tên, danh mục (tên, màu nền, kiểu ảnh, món), nhóm (dùng chung hay riêng, các lựa chọn). Món ghi tên, giá và các nhóm nó dùng theo thứ tự hiện.
 - Không thêm bảng, cột hay migration. Không lưu món nào đến từ mẫu nào.
-- Trình duyệt chỉ gửi lên khóa, ô chọn và giá. Tên và cấu trúc luôn đọc từ file mẫu trên máy chủ.
-- Lưu nhóm qua `OptionGroupWriter::save()` như form, nên cùng một quy tắc. Thứ tự danh mục mới nối sau danh mục đang có.
+- Trình duyệt chỉ gửi lên khóa, ô chọn, giá, và tên của nhóm mới khi trùng tên. Mọi thứ khác luôn đọc từ file mẫu trên máy chủ.
+- Lưu nhóm qua `OptionGroupWriter::save()` như form, nên cùng một quy tắc. **File mẫu không đưa thẳng vào hàm này được:** mẫu ghi `is_default` ở từng lựa chọn, còn hàm lưu đọc `default` của nhóm và `is_available`, nên truyền thẳng thì mọi lựa chọn thành hết hàng và không có mặc định. Phần chuyển đổi đang nằm trong `OptionGroupController::presetInput()` được tách ra dùng chung cho mẫu nhóm và mẫu theo ngành.
+- Xem trước và lưu dựng món từ cùng một chỗ, để thứ chủ quán thấy là thứ được tạo.
+- Thứ tự danh mục mới nối sau danh mục đang có. Danh sách món vừa tạo nằm trong phiên đăng nhập, không thêm cột.
 
 ## Sửa kèm
 
 Bốn chỗ nhỏ cần cho việc bán sang ngành khác, hoặc bạn đã nêu:
 
-1. **Tab danh mục trống.** Thực đơn đang hiện cả danh mục không có món nào đang bán. Mẫu tạo món ở trạng thái tắt bán nên khách sẽ thấy tab trống. Chỉ hiện danh mục có món đang bán; đang tìm kiếm hay lọc giá thì tab không đổi.
+1. **Tab danh mục trống.** Trang thực đơn đang hiện cả danh mục không có món nào đang bán (trang chủ thì đã ẩn). Mẫu tạo món ở trạng thái tắt bán nên khách sẽ thấy tab trống. Chỉ hiện danh mục có món đang bán; đang tìm kiếm hay lọc giá thì tab không đổi.
 2. **"Đang pha chế"** hiện cho khách ở trang theo dõi đơn, không hợp với phở hay bánh kem. Đổi thành "Đang chuẩn bị", nút của nhân viên thành "Bắt đầu chuẩn bị". Giá trị lưu trong cơ sở dữ liệu giữ nguyên.
 3. **Tiêu đề và mô tả trang chủ** cho Google và khi chia sẻ link đang viết cứng "Trà sữa và đồ ăn vặt" (`layouts/app.blade.php`). Quán phở lên Google sẽ thành quán trà sữa. Lấy theo tên các danh mục đang bán, ví dụ "Phở, Bún | Đặt món online".
-4. **Câu hỏi lại lúc đặt hàng.** Khi không biết cụ thể điều gì đổi, trang đang nói "Giỏ hàng, mã giảm giá hoặc phí giao vừa thay đổi. Tổng mới là...", làm khách tưởng giá đổi. Thay bằng: `Thông tin đơn vừa được cập nhật. Tổng tiền là 25.000đ. Bạn xem lại rồi bấm Đặt hàng lần nữa.` Biết rõ món nào đổi tên, đổi giá thì vẫn báo cụ thể như hiện nay.
+4. **Câu hỏi lại lúc đặt hàng.** Khi không biết cụ thể điều gì đổi, trang đang nói "Giỏ hàng, mã giảm giá hoặc phí giao vừa thay đổi. Tổng mới là...", làm khách tưởng giá đổi. Thay bằng: `Thông tin đơn vừa được cập nhật. Tổng tiền là 25.000đ. Bạn xem lại rồi bấm Đặt hàng lần nữa.` Có phí giao hay giảm giá thì vẫn nêu số tiền như hiện nay. Biết rõ món nào đổi tên, đổi giá thì vẫn báo cụ thể, chỉ đổi "Tổng mới là" thành "Tổng tiền là".
 
 ## Quy tắc
 
 1. Mọi mẫu phải lọt qua đúng các quy tắc của form món và form nhóm (tên không trùng, chữ in không trùng, giá từ 0, tối đa 10 nhóm mỗi món). Có test chạy hết các mẫu, nên thêm mẫu sai là test hỏng.
-2. Mỗi món trong mẫu phải thêm nhanh được và đặt được ngay khi bật bán: nhóm chọn một, bắt buộc thì có lựa chọn chọn sẵn.
+2. Áp dụng vào quán trống thì mọi món đều xanh: nhóm chọn một, bắt buộc nào cũng có lựa chọn chọn sẵn. Có test tạo thật cả sáu mẫu, thêm giỏ, đặt hàng và in tem. Dùng nhóm quán đang có thì không cam kết được điều này, nên trang xem trước báo tình trạng từng món.
 3. Tem mẫu của mọi món, với lựa chọn dài nhất, in đủ chữ trên tem 50 × 30 mm.
-4. Giá để trống hoặc sai thì báo lỗi ngay ô đó và giữ mọi thứ đã nhập. Thiếu `form_end` thì từ chối như các form khác.
-5. Nhân viên mở địa chỉ thì 403. Khóa mẫu lạ thì 404.
+4. Giá để trống hoặc sai, chưa quyết định nhóm trùng tên, tên nhóm mới bị trùng: báo lỗi ngay chỗ đó và giữ mọi thứ đã nhập. Thiếu `form_end` thì từ chối như các form khác.
+5. Chỉ chủ quán xem, áp dụng và bật bán cùng lúc. Nhân viên mở địa chỉ thì 403. Khóa mẫu lạ thì 404.
 6. Dùng được khi tắt JavaScript. Vùng chạm từ 44 px, không tràn ngang ở 360 px.
 7. Số câu truy vấn của trang xem trước không tăng theo số món quán đang có.
 
