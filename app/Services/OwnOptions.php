@@ -47,7 +47,7 @@ class OwnOptions
             ->get(['options.*', 'option_groups.name as group_name', 'products.id as product_id', 'products.name as product_name', 'products.sort_order as product_order',
                 'categories.id as category_id', 'categories.name as category_name', 'categories.sort_order as category_order'])
             ->toBase()
-            // MySQL coi "Đá", "Da" và "đá" là một nên câu SQL chỉ lọc thô.
+            // MySQL coi "Đá", "Đa" và "đá" là một nên câu SQL chỉ lọc thô.
             ->filter(fn (Option $row) => $row->group_name === $group && $row->name === $option)->values();
     }
 
