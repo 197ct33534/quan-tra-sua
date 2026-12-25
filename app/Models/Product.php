@@ -2,19 +2,23 @@
 
 namespace App\Models;
 
+use App\Support\Digest;
 use App\Support\Like;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class Product extends Model
 {
+    protected $attributes = ['image_style' => 'default'];
+
     protected $fillable = [
         'category_id', 'name', 'slug', 'description', 'price',
-        'image', 'is_featured', 'is_available', 'has_options', 'sort_order',
+        'image', 'is_featured', 'is_available', 'has_options', 'image_style', 'sort_order',
     ];
 
     protected $casts = [
@@ -36,6 +40,60 @@ class Product extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    /** Nhóm lựa chọn theo thứ tự khách thấy. Các hàm bên dưới dùng quan hệ này, nên danh sách món phải nạp sẵn `optionGroups.options`. */
+    public function optionGroups(): BelongsToMany
+    {
+        return $this->belongsToMany(OptionGroup::class)->withPivot('sort_order')->orderByPivot('sort_order')->orderBy('option_groups.id');
+    }
+
+    /**
+     * Mặc định còn bán của các nhóm chọn một, bắt buộc.
+     *
+     * @return list<array{group_id: int, group: string, multiple: bool, id: int, name: string, label: ?string, price: int}>
+     */
+    public function defaultSelection(): array
+    {
+        return $this->optionGroups->map(fn (OptionGroup $group) => $group->defaultOption()?->snapshot($group))->filter()->values()->all();
+    }
+
+    /** Thêm vào giỏ được mà không cần hỏi khách. */
+    public function canQuickAdd(): bool
+    {
+        return ! $this->hasFromPrice();
+    }
+
+    /** Nhóm bắt buộc đầu tiên đã hết sạch lựa chọn: món chưa mua được. */
+    public function blockedGroup(): ?OptionGroup
+    {
+        return $this->optionGroups->first(fn (OptionGroup $group) => $group->is_required && $group->availableOptions()->isEmpty());
+    }
+
+    /** Giá món cộng phụ thu mặc định. Nhóm bắt buộc không có mặc định còn bán thì cộng mức thấp nhất còn bán. */
+    public function displayPrice(): int
+    {
+        return $this->price + $this->optionGroups->where('is_required', true)
+            ->sum(fn (OptionGroup $group) => $group->defaultOption()?->price ?? (int) $group->availableOptions()->min('price'));
+    }
+
+    /** Giá hiển thị là giá thấp nhất, vì khách còn phải tự chọn ở một nhóm bắt buộc. */
+    public function hasFromPrice(): bool
+    {
+        return $this->optionGroups->contains(fn (OptionGroup $group) => $group->is_required && ! $group->defaultOption());
+    }
+
+    /** Mã của những gì khách sẽ nhận khi thêm nhanh. Null khi không thêm nhanh được. */
+    public function quickAddDigest(): ?string
+    {
+        if (! $this->canQuickAdd()) {
+            return null;
+        }
+
+        $defaults = $this->optionGroups->map(fn (OptionGroup $group) => $group->defaultOption())->filter()->sortBy('id')
+            ->map(fn (Option $option) => [$option->id, $option->name, $option->printLabel()])->values()->all();
+
+        return Digest::of([$this->id, $this->name, $this->displayPrice(), $defaults]);
     }
 
     public function sizes(): HasMany
