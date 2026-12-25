@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
 class ProductController extends Controller
 {
@@ -46,9 +47,19 @@ class ProductController extends Controller
         return response()->json(['is_available' => $product->is_available]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
-        return $this->form(new Product(['is_available' => true]));
+        // Đang có dữ liệu nhập dở thì dùng nó, không đọc lại món gốc: món đó có thể vừa bị xóa.
+        if (! $request->query->has('giong') || $request->old('form_end') !== null) {
+            return $this->form(new Product(['is_available' => true]));
+        }
+
+        $id = $request->query('giong');
+        abort_unless(is_string($id) && ctype_digit($id), 404);
+        $source = Product::with('optionGroups.options')->findOrFail($id);
+
+        // Còn bán hay hết của món gốc không chép sang: món mới như form trống.
+        return $this->form(new Product($source->only(['category_id', 'price', 'image_style', 'sort_order']) + ['is_available' => true]), $source);
     }
 
     public function store(ProductRequest $request): RedirectResponse
@@ -67,12 +78,13 @@ class ProductController extends Controller
         return $this->form($product);
     }
 
-    private function form(Product $product): View
+    /** @param  ?Product  $source  Món đang được lấy làm mẫu cho món mới. */
+    private function form(Product $product, ?Product $source = null): View
     {
         // Chỉ dùng lại dữ liệu của chính form này, không lấy nhầm của form khác vừa báo lỗi ở tab bên cạnh.
         $old = request()->old('form_end') === null ? null : request()->old();
         $rows = fn (string $key) => array_filter(is_array($old[$key] ?? null) ? $old[$key] : [], 'is_array');
-        $attached = $product->optionGroups->keyBy('id');
+        $attached = ($source ?? $product)->optionGroups->keyBy('id');
         $drafts = array_map(OptionGroupWriter::draft(...), $rows('own'));
         $removed = $old ? $product->ownGroups()->flatMap(function (OptionGroup $group) use ($drafts) {
             $draft = collect($drafts)->firstWhere('id', $group->id);
@@ -89,11 +101,15 @@ class ProductController extends Controller
             'chosenGroups' => $old
                 ? array_map(fn ($row) => ['on' => (bool) ($row['on'] ?? false), 'sort_order' => is_scalar($row['sort_order'] ?? null) ? $row['sort_order'] : null], $rows('groups'))
                 : $attached->map(fn (OptionGroup $group) => ['on' => true, 'sort_order' => $group->pivot->sort_order])->all(),
-            'ownGroups' => $old
-                ? $drafts
-                : $product->ownGroups()->keyBy('id')->each(fn (OptionGroup $group) => $group
+            'ownGroups' => match (true) {
+                (bool) $old => $drafts,
+                (bool) $source => $source->ownGroups()->values()->mapWithKeys(fn (OptionGroup $group, int $i) => [
+                    "sao$i" => OptionGroupWriter::copy($group)->setAttribute('sort_order', $group->pivot->sort_order),
+                ])->all(),
+                default => $product->ownGroups()->keyBy('id')->each(fn (OptionGroup $group) => $group
                     ->setAttribute('sort_order', $group->pivot->sort_order)
                     ->setRelation('options', $group->options->keyBy('id')))->all(),
+            },
             'blankGroup' => OptionGroupWriter::draft(['is_required' => true, 'sort_order' => 10, 'options' => [['is_available' => true, 'sort_order' => 10]]]),
         ]);
     }
@@ -126,8 +142,9 @@ class ProductController extends Controller
         $data['sort_order'] ??= 0;
         $data['is_featured'] = $request->boolean('is_featured');
         $id = $product->id;
+        $stored = null;
         // Hai người lưu cùng lúc có thể khóa chéo nhau, MySQL hủy một bên thì chạy lại từ đầu.
-        $oldImage = DB::transaction(function () use ($id, $data, $request) {
+        $save = function () use ($id, $data, $request, &$stored) {
             $product = $id ? Product::lockForUpdate()->findOrFail($id) : new Product;
             if ($id) {
                 OptionGroup::where('product_id', $product->id)->lockForUpdate()->pluck('id');
@@ -138,7 +155,7 @@ class ProductController extends Controller
             $oldImage = $product->image;
             unset($data['image']);
             if ($request->hasFile('image')) {
-                $data['image'] = $request->file('image')->store('products', 'public');
+                $data['image'] = $stored = $request->file('image')->store('products', 'public');
             }
             $product->fill($data)->saveQuietly();
             try {
@@ -148,7 +165,16 @@ class ProductController extends Controller
             }
 
             return isset($data['image']) ? $oldImage : null;
-        }, 3);
+        };
+        try {
+            $oldImage = DB::transaction($save, 3);
+        } catch (Throwable $e) {
+            // Dòng món không còn nhắc tới ảnh vừa ghi. Các lần chạy lại dùng cùng một tên tệp nên chỉ có một.
+            if ($stored) {
+                Storage::disk('public')->delete($stored);
+            }
+            throw $e;
+        }
         if ($oldImage) {
             Storage::disk('public')->delete($oldImage);
         }

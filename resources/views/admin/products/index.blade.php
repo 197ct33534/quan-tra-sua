@@ -43,7 +43,8 @@
                         @elseif($product->optionGroups->isNotEmpty())<p class="text-sm text-ink-soft">{{ $product->optionGroups->pluck('name')->join(', ') }}</p>@endif</td>
                     <td>@include('admin.partials.switch', ['name' => 'Còn bán '.$product->name, 'url' => route('admin.products.availability', $product), 'field' => 'available', 'on' => 'Còn', 'off' => 'Hết', 'checked' => $product->is_available])</td>
                     @if(auth()->user()->isAdmin())
-                        <td><div class="flex flex-wrap justify-end gap-x-4"><a href="{{ route('admin.products.edit', $product) }}" class="link py-2" aria-label="Sửa {{ $product->name }}">Sửa</a>
+                        <td class="col-span-full"><div class="flex flex-wrap justify-end gap-x-4"><a href="{{ route('admin.products.edit', $product) }}" class="link py-2" aria-label="Sửa {{ $product->name }}">Sửa</a>
+                            <a href="{{ route('admin.products.create', ['giong' => $product->id]) }}" class="link py-2" aria-label="Thêm món giống {{ $product->name }}">Thêm món giống</a>
                             <form action="{{ route('admin.products.destroy', $product) }}" method="POST" data-confirm="Xóa món {{ $product->name }}?">@csrf @method('DELETE')<button class="link py-2" aria-label="Xóa {{ $product->name }}">Xóa</button></form></div></td>
                     @endif
                 </tr>
