@@ -10,7 +10,7 @@
     </a>
     <div class="mt-2 flex flex-wrap items-center justify-between gap-1">
         <p class="money font-bold text-sate">@include('partials.price')
-            @if($priceNote)<small class="block text-xs font-medium text-ink-soft">{{ $priceNote }}</small>@endif
+            @if($priceNote)<small class="block text-xs font-medium whitespace-normal text-ink-soft">{{ $priceNote }}</small>@endif
         </p>
         <div class="flex items-center gap-2">
             @if($customizable)

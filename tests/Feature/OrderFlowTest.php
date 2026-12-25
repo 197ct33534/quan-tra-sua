@@ -184,7 +184,7 @@ class OrderFlowTest extends TestCase
 
         $this->get(route('cart.index'))
             ->assertOk()
-            ->assertSee('Size L | 50% Đường | 70% Đá | Topping Trân châu trắng')
+            ->assertSee('Size: Lớn (L) | Đường: 50% | Đá: 70% | Topping: Trân châu trắng')
             ->assertSee('name="row_id"', false);
     }
 }

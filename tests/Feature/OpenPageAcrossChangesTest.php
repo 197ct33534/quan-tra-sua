@@ -41,7 +41,7 @@ class OpenPageAcrossChangesTest extends TestCase
 
         OptionGroup::where('name', 'Topping')->sole()->options()->where('name', 'Kem')->update(['name' => 'Pudding']);
         $this->post('/gio-hang/them', $form)->assertSessionHas('error', 'Thực đơn vừa thay đổi lúc bạn đang chọn. Bạn xem lại món trong giỏ trước khi đặt nhé.');
-        $this->get('/gio-hang')->assertSee('Topping Pudding');
+        $this->get('/gio-hang')->assertSee('Topping: Pudding');
     }
 
     public function test_cart_row_from_the_old_version_still_shows_what_was_chosen(): void

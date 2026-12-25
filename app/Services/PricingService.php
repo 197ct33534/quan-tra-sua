@@ -58,12 +58,9 @@ class PricingService
         ksort($items, SORT_STRING);
         $lines = [];
         foreach ($items as $rowId => $item) {
-            // Cả tên và chữ in khách đọc được: đổi tên topping mà giữ giá thì vẫn là món khác. Xếp theo id vì đổi thứ tự hiển thị thì vẫn là món cũ.
-            $options = collect($item['options'] ?? [])->sortBy('id')
-                ->map(fn ($option) => [$option['id'], $option['multiple'] ? $option['group'] : null, $option['name'], OrderItem::optionLabel($option)])->values()->all();
             $lines[] = [
                 (string) $rowId, (int) $item['quantity'], (int) $item['unit_price'],
-                $item['name'], $options, $item['note'] ?? null,
+                $item['name'], OrderItem::confirmable($item['options'] ?? []), $item['note'] ?? null,
             ];
         }
 

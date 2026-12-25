@@ -13,7 +13,7 @@
             <a href="{{ route('products.show', $hero->slug) }}" class="relative mx-auto block w-full max-w-sm pb-8 md:max-w-none md:pb-12 lg:pb-0" tabindex="-1" aria-hidden="true">
                 <img src="{{ $hero->image_url }}" alt="" width="1024" height="1024" fetchpriority="high" class="pour aspect-square w-full object-cover lg:max-h-[27rem] lg:object-contain">
                 <x-tem class="relative -mt-20 w-56 -rotate-3 md:absolute md:bottom-0 md:left-5 md:mt-0 lg:bottom-14 lg:-left-6 lg:w-64" :tone="'yolk'" :name="$hero->name" corner="1/1"
-                       :line="\App\Models\OrderItem::variantLine(['options' => $hero->defaultSelection()])" />
+                       :line="\App\Models\OrderItem::customerLine(['options' => $hero->defaultSelection()])" />
             </a>
         </div>
     </section>

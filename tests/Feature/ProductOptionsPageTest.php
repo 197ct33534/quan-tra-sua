@@ -56,10 +56,10 @@ class ProductOptionsPageTest extends TestCase
         return $this->dom($this->get("/san-pham/$product->slug$query")->assertOk()->getContent());
     }
 
-    /** @return list<string> Chữ in của các ô đang được chọn, "" là ô "Không chọn". */
+    /** @return list<string> Tên của các ô đang được chọn, "" là ô "Không chọn". */
     private function checked(DOMXPath $page): array
     {
-        return array_map(fn (DOMElement $input) => $input->getAttribute('data-label'), iterator_to_array($page->query('//form[@id="product-form"]//fieldset//input[@checked]')));
+        return array_map(fn (DOMElement $input) => $input->getAttribute('data-name'), iterator_to_array($page->query('//form[@id="product-form"]//fieldset//input[@checked]')));
     }
 
     private function text(DOMXPath $page, string $query): string
@@ -76,8 +76,8 @@ class ProductOptionsPageTest extends TestCase
         $this->assertSame(1, $page->query('//fieldset')->length);
         $this->assertSame('Cốt bánh', $this->text($page, '//legend'));
         // Mặc định được chọn sẵn dù không đứng đầu.
-        $this->assertSame(['Cốt vani'], $this->checked($page));
-        $this->assertSame('Cốt vani', $this->text($page, '//*[@data-tem-line]'));
+        $this->assertSame(['Vani'], $this->checked($page));
+        $this->assertSame('Cốt bánh: Vani', $this->text($page, '//*[@data-tem-line]'));
         $form = mb_strtolower($page->query('//form[@id="product-form"]')->item(0)->textContent);
         foreach (['cay', 'đường ', 'đá', 'size', 'topping'] as $word) {
             $this->assertStringNotContainsString($word, str_replace('đường dẫn', '', $form));
@@ -201,24 +201,23 @@ class ProductOptionsPageTest extends TestCase
     public function test_editing_and_failed_forms_keep_exactly_what_was_chosen(): void
     {
         $tea = $this->asDrink($this->product('Trà', 25000), ['Kem' => 5000, 'Thạch' => 6000]);
-        $choice = ['Size L', '50% Đường', 'Không đá', 'Kem'];
-        $this->post('/gio-hang/them', $this->itemForm($tea, $choice, 3));
+        $this->post('/gio-hang/them', $this->itemForm($tea, ['Size L', '50% Đường', 'Không đá', 'Kem'], 3));
         $edit = '?edit='.array_key_first(session('cart'));
 
         $page = $this->page($tea, $edit);
-        $this->assertSame($choice, $this->checked($page));
-        $this->assertSame('Size L | 50% Đường | Không đá | Topping Kem', $this->text($page, '//*[@data-tem-line]'));
+        $this->assertSame(['Lớn (L)', '50%', 'Không đá', 'Kem'], $this->checked($page));
+        $this->assertSame('Size: Lớn (L) | Đường: 50% | Không đá | Topping: Kem', $this->text($page, '//*[@data-tem-line]'));
         $this->assertStringContainsString('Lưu thay đổi, 120.000đ', $this->text($page, '//button[contains(@class, "btn-go")]'));
 
         // Bỏ hết topping, đổi size rồi gửi sai số lượng: hiện lại đúng lần gửi này, không phải dòng trong giỏ.
         $this->from("/san-pham/tra$edit")->post('/gio-hang/them', ['quantity' => 99] + $this->itemForm($tea, ['Size M', '30% Đường', '70% Đá']))->assertSessionHasErrors('quantity');
-        $this->assertSame(['Size M', '30% Đường', '70% Đá'], $this->checked($this->page($tea, $edit)));
+        $this->assertSame(['Vừa (M)', '30%', '70%'], $this->checked($this->page($tea, $edit)));
 
         // Bỏ trống một nhóm bắt buộc: để trống, không tự điền mặc định.
         $form = $this->itemForm($tea, ['Size M', 'Thạch']);
         array_shift($form['options']);
         $this->from('/san-pham/tra')->post('/gio-hang/them', $form)->assertSessionHas('error');
-        $this->assertNotContains('Size S', $this->checked($this->page($tea)));
+        $this->assertNotContains('Nhỏ (S)', $this->checked($this->page($tea)));
     }
 
     public function test_editing_a_row_whose_choice_sold_out_leaves_it_open(): void
@@ -227,7 +226,7 @@ class ProductOptionsPageTest extends TestCase
         $this->post('/gio-hang/them', $this->itemForm($tea, ['Size L', 'Kem']));
         Option::where('label', 'Size L')->update(['is_available' => false]);
 
-        $this->assertSame(['100% Đường', '100% Đá', 'Kem'], $this->checked($this->page($tea, '?edit='.array_key_first(session('cart')))));
+        $this->assertSame(['100%', '100%', 'Kem'], $this->checked($this->page($tea, '?edit='.array_key_first(session('cart')))));
     }
 
     public function test_after_a_cut_form_the_page_starts_over(): void
@@ -237,7 +236,7 @@ class ProductOptionsPageTest extends TestCase
         unset($form['form_end']);
 
         $this->from('/san-pham/tra')->post('/gio-hang/them', $form)->assertRedirect('/san-pham/tra');
-        $this->assertSame(['Size S', '100% Đường', '100% Đá'], $this->checked($this->page($tea)));
+        $this->assertSame(['Nhỏ (S)', '100%', '100%'], $this->checked($this->page($tea)));
     }
 
     public static function themes(): array
@@ -315,7 +314,7 @@ class ProductOptionsPageTest extends TestCase
 
         $page = $this->dom($this->get('/menu')->getContent());
         $card = fn (string $name) => "//article[.//h3[.='$name']]";
-        $this->assertSame('Size M', $this->text($page, $card('Trà').'//small'));
+        $this->assertSame('Size: Vừa (M)', $this->text($page, $card('Trà').'//small'));
         $this->assertSame([0, 0], [$page->query($card('Bánh tráng').'//small')->length, $page->query($card('Bánh mì').'//small')->length]);
         $customize = fn (string $name) => $page->query($card($name)."//a[@aria-label='Tùy chọn $name']")->length;
         $this->assertSame([1, 0, 1], [$customize('Trà'), $customize('Bánh tráng'), $customize('Bánh mì')]);
@@ -385,7 +384,7 @@ class ProductOptionsPageTest extends TestCase
     public function test_label_theme_prints_the_real_defaults_of_the_hero(): void
     {
         $tea = $this->asDrink($this->product('Trà', 25000, ['is_featured' => true]));
-        $this->assertSame('Size S | 100% Đường | 100% Đá', $this->text($this->dom($this->get('/')->getContent()), '//*[@data-tem-line]'));
+        $this->assertSame('Size: Nhỏ (S) | Đường: 100% | Đá: 100%', $this->text($this->dom($this->get('/')->getContent()), '//*[@data-tem-line]'));
         $tea->optionGroups()->detach();
         $this->assertSame(0, $this->dom($this->get('/')->getContent())->query('//*[@data-tem-line]')->length);
     }

@@ -20,7 +20,7 @@
         default => array_column($product->defaultSelection(), 'id'),
     };
     $chosen = $groups->flatMap(fn ($group) => $group->availableOptions()->whereIn('id', $chosenIds)->map->snapshot($group))->all();
-    $line = OrderItem::variantLine(['options' => $chosen]);
+    $line = OrderItem::customerLine(['options' => $chosen]);
     $unit = $product->price + array_sum(array_column($chosen, 'price'));
     // Nhóm bắt buộc khách chưa chọn: cộng mức thấp nhất và ghi "từ", để nút không hiện mức giá không ai mua được.
     $open = $groups->filter(fn ($group) => $group->is_required && $group->availableOptions()->whereIn('id', $chosenIds)->isEmpty());
@@ -82,7 +82,7 @@
                         @if($group->is_multiple)
                             <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                                 @foreach($options as $option)
-                                    <label class="opt"><input type="checkbox" name="options[{{ $group->id }}][]" value="{{ $option->id }}" data-fee="{{ $option->price }}" data-label="{{ $option->printLabel() }}" @checked(in_array($option->id, $chosenIds, true))><span class="justify-between"><b class="min-w-0 text-left font-semibold wrap-anywhere">{{ $option->name }}</b>@if($option->price > 0)<small class="money shrink-0 text-sm">+@vnd($option->price)</small>@endif</span></label>
+                                    <label class="opt"><input type="checkbox" name="options[{{ $group->id }}][]" value="{{ $option->id }}" data-fee="{{ $option->price }}" data-name="{{ $option->name }}" @checked(in_array($option->id, $chosenIds, true))><span class="justify-between"><b class="min-w-0 text-left font-semibold wrap-anywhere">{{ $option->name }}</b>@if($option->price > 0)<small class="money shrink-0 text-sm">+@vnd($option->price)</small>@endif</span></label>
                                 @endforeach
                             </div>
                         @else
@@ -92,7 +92,7 @@
                                 @endif
                                 @foreach($options as $option)
                                     <label class="opt grow {{ $paid ? 'basis-20' : '' }}">
-                                        <input type="radio" name="options[{{ $group->id }}]" value="{{ $option->id }}" data-fee="{{ $option->price }}" data-label="{{ $option->printLabel() }}" @checked(in_array($option->id, $chosenIds, true)) @required($group->is_required)>
+                                        <input type="radio" name="options[{{ $group->id }}]" value="{{ $option->id }}" data-fee="{{ $option->price }}" data-name="{{ $option->name }}" @checked(in_array($option->id, $chosenIds, true)) @required($group->is_required)>
                                         @if($paid)
                                             <span class="flex-col gap-0 px-1 py-3"><b class="max-w-full text-center font-semibold wrap-anywhere">{{ $option->name }}</b><small class="text-sm">@if($option->price > 0)+@vnd($option->price)@else Giá gốc @endif</small></span>
                                         @else

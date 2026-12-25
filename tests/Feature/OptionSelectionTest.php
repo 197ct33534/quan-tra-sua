@@ -237,8 +237,11 @@ class OptionSelectionTest extends TestCase
 
         $vanilla->update(['name' => 'Chocolate']);
         $seen[] = $digest();
-        $vanilla->update(['label' => 'Cốt socola']);
+        $group->update(['name' => 'Cốt bánh']);
         $seen[] = $digest();
+        // Khách không thấy chữ in.
+        $vanilla->update(['label' => 'Cốt socola']);
+        $this->assertSame(end($seen), $digest());
         $product->update(['name' => 'Bánh sinh nhật']);
         $seen[] = $digest();
         $product->update(['price' => 31000]);

@@ -76,7 +76,7 @@ class CartOptionsTest extends TestCase
 
         $this->post('/gio-hang/them', $this->itemForm($this->tea, ['Size M', 'Kem']));
         $this->assertCount(2, $this->cart->items());
-        $this->get('/gio-hang')->assertSee('Size M | 100% Đường | 100% Đá | Topping Kem, Trân châu');
+        $this->get('/gio-hang')->assertSee('Size: Vừa (M) | Đường: 100% | Đá: 100% | Topping: Kem, Trân châu');
     }
 
     public function test_missing_required_choice_is_refused_and_old_style_forms_never_add(): void
@@ -192,7 +192,7 @@ class CartOptionsTest extends TestCase
 
         $this->post('/thanh-toan', self::CUSTOMER + $seen)->assertRedirect(route('cart.index'))->assertSessionHas('error', $error);
         $this->get('/thanh-toan')->assertRedirect(route('cart.index'));
-        $this->get('/gio-hang')->assertOk()->assertSee('Topping Kem, Trân châu')->assertSee($error);
+        $this->get('/gio-hang')->assertOk()->assertSee('Topping: Kem, Trân châu')->assertSee($error);
         $this->assertSame($before, $this->cart->items());
         $this->assertDatabaseCount('orders', 0);
 
@@ -214,10 +214,9 @@ class CartOptionsTest extends TestCase
         return [
             'tên nhóm chọn nhiều' => [fn (self $t) => $t->group('Topping')->update(['name' => 'Món thêm']), 'Topping nay là Món thêm'],
             'tên lựa chọn' => [fn (self $t) => $t->option('Kem')->update(['name' => 'Pudding']), 'Kem nay là Pudding'],
-            // Báo bằng tên khách đã chọn trên trang món, không phải chữ in.
-            'tên lựa chọn có chữ in riêng' => [fn (self $t) => $t->option('Size M')->update(['name' => 'Chocolate']), 'Vừa (M) nay là Chocolate'],
-            'cả tên và chữ in' => [fn (self $t) => $t->option('Size M')->update(['name' => 'Chocolate', 'label' => 'Cốt 1']), 'Vừa (M) nay là Chocolate'],
-            'chữ in' => [fn (self $t) => $t->option('Size M')->update(['label' => 'Ly vừa']), 'Vừa (M) (in là Size M) nay là Vừa (M) (in là Ly vừa)'],
+            // Báo bằng chữ khách đang đọc, không phải chữ in.
+            'tên lựa chọn có chữ in riêng' => [fn (self $t) => $t->option('Size M')->update(['name' => 'Chocolate']), 'Size: Vừa (M) nay là Size: Chocolate'],
+            'cả tên và chữ in' => [fn (self $t) => $t->option('Size M')->update(['name' => 'Chocolate', 'label' => 'Cốt 1']), 'Size: Vừa (M) nay là Size: Chocolate'],
         ];
     }
 
@@ -235,13 +234,15 @@ class CartOptionsTest extends TestCase
         $this->assertSame(42000, Order::sole()->total);
     }
 
-    public function test_filling_the_label_with_the_same_name_does_not_ask_again(): void
+    public function test_changing_only_the_short_text_does_not_ask_again(): void
     {
         $this->addTea();
         $seen = $this->seen();
         $this->option('Kem')->update(['label' => 'Kem']);
+        $this->option('Size M')->update(['label' => 'Ly vừa']);
 
         $this->post('/thanh-toan', self::CUSTOMER + $seen)->assertRedirect(route('checkout.success'));
+        $this->assertSame('Ly vừa | 100% Đường | 100% Đá | Topping Kem, Trân châu', OrderItem::variantLine(OrderItem::sole()));
     }
 
     /** @return array<string, array{callable(self): mixed, string}> */
@@ -440,7 +441,7 @@ class CartOptionsTest extends TestCase
     {
         $item = new OrderItem(['options' => $this->snapshots('Size M', '100% Đường', 'Không đá', 'Kem', 'Trân châu')]);
 
-        $this->assertSame(['Size M | 100% Đường | Không đá', '+ Kem', '+ Trân châu'], $item->billLines());
+        $this->assertSame(['Size: Vừa (M) | Đường: 100% | Không đá', '+ Kem', '+ Trân châu'], $item->billLines());
         $this->assertSame('Size M', $item->firstChoice());
         $this->assertSame(['+ Kem'], (new OrderItem(['options' => $this->snapshots('Kem')]))->billLines());
         $this->assertNull((new OrderItem(['options' => $this->snapshots('Kem', 'Size M')]))->firstChoice());
@@ -505,7 +506,7 @@ class CartOptionsTest extends TestCase
         $this->get('/admin/orders')->assertSee($line);
         $this->get('/admin/orders?view=list')->assertSee('1 Trà đào Size M');
         $this->get("/admin/orders/$item->order_id/labels")->assertSee($line);
-        $this->get("/admin/orders/$item->order_id/print")->assertSee('Size M | 100% Đường | 100% Đá')->assertSee('+ Kem')->assertSee('+ Trân châu');
+        $this->get("/admin/orders/$item->order_id/print")->assertSee('Size: Vừa (M) | Đường: 100% | Đá: 100%')->assertSee('+ Kem')->assertSee('+ Trân châu');
     }
 
     public function test_cart_query_count_does_not_grow_with_lines(): void
