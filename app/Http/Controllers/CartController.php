@@ -83,7 +83,7 @@ class CartController extends Controller
         $product = Product::available()->findOrFail($data['product_id']);
 
         try {
-            $change = $this->cart->add(
+            $changes = $this->cart->add(
                 $product,
                 (int) $data['quantity'],
                 $data['size'] ?? null,
@@ -102,7 +102,6 @@ class CartController extends Controller
             return back()->with('error', $e->getMessage())->withInput();
         }
 
-        $changes = array_filter([$change]);
         if ($request->expectsJson()) {
             return response()->json(['count' => $this->cart->count(), 'subtotal' => $this->cart->subtotal(), 'message' => CartService::withChanges('Đã thêm '.$product->name.' vào giỏ.', $changes)]);
         }

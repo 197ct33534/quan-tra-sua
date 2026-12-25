@@ -208,6 +208,7 @@ main() {
         # Mỗi yêu cầu ghi giữ khóa chung trên tệp này (app/Http/Middleware/TrackWrites.php).
         if ! flock -x -w "${CHO_GHI:-120}" storage/framework/dang-ghi.lock true; then
             echo "Vẫn còn yêu cầu đang ghi dữ liệu nên chưa sao lưu. Chờ ít phút rồi chạy lại." >&2
+            echo "Nếu flock báo lỗi mở tệp ở trên thì sửa quyền thư mục storage/framework trước." >&2
             false
         fi
 

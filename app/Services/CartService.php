@@ -25,9 +25,9 @@ class CartService
 
     /**
      * @param  array{sugar?: int|string|null, ice?: int|string|null, spice?: string|null}  $variants
-     * @return array{name: string, old: int, new: int}|null Khác null khi dòng này đã có trong giỏ với đơn giá khác.
+     * @return list<array{name: string, old: int|string, new: int|string}> Khác rỗng khi dòng này đã có trong giỏ với tên hay đơn giá khác.
      */
-    public function add(Product $product, int $quantity = 1, ?string $size = null, array $toppingIds = [], array $variants = [], ?string $replace = null, ?Collection $availableToppings = null): ?array
+    public function add(Product $product, int $quantity = 1, ?string $size = null, array $toppingIds = [], array $variants = [], ?string $replace = null, ?Collection $availableToppings = null): array
     {
         $sugar = null;
         $ice = null;
@@ -58,7 +58,7 @@ class CartService
         $rowId = $this->makeRowId($product->id, $size, $sugar, $ice, $spice, array_column($toppings, 'id'));
 
         $cart = $this->items();
-        $oldPrice = $cart[$rowId]['unit_price'] ?? null;
+        $before = $cart[$rowId] ?? null;
 
         $replacedNote = $replace !== null ? ($cart[$replace]['note'] ?? null) : null;
         if ($replace !== null) {
@@ -89,11 +89,7 @@ class CartService
 
         Session::put($this->key, $cart);
 
-        $newPrice = $cart[$rowId]['unit_price'];
-
-        return $oldPrice !== null && $oldPrice !== $newPrice
-            ? ['name' => $product->name, 'old' => $oldPrice, 'new' => $newPrice]
-            : null;
+        return $before ? $this->rowChanges($before, $cart[$rowId]) : [];
     }
 
     public function update(string $rowId, int $quantity): void
@@ -201,15 +197,7 @@ class CartService
 
             $extras = array_map(fn ($topping) => $this->toppingSnapshot($toppings->get($topping['id'])), $chosen);
             $fresh[$rowId] = array_replace($item, ['name' => $product->name], $this->priceSnapshot($product, $size, $extras, $item['quantity']));
-            $names = [[$item['name'], $product->name], ...array_map(null, array_column($chosen, 'name'), array_column($extras, 'name'))];
-            foreach ($names as [$old, $new]) {
-                if ($old !== $new) {
-                    $changes[] = ['name' => $new, 'old' => $old, 'new' => $new];
-                }
-            }
-            if ($fresh[$rowId]['unit_price'] !== $item['unit_price']) {
-                $changes[] = ['name' => $product->name, 'old' => $item['unit_price'], 'new' => $fresh[$rowId]['unit_price']];
-            }
+            array_push($changes, ...$this->rowChanges($item, $fresh[$rowId]));
         }
 
         if ($fresh !== $cart) {
@@ -217,6 +205,30 @@ class CartService
         }
 
         return compact('changes', 'error', 'products');
+    }
+
+    /**
+     * So một dòng trước và sau khi đọc lại từ thực đơn: tên món, tên topping, đơn giá.
+     *
+     * @return list<array{name: string, old: int|string, new: int|string}>
+     */
+    protected function rowChanges(array $before, array $after): array
+    {
+        $pairs = [[$before['name'], $after['name']]];
+        $names = array_column($after['toppings'], 'name', 'id');
+        foreach ($before['toppings'] ?? [] as $topping) {
+            $pairs[] = [$topping['name'], $names[$topping['id']]];
+        }
+        $pairs[] = [$before['unit_price'], $after['unit_price']];
+
+        $changes = [];
+        foreach ($pairs as [$old, $new]) {
+            if ($old !== $new) {
+                $changes[] = ['name' => $after['name'], 'old' => $old, 'new' => $new];
+            }
+        }
+
+        return $changes;
     }
 
     /**

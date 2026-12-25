@@ -186,6 +186,8 @@ Phải thấy dòng `-- Dump completed`. Không thấy thì bản sao lưu hỏn
 ./deploy.sh
 ```
 
+Lỗi ở khối này thì sửa rồi chạy lại bằng `./deploy.sh --kiem-tra`, vì lúc đó có thể script mới đã về và chạy thiếu cờ sẽ tự mở bán. Vẫn giữ **Bản code lúc bắt đầu** và **Bản sao lưu** của lần đầu.
+
 **4. Kiểm tra trước khi mở bán.** Vào site bằng link bí mật, đặt thử một đơn, xem tem và bill, rồi hủy đơn thử. Đúng rồi thì mở bán:
 
 ```bash

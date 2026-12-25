@@ -86,6 +86,17 @@ class CartPriceTest extends TestCase
         $this->assertSame('Trà đào cam sả', $this->row()['name']);
     }
 
+    public function test_adding_same_item_again_reports_a_renamed_topping(): void
+    {
+        $this->addDrinks();
+        $this->topping->update(['name' => 'Pudding']);
+
+        $this->postJson('/gio-hang/them', [
+            'product_id' => $this->product->id, 'quantity' => 1, 'size' => 'M', 'sugar' => 50, 'ice' => 0, 'toppings' => [$this->topping->id],
+        ])->assertOk()->assertJsonPath('message', fn ($message) => str_contains($message, 'Kem nay là Pudding'));
+        $this->assertCount(1, session('cart'));
+    }
+
     public function test_adding_same_item_again_reprices_the_whole_line(): void
     {
         $this->addDrinks();
