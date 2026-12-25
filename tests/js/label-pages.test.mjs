@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { optionChunks, paginate } from '../../resources/js/label-pages.js';
+import { chooseLayout, optionChunks, paginate, SIZES } from '../../resources/js/label-pages.js';
 
 // Giả lập tem chứa được tối đa `max` ký tự.
 const upTo = (max) => (page) => page.reduce((total, chunk) => total + chunk.text.length, 0) <= max;
@@ -75,4 +75,39 @@ test('tells fits which page it is filling', () => {
     const pages = pagesOf(['aaaa ', 'bbbb ', 'cccc ', 'dddd'].map(options), fits);
 
     assert.deepEqual(texts(pages), [['aaaa ', 'bbbb '], ['cccc '], ['dddd']]);
+});
+
+// Cỡ chữ càng nhỏ thì mỗi tem chứa càng nhiều: `capacity(size)` ký tự.
+function choose(length, capacity) {
+    const measured = [];
+    const chunks = Array.from({ length }, () => options('x'));
+    const result = chooseLayout(SIZES, (size) => {
+        measured.push(size);
+
+        return paginate(chunks, upTo(capacity(size)));
+    });
+    assert.equal(new Set(measured).size, measured.length, 'mỗi cỡ chữ chỉ đo một lần');
+
+    return { size: result.size, labels: result.pages.length, measured };
+}
+
+test('sizes go from 9pt down to 6pt in quarter points', () => {
+    assert.deepEqual([SIZES[0], SIZES[1], SIZES.at(-1), SIZES.length], [9, 8.75, 6, 13]);
+});
+
+test('takes 9pt when that already fits one label, without trying smaller sizes', () => {
+    assert.deepEqual(choose(10, () => 10), { size: 9, labels: 1, measured: [9] });
+});
+
+test('takes the largest size that fits one label', () => {
+    const { size, labels } = choose(20, (at) => (at <= 7.25 ? 20 : 10));
+
+    assert.deepEqual([size, labels], [7.25, 1]);
+});
+
+test('uses as few labels as 6pt allows, at the largest size that keeps that count', () => {
+    // 6pt tới 7pt cần 2 tem, lớn hơn cần 3 tem trở lên.
+    const { size, labels } = choose(30, (at) => (at <= 7 ? 16 : 10));
+
+    assert.deepEqual([size, labels], [7, 2]);
 });

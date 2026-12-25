@@ -1,5 +1,27 @@
 // Chia chữ của một phần thành nhiều tem. Không đụng DOM: nơi gọi đưa vào hàm `fits` để đo.
 
+// 9pt xuống 6pt, bước 0,25pt.
+export const SIZES = Array.from({ length: 13 }, (_, step) => 9 - step * 0.25);
+
+/**
+ * Chọn cỡ chữ và số tem: cỡ lớn nhất vừa một tem; nếu không có thì giữ số tem ít nhất
+ * (ở cỡ nhỏ nhất) và lấy cỡ chữ lớn nhất cho số đó.
+ *
+ * @param {number[]} sizes từ lớn tới nhỏ
+ * @param {(size: number) => object[][]} split chia chữ thành các trang ở một cỡ
+ */
+export function chooseLayout(sizes, split) {
+    const tried = [];
+    for (const size of sizes) {
+        const pages = split(size);
+        if (pages.length === 1) return { size, pages };
+        tried.push({ size, pages });
+    }
+    const fewest = tried.at(-1).pages.length;
+
+    return tried.find((layout) => layout.pages.length <= fewest);
+}
+
 /** Tách dòng tùy chọn sau " | " và ", ", dấu phân cách nằm ở cuối đoạn trước. */
 export function optionChunks(line) {
     return line.split(/(?<= \| |, )/).filter(Boolean);
