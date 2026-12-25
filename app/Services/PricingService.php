@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Coupon;
+use App\Support\Digest;
 
 class PricingService
 {
@@ -25,10 +26,55 @@ class PricingService
             'subtotal' => $subtotal,
             'discount' => $discount,
             'shipping_fee' => $shipping,
-            'total' => max(0, $subtotal - $discount) + $shipping,
+            'total' => $this->total($subtotal, $discount, $shipping),
             'coupon' => $resolved['coupon'],
             'notice' => $resolved['notice'],
         ];
+    }
+
+    /**
+     * Tổng phải trả của từng cách nhận hàng, từ cùng một báo giá.
+     *
+     * @param  array{subtotal: int, discount: int}  $quote
+     * @return array{delivery: int, takeaway: int}
+     */
+    public function totals(array $quote): array
+    {
+        $total = fn (string $fulfillment) => $this->total($quote['subtotal'], $quote['discount'], $this->shippingFee($fulfillment, $quote['subtotal']));
+
+        return ['delivery' => $total('delivery'), 'takeaway' => $total('takeaway')];
+    }
+
+    /**
+     * Mã xác nhận cho từng cách nhận hàng, để khách đổi cách nhận trên trang mà không cần tải lại.
+     *
+     * @param  array<string, array{quantity: int, unit_price: int}>  $items
+     * @param  array{subtotal: int, discount: int, coupon: ?Coupon}  $quote
+     * @return array{delivery: string, takeaway: string}
+     */
+    public function digests(array $items, array $quote): array
+    {
+        ksort($items, SORT_STRING);
+        $lines = [];
+        foreach ($items as $rowId => $item) {
+            $lines[] = [(string) $rowId, (int) $item['quantity'], (int) $item['unit_price']];
+        }
+
+        $totals = $this->totals($quote);
+        $digest = fn (string $fulfillment) => Digest::of([
+            'lines' => $lines,
+            'coupon' => $quote['coupon']?->code,
+            'discount' => $quote['discount'],
+            'shipping_fee' => $this->shippingFee($fulfillment, $quote['subtotal']),
+            'total' => $totals[$fulfillment],
+        ]);
+
+        return ['delivery' => $digest('delivery'), 'takeaway' => $digest('takeaway')];
+    }
+
+    protected function total(int $subtotal, int $discount, int $shipping): int
+    {
+        return max(0, $subtotal - $discount) + $shipping;
     }
 
     public function shippingFee(string $fulfillment, int $subtotal): int

@@ -56,7 +56,7 @@ class ShopRegressionTest extends TestCase
         }
         $this->get('/san-pham/'.$p->slug)->assertNotFound();
         $this->post(route('cart.add'), $data)->assertNotFound();
-        $this->post(route('checkout.store'), $this->checkout())->assertSessionHas('error');
+        $this->post(route('checkout.store'), $this->checkout() + $this->seen())->assertSessionHas('error');
         $this->assertDatabaseCount('orders', 0);
     }
 
@@ -89,8 +89,8 @@ class ShopRegressionTest extends TestCase
         $this->post('/track-order', ['order_code' => $order->order_code, 'phone' => '+84.900-000 002'])->assertRedirect(route('track.result'));
         $this->get(route('track.result'))->assertSee($order->order_code);
         app(CartService::class)->add($this->product());
-        $this->post('/thanh-toan', ['phone' => '09000abc'] + $this->checkout())->assertSessionHasErrors('phone');
-        $this->post('/thanh-toan', ['phone' => '84900.000-002'] + $this->checkout())->assertSessionHas('success');
+        $this->post('/thanh-toan', ['phone' => '09000abc'] + $this->checkout() + $this->seen())->assertSessionHasErrors('phone');
+        $this->post('/thanh-toan', ['phone' => '84900.000-002'] + $this->checkout() + $this->seen())->assertSessionHas('success');
         $this->assertDatabaseHas('orders', ['phone' => '0900000002']);
     }
 

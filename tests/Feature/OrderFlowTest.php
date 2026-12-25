@@ -88,7 +88,7 @@ class OrderFlowTest extends TestCase
             'note' => 'Giao nhanh',
             'fulfillment' => 'delivery',
             'payment_method' => 'cod',
-        ]);
+        ] + $this->seen());
 
         $this->assertDatabaseHas('orders', [
             'user_id' => $user->id,
@@ -129,7 +129,7 @@ class OrderFlowTest extends TestCase
         $this->post(route('checkout.store'), [
             'fulfillment' => 'delivery',
             'payment_method' => 'cod',
-        ])->assertSessionHasErrors(['customer_name', 'phone', 'address']);
+        ] + $this->seen())->assertSessionHasErrors(['customer_name', 'phone', 'address']);
     }
 
     public function test_khach_xem_duoc_don_cua_minh(): void
@@ -144,7 +144,7 @@ class OrderFlowTest extends TestCase
             'address' => '123',
             'fulfillment' => 'delivery',
             'payment_method' => 'cod',
-        ]);
+        ] + $this->seen());
 
         $order = \App\Models\Order::first();
         $this->get(route('orders.show', $order->order_code))

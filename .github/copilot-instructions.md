@@ -7,14 +7,14 @@
 
 ## Key business rules
 - Prices are stored as integers in VND; formatting is via `@vnd($amount)` in `AppServiceProvider` and is the canonical display format.
-- `CartService` is the source of truth for cart row identity and price snapshots. A row is keyed by `product_id + size + sugar + ice + spice + sorted topping IDs`, so same item with different options is a different line.
+- `CartService` is the source of truth for cart row identity and prices. `CartService::refresh()` re-reads names, prices and fees from the DB on the cart page, the checkout page and when ordering, and reports every line whose unit price changed. A row is keyed by `product_id + size + sugar + ice + spice + sorted topping IDs`, so same item with different options is a different line.
 - Drink items (`has_options`) require `size`, `sugar`, and `ice`; snack items use `spice` instead. Topping prices are added to the unit price and saved in `order_items` as snapshot data.
 - `PricingService` handles coupon validation and shipping: shipping is `0` for takeaway, `0` for delivery when the subtotal reaches the free-shipping threshold, otherwise the flat fee; both amounts come from `ShopSettings` (admin settings page); coupon discount does not reduce shipping.
 - `Order` status flow is `pending -> confirmed -> preparing -> delivering -> completed`; cancellations are only allowed for `pending` or `confirmed`.
 
 ## Data and integration patterns
 - Cart and coupon state live in the session (`cart`, `coupon_code`, `tracked_order`, `recent_order`), not in a DB cart table.
-- Checkout recomputes subtotal and quote from current session cart and then writes order snapshot rows to `orders` and `order_items` inside a DB transaction.
+- Checkout refreshes the cart prices from the DB, recomputes the quote, and compares it with the `seen[delivery|takeaway]` digest the customer submitted (`PricingService::digests()`). On any mismatch, or a missing or malformed digest, no order is created and the customer confirms the new total. Otherwise it writes order snapshot rows to `orders` and `order_items` inside a DB transaction.
 - Guest checkout is supported; `user_id` is nullable and guest order lookup is by `order_code + phone`.
 - Admin operations are split roughly by role: `admin` can CRUD categories/products/toppings/coupons; `staff` can view/update orders and toggle availability.
 

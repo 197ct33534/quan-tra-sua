@@ -184,6 +184,7 @@ if (summary) {
     };
     document.querySelectorAll('input[name="fulfillment"]').forEach((el) => el.addEventListener('change', render));
     render();
+    document.getElementById('both-totals').hidden = true;
     document.getElementById('checkout-form').addEventListener('submit', () => {
         summary.querySelector('button').disabled = true;
     });

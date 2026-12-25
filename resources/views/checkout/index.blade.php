@@ -11,6 +11,9 @@
 
     <form action="{{ route('checkout.store') }}" method="POST" id="checkout-form" class="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_26rem]">
         @csrf
+        @foreach($seen as $way => $digest)
+            <input type="hidden" name="seen[{{ $way }}]" value="{{ $digest }}" autocomplete="off">
+        @endforeach
         <div class="space-y-9">
             <fieldset>
                 <legend class="mb-3 font-display text-2xl font-extrabold">Bạn nhận món thế nào?</legend>
@@ -64,6 +67,8 @@
                 <div class="flex justify-between"><dt>Phí giao</dt><dd class="money" id="sum-shipping">@vnd($quote['shipping_fee'])</dd></div>
                 <div class="flex flex-wrap justify-between gap-x-2 text-lg font-bold min-[375px]:text-xl sm:text-2xl"><dt>Tổng cộng</dt><dd class="money ml-auto" id="sum-total">@vnd($quote['total'])</dd></div>
             </dl>
+            {{-- Script tự cập nhật tổng nên ẩn dòng này. Script không chạy thì khách vẫn thấy tổng của cả hai cách nhận. --}}
+            <p id="both-totals" class="hint">Giao tận nơi: @vnd($totals['delivery']). Nhận tại quán: @vnd($totals['takeaway']).</p>
             <button class="btn btn-go mt-5 w-full py-3 text-lg">Đặt hàng</button>
         </aside>
     </form>

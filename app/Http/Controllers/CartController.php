@@ -23,11 +23,14 @@ class CartController extends Controller
 
     public function index(): View
     {
-        $items = $this->cart->items();
-        if (empty($items)) {
+        if ($this->cart->isEmpty()) {
             return view('cart.index', ['items' => [], 'subtotal' => 0]);
         }
 
+        ['changes' => $changes, 'products' => $products] = $this->cart->refresh();
+        if ($changes) {
+            session()->now('error', CartService::withChanges(session('error', ''), $changes));
+        }
         $quote = $this->pricing->quote($this->cart->subtotal());
         $couponCode = session(PricingService::SESSION_KEY);
         $now = now();
@@ -37,13 +40,12 @@ class CartController extends Controller
             ->withCount('uses')->orderBy('min_order_value')->get()->filter->isCurrentlyValid();
 
         return view('cart.index', [
-            'items' => $items,
+            'items' => $this->cart->items(),
             'subtotal' => $quote['subtotal'],
             'discount' => $quote['discount'],
             'couponCode' => $couponCode,
             'coupons' => $coupons,
-            'products' => Product::available()->with('category:id,name,tone')->whereIn('id', array_unique(array_column($items, 'product_id')))
-                ->get(['id', 'category_id', 'slug'])->keyBy('id'),
+            'products' => $products->load('category:id,name,tone'),
             'couponNotice' => $quote['notice'],
         ]);
     }
@@ -81,7 +83,7 @@ class CartController extends Controller
         $product = Product::available()->findOrFail($data['product_id']);
 
         try {
-            $this->cart->add(
+            $change = $this->cart->add(
                 $product,
                 (int) $data['quantity'],
                 $data['size'] ?? null,
@@ -100,14 +102,13 @@ class CartController extends Controller
             return back()->with('error', $e->getMessage())->withInput();
         }
 
+        $changes = array_filter([$change]);
         if ($request->expectsJson()) {
-            return response()->json(['count' => $this->cart->count(), 'subtotal' => $this->cart->subtotal(), 'message' => 'Đã thêm '.$product->name.' vào giỏ.']);
+            return response()->json(['count' => $this->cart->count(), 'subtotal' => $this->cart->subtotal(), 'message' => CartService::withChanges('Đã thêm '.$product->name.' vào giỏ.', $changes)]);
         }
-        if (isset($data['row_id'])) {
-            return redirect()->route('cart.index')->with('success', 'Đã sửa món trong giỏ.');
-        }
+        $message = isset($data['row_id']) ? 'Đã sửa món trong giỏ.' : 'Đã thêm "'.$product->name.'" vào giỏ hàng.';
 
-        return redirect()->route('cart.index')->with('success', 'Đã thêm "'.$product->name.'" vào giỏ hàng.');
+        return redirect()->route('cart.index')->with('success', CartService::withChanges($message, $changes));
     }
 
     public function update(CartRowRequest $request): RedirectResponse

@@ -24,4 +24,8 @@ Ngưỡng miễn phí ship tính trước coupon. `takeaway` không bắt địa
 
 VietQR: URL ảnh Napas/VietQR từ `config/services.php` (bin ngân hàng, số tài khoản, tên chủ TK trong `.env`). `amount` = `total`, `addInfo` = `order_code`. Không gọi API đối soát. Nhân viên xác nhận đã nhận tiền bằng tay.
 
+Mở giỏ, mở trang đặt hàng hoặc bấm đặt thì `CartService::refresh()` đọc lại tên, giá món, phụ thu size và topping từ DB, rồi báo từng món đổi giá. Dòng không còn bán giữ nguyên giá cũ và chặn đặt hàng.
+
+Trang đặt hàng gửi `seen[delivery]` và `seen[takeaway]` do `PricingService::digests()` tạo từ các dòng, mã giảm giá, phí giao và tổng khách đang thấy. `CheckoutController::store` tính lại rồi so trong transaction: lệch, thiếu hoặc hỏng thì chưa tạo đơn, đưa khách về trang đặt hàng với tổng mới để bấm lần nữa.
+
 `rowId` giỏ gồm product, size, đường, đá hoặc mức cay, và danh sách topping đã sort. Cùng cấu hình thì cộng số lượng.

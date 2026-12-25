@@ -107,7 +107,7 @@ class ShopReviewTest extends TestCase
         $this->post('/gio-hang/them', ['product_id' => $product->id, 'quantity' => 1]);
         $data = ['customer_name' => 'An', 'phone' => '0900123456', 'fulfillment' => 'takeaway', 'payment_method' => 'cod'];
         foreach ([1, 2] as $_) {
-            $this->post('/thanh-toan', $data)->assertRedirect(route('checkout.success'));
+            $this->post('/thanh-toan', $data + $this->seen())->assertRedirect(route('checkout.success'));
         }
         $this->assertSame(1, Order::count());
         $this->get(route('checkout.success'))->assertOk()->assertSee(Order::first()->order_code);
@@ -134,7 +134,7 @@ class ShopReviewTest extends TestCase
         $this->assertSame(['Không hành <b>'], array_column(session('cart'), 'note'));
         $this->get('/gio-hang')->assertSee('Không hành <b>');
         $this->get('/thanh-toan')->assertSee('Không hành <b>');
-        $this->post('/thanh-toan', ['customer_name' => 'An', 'phone' => '0900123456', 'fulfillment' => 'takeaway', 'payment_method' => 'cod']);
+        $this->post('/thanh-toan', ['customer_name' => 'An', 'phone' => '0900123456', 'fulfillment' => 'takeaway', 'payment_method' => 'cod'] + $this->seen());
         $this->get(route('checkout.success'))->assertSee('Không hành <b>');
         $order = Order::sole();
         $this->actingAs(User::factory()->create(['role' => 'staff']));
@@ -148,7 +148,7 @@ class ShopReviewTest extends TestCase
         $order = function () {
             $product = Product::first() ?? $this->snack();
             $this->post('/gio-hang/them', ['product_id' => $product->id, 'quantity' => 1, 'spice' => 'none']);
-            $this->post('/thanh-toan', ['customer_name' => 'An', 'phone' => '0900123456', 'fulfillment' => 'takeaway', 'payment_method' => 'cod'])->assertRedirect(route('checkout.success'));
+            $this->post('/thanh-toan', ['customer_name' => 'An', 'phone' => '0900123456', 'fulfillment' => 'takeaway', 'payment_method' => 'cod'] + $this->seen())->assertRedirect(route('checkout.success'));
         };
         Http::fake();
         $order();

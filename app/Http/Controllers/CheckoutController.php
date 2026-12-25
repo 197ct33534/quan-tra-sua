@@ -34,16 +34,24 @@ class CheckoutController extends Controller
             return redirect()->route('cart.index')->with('error', 'Giỏ hàng trống.');
         }
 
-        if ($message = $this->cart->unavailableMessage()) {
-            return redirect()->route('cart.index')->with('error', $message);
+        ['changes' => $changes, 'error' => $error] = $this->cart->refresh();
+        if ($error) {
+            return redirect()->route('cart.index')->with('error', CartService::withChanges($error, $changes));
+        }
+        if ($changes) {
+            session()->now('error', CartService::withChanges(session('error', ''), $changes));
         }
 
         $fulfillment = old('fulfillment', 'delivery');
         $quote = $this->pricing->quote($this->cart->subtotal(), $fulfillment);
 
+        $items = $this->cart->items();
+
         return view('checkout.index', [
-            'items' => $this->cart->items(),
+            'items' => $items,
             'quote' => $quote,
+            'totals' => $this->pricing->totals($quote),
+            'seen' => $this->pricing->digests($items, $quote),
             'fulfillment' => $fulfillment,
             'user' => Auth::user(),
         ]);
@@ -61,8 +69,10 @@ class CheckoutController extends Controller
                 : redirect()->route('cart.index')->with('error', 'Giỏ hàng trống.');
         }
 
-        if ($message = $this->cart->unavailableMessage()) {
-            return redirect()->route('cart.index')->with('error', $message);
+        // Đọc giá trước transaction: đọc bên trong thì MySQL đếm lượt dùng mã theo bản chụp cũ, trước khi giữ được khóa.
+        ['changes' => $changes, 'error' => $error] = $this->cart->refresh();
+        if ($error) {
+            return redirect()->route('cart.index')->with('error', CartService::withChanges($error, $changes));
         }
 
         $data = $request->validated();
@@ -70,14 +80,27 @@ class CheckoutController extends Controller
         $items = $this->cart->items();
         $address = $data['fulfillment'] === 'delivery' ? trim($data['address']) : null;
 
-        $order = DB::transaction(function () use ($data, $subtotal, $items, $address) {
+        $order = DB::transaction(function () use ($request, $data, $subtotal, $items, $address, $changes) {
             $quote = $this->pricing->quote($subtotal, $data['fulfillment'], true);
             if ($quote['notice']) {
-                return back()->withInput()->with('error', $quote['notice']);
+                return back()->withInput($request->except('seen'))->with('error', CartService::withChanges($quote['notice'], $changes));
             }
             if (max($quote['subtotal'], $quote['total']) > 9999999999) {
-                return redirect()->route('cart.index')->with('error', 'Đơn vượt giới hạn thanh toán. Vui lòng chia thành nhiều đơn.');
+                return redirect()->route('cart.index')->with('error', CartService::withChanges('Đơn vượt giới hạn thanh toán. Vui lòng chia thành nhiều đơn.', $changes));
             }
+
+            // Chỉ tạo đơn khi khách đã thấy đúng các món, giá và tổng này.
+            $seen = $request->input('seen.'.$data['fulfillment']);
+            $current = $this->pricing->digests($items, $quote)[$data['fulfillment']];
+            if (! is_string($seen) || ! hash_equals($current, $seen)) {
+                $reason = $changes
+                    ? CartService::withChanges('', $changes)
+                    : 'Giỏ hàng, mã giảm giá hoặc phí giao vừa thay đổi.';
+
+                return redirect()->route('checkout.index')->withInput($request->except('seen'))
+                    ->with('error', $reason.' Tổng mới là '.number_format($quote['total'], 0, ',', '.').'đ. Bạn xem lại rồi bấm Đặt hàng lần nữa.');
+            }
+
             $order = Order::create([
                 'order_code' => $this->generateOrderCode(),
                 'user_id' => Auth::id(),

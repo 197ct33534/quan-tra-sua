@@ -58,7 +58,7 @@ class CheckoutPricingTest extends TestCase
             'address' => '12 Lê Lợi',
             'fulfillment' => 'delivery',
             'payment_method' => 'cod',
-        ]);
+        ] + $this->seen());
 
         $order = Order::first();
         $this->assertSame(30000, $order->subtotal);
@@ -92,7 +92,7 @@ class CheckoutPricingTest extends TestCase
             'address' => '12 Lê Lợi',
             'fulfillment' => 'delivery',
             'payment_method' => 'cod',
-        ]);
+        ] + $this->seen());
 
         $order = Order::first();
         $this->assertSame(150000, $order->subtotal);
@@ -111,7 +111,7 @@ class CheckoutPricingTest extends TestCase
             'phone' => '0900111222',
             'fulfillment' => 'takeaway',
             'payment_method' => 'cod',
-        ])->assertRedirect(route('checkout.success'));
+        ] + $this->seen())->assertRedirect(route('checkout.success'));
 
         $order = Order::first();
         $this->assertSame('takeaway', $order->fulfillment);
@@ -130,7 +130,7 @@ class CheckoutPricingTest extends TestCase
             'phone' => '0900111222',
             'fulfillment' => 'delivery',
             'payment_method' => 'cod',
-        ])->assertSessionHasErrors('address');
+        ] + $this->seen())->assertSessionHasErrors('address');
 
         $this->assertSame(0, Order::count());
     }
@@ -161,7 +161,7 @@ class CheckoutPricingTest extends TestCase
             'phone' => '0900111222',
             'fulfillment' => 'takeaway',
             'payment_method' => 'vietqr',
-        ]);
+        ] + $this->seen());
 
         $order = Order::first();
         config([
@@ -216,7 +216,7 @@ class CheckoutPricingTest extends TestCase
             'address' => '12 Lê Lợi',
             'fulfillment' => 'delivery',
             'payment_method' => 'cod',
-        ]);
+        ] + $this->seen());
 
         $order = Order::first();
         $this->assertSame($user->id, $order->user_id);
@@ -246,7 +246,7 @@ class CheckoutPricingTest extends TestCase
             'address' => '12 Lê Lợi',
             'fulfillment' => 'delivery',
             'payment_method' => 'cod',
-        ])->assertRedirect(route('cart.index'))
+        ] + $this->seen())->assertRedirect(route('cart.index'))
             ->assertSessionHas('error', 'Món ' . $product->name . ' hiện vừa hết hàng, vui lòng xóa khỏi giỏ để tiếp tục.');
 
         $this->assertSame(0, Order::count());
